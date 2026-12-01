@@ -16,6 +16,8 @@ import { oneDark } from '@codemirror/theme-one-dark';
 import { vim } from '@replit/codemirror-vim';
 import { emacs } from '@replit/codemirror-emacs';
 import { grammarDiagnostics } from './languageTool.js';
+import { ltMenuItems } from './ltLogic.js';
+import { openDropdownAt } from './dropdown.js';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
 import { reviewerReadOnly } from './editorCommands.js';
 import { getSession, closeSession, listConflicts, conflictField, setConflictsEffect } from './collab.js';
@@ -199,6 +201,18 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
             if (commentTarget && onCommentClick) onCommentClick(commentTarget.dataset.commentId);
             const tcTarget = event.target.closest && event.target.closest('[data-tc-id]');
             if (tcTarget && onTrackChangeClick) onTrackChangeClick(tcTarget.dataset.tcId);
+          },
+          // Rechtsklick auf LanguageTool-Markierung → Vorschläge (#213); sonst normales Browsermenü.
+          contextmenu(event, v) {
+            const pos = v.posAtCoords({ x: event.clientX, y: event.clientY });
+            if (pos == null) return false;
+            const hits = [];
+            forEachDiagnostic(v.state, (d, from, to) => { if (from <= pos && pos <= to) hits.push({ d, from, to }); });
+            const items = ltMenuItems(hits, v);
+            if (!items.length) return false;
+            event.preventDefault();
+            openDropdownAt(event.clientX, event.clientY, items, { className: 'context-menu' });
+            return true;
           },
           // Bilder aus dem Explorer in den Editor ziehen → Upload + figure-Umgebung.
           dragover(event) {

@@ -76,5 +76,23 @@ test('buildDiagnostics: Grammatik = gelber Satz (#214), Wörterbuchwort wird nic
   const filtered = buildDiagnostics(text, matches, ['Tset']);
   assert.deepStrictEqual(filtered.map((x) => x.markClass), ['cm-lt-sentence']);
   const css = fs.readFileSync(path.join(__dirname, '../client/style.css'), 'utf8');
-  assert.match(css, /\.cm-lt-sentence \{[^}]*underline wavy #e5b800/);
+  assert.match(css, /\.cm-editor \.cm-lintRange\.cm-lt-sentence \{[^}]*border-bottom: 3px solid #e5b800/);
+});
+
+test('ltMenuItems: Rechtsklick zeigt Vorschläge, Rechtschreibung zuerst, ersetzt an gemappter Position (#213)', async () => {
+  const { buildDiagnostics, ltMenuItems } = await load();
+  const text = 'Ich gehen nach Hause. Das ist ein Tset.';
+  const matches = [
+    { offset: 4, length: 5, message: 'G', rule: { issueType: 'grammar' }, replacements: [{ value: 'gehe' }] },
+    { offset: 34, length: 4, message: 'T', rule: { issueType: 'misspelling' }, replacements: [{ value: 'Test' }] },
+  ];
+  const [sentence, spell] = buildDiagnostics(text, matches, [], () => {});
+  const changes = [];
+  const view = { dispatch: (tr) => changes.push(tr.changes) };
+  const items = ltMenuItems([{ d: sentence, from: 10, to: 31 }, { d: spell, from: 44, to: 48 }, { d: { source: 'LaTeX' }, from: 0, to: 1 }], view);
+  assert.deepStrictEqual(items.map((i) => i.label || i.type), ['Test', 'Zum Wörterbuch', 'divider', 'gehen → gehe']);
+  items[0].onClick(); // Text um 10 Zeichen verschoben → Ersatz an 44, nicht 34
+  items[3].onClick();
+  assert.deepStrictEqual(changes, [{ from: 44, to: 48, insert: 'Test' }, { from: 14, to: 19, insert: 'gehe' }]);
+  assert.deepStrictEqual(ltMenuItems([], view), []);
 });
