@@ -118,6 +118,7 @@ jobs:
           (cd staging && zip -r -X -q ../LatexIDE-macOS.zip .)
           zipinfo LatexIDE-macOS.zip install.command | grep -q '^-rwx'
 
+      # npm sbom prueft devDependencies trotz --omit dev und bricht ab (ESBOMPROBLEMS) -> nach dem ZIP aus package.json streichen.
       # SPDX-SBOM (#200): staging ist nach npm prune --omit=dev --omit=optional der ausgelieferte Stand.
       - name: SBOM erzeugen
         run: (cd staging && npm sbom --sbom-format spdx --omit dev --omit optional) > "LatexIDE-$TAG.spdx.json"
