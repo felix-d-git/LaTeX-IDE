@@ -60,6 +60,7 @@ jobs:
         run: |
           $rel = gh release view $env:TAG --repo $env:GITHUB_REPOSITORY --json isDraft 2>$null | ConvertFrom-Json
           if ($rel -and -not $rel.isDraft) { throw "Release $env:TAG ist schon veroeffentlicht." }
+          exit 0
 
       - name: Inno Setup
         shell: pwsh
