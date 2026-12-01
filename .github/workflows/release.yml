@@ -121,7 +121,7 @@ jobs:
       # npm sbom prueft devDependencies trotz --omit dev und bricht ab (ESBOMPROBLEMS) -> nach dem ZIP aus package.json streichen.
       # SPDX-SBOM (#200): staging ist nach npm prune --omit=dev --omit=optional der ausgelieferte Stand.
       - name: SBOM erzeugen
-        run: (cd staging && npm sbom --sbom-format spdx --omit dev --omit optional) > "LatexIDE-$TAG.spdx.json"
+        run: (cd staging && npm pkg delete devDependencies && npm sbom --sbom-format spdx --omit dev --omit optional) > "LatexIDE-$TAG.spdx.json"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
