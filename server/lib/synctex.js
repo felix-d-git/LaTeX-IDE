@@ -4,6 +4,7 @@ const { execFile } = require('child_process');
 const { childEnv } = require('./childEnv');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const { isUtf8 } = require('buffer');
 
 // pdfTeX/XeTeX on Windows store file names in the ANSI code page (cp1252), LuaTeX in
@@ -36,8 +37,27 @@ function parseBlocks(output) {
   return result;
 }
 
-// Known limit (#137): synctex.exe gets its arguments in the ANSI code page, so on Windows
-// it finds no LuaTeX (UTF-8) input whose name has non-ASCII characters.
+// #137: synctex.exe gets its arguments in the ANSI code page. So the PDF is passed as a bare
+// file name with the PDF's folder as cwd (cwd is wide-char, never mangled). A non-ASCII PDF
+// name is staged as x.pdf (+ .synctex.gz) in a temp folder.
+// Known limit: a non-ASCII *input* name (forward) is still ANSI-converted; LuaTeX (UTF-8)
+// input names with non-ASCII characters are not found on Windows.
+function stagePdf(pdfAbs) {
+  const name = path.basename(pdfAbs);
+  if (/^[\x20-\x7e]+$/.test(name)) return { cwd: path.dirname(pdfAbs), name, done() {} };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'lide-stx-'));
+  const stem = pdfAbs.replace(/\.pdf$/i, '');
+  fs.copyFileSync(pdfAbs, path.join(tmp, 'x.pdf'));
+  for (const ext of ['.synctex.gz', '.synctex']) {
+    if (fs.existsSync(stem + ext)) fs.copyFileSync(stem + ext, path.join(tmp, 'x' + ext));
+  }
+  return { cwd: tmp, name: 'x.pdf', done() { fs.rmSync(tmp, { recursive: true, force: true }); } };
+}
+// #183: no absolute server paths (execFile errors contain the command line) to the client.
+function fail(reject, err) {
+  console.error('synctex:', err && err.message);
+  reject(new Error('SyncTeX-Abfrage fehlgeschlagen.'));
+}
 // #184: strict numeric args (a ':' or '-' in them would shift synctex's field split / options).
 const posInt = (v, max) => /^\d{1,9}$/.test(String(v)) && Number(v) >= 1 && Number(v) <= max;
 const nonNeg = (v) => /^\d+(\.\d+)?$/.test(String(v)) && Number.isFinite(Number(v)) && Number(v) <= 1e7;
@@ -49,15 +69,19 @@ function checkInverse(page, x, y) {
   if (!posInt(page, 1e6) || !nonNeg(x) || !nonNeg(y)) throw bad();
 }
 
-function forward(pdfAbs, texAbs, line, cwd) {
+function forward(pdfAbs, texAbs, line) {
   return new Promise((resolve, reject) => {
     try { checkForward(line); } catch (e) { return reject(e); }
+    let st;
+    try { st = stagePdf(pdfAbs); } catch (e) { return fail(reject, e); }
     execFile(
       'synctex',
-      ['view', '-i', `${line}:0:${texAbs}`, '-o', pdfAbs],
-      { cwd, env: childEnv() },
-      (err, stdout) => {
-        if (err) return reject(err);
+      ['view', '-i', `${line}:0:${texAbs}`, '-o', st.name],
+      { cwd: st.cwd, env: childEnv(), encoding: 'buffer' },
+      (err, out) => {
+        st.done();
+        if (err) return fail(reject, err);
+        const stdout = decodeOutput(out);
         const parsed = parseBlocks(stdout);
         if (!parsed.Page) return reject(new Error('Keine passende PDF-Position gefunden.'));
         const page = Number(parsed.Page);
@@ -77,15 +101,18 @@ function forward(pdfAbs, texAbs, line, cwd) {
   });
 }
 
-function inverse(pdfAbs, page, x, y, cwd) {
+function inverse(pdfAbs, page, x, y) {
   return new Promise((resolve, reject) => {
     try { checkInverse(page, x, y); } catch (e) { return reject(e); }
+    let st;
+    try { st = stagePdf(pdfAbs); } catch (e) { return fail(reject, e); }
     execFile(
       'synctex',
-      ['edit', '-o', `${page}:${x}:${y}:${pdfAbs}`],
-      { cwd, env: childEnv(), encoding: 'buffer' },
+      ['edit', '-o', `${page}:${x}:${y}:${st.name}`],
+      { cwd: st.cwd, env: childEnv(), encoding: 'buffer' },
       (err, out) => {
-        if (err) return reject(err);
+        st.done();
+        if (err) return fail(reject, err);
         const stdout = decodeOutput(out);
         // Alle Treffer (je Block einer), der erste liegt am nächsten am Klick.
         const hits = stdout
@@ -134,8 +161,8 @@ function toProjectPath(root, input) {
 }
 
 // Erster Treffer, der im Projekt liegt.
-function inverseInProject(root, pdfAbs, page, x, y, cwd = root) {
-  return inverse(pdfAbs, page, x, y, cwd).then(({ hits }) => {
+function inverseInProject(root, pdfAbs, page, x, y) {
+  return inverse(pdfAbs, page, x, y).then(({ hits }) => {
     for (const h of hits) {
       const file = toProjectPath(root, h.input);
       if (file) return { file, line: h.line };

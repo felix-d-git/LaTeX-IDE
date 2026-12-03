@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const esbuild = require('esbuild');
-const { toProjectPath, inverseInProject, decodeOutput } = require('../server/lib/synctex');
+const { toProjectPath, inverseInProject, decodeOutput, forward, inverse } = require('../server/lib/synctex');
 const { compile } = require('../server/lib/compile');
 
 const load = async (file) => {
@@ -128,6 +128,21 @@ test('inverseInProject: Umlaut und Leerzeichen in Datei- und Ordnernamen im Proj
       assert.deepStrictEqual(await inverseInProject(root, pdf, 1, 150, 134), { file: 'Haupt \u00e4.tex', line: 3 }, compiler);
       assert.strictEqual((await inverseInProject(root, pdf, 1, 150, 134 + 5 * 28.45 + 12)).file, 'Kapitel \u00dc/\u00fcber eins.tex', compiler);
     }
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('forward + inverse: Umlaut im Pfad und PDF-Namen, Fehlertext ohne Serverpfade (#137, #183)', { skip: skipTex }, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lide sync \u00e4-'));
+  try {
+    fs.writeFileSync(path.join(root, 'Haupt \u00e4.tex'), '\\documentclass{article}\n\\begin{document}\nErster Absatz.\n\\end{document}\n');
+    const r = await compile(root, 'Haupt \u00e4.tex', {}, '.latex-ide-out', 120000);
+    assert.ok(r.pdfPath, r.log.slice(-2000));
+    const pdf = path.join(root, r.pdfPath);
+    assert.strictEqual((await forward(pdf, path.join(root, 'Haupt \u00e4.tex'), 3)).page, 1);
+    assert.ok((await inverse(pdf, 1, 150, 134)).line >= 1);
+    await assert.rejects(inverse(path.join(root, 'fehlt \u00e4.pdf'), 1, 1, 1), (e) => !e.message.includes(root) && !/fehlt/.test(e.message));
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
