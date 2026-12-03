@@ -41,9 +41,13 @@ const hashShareToken = (t) => require('crypto').createHash('sha256').update(Stri
   for (const m of Object.values(workspace.shareLinksByRoot)) {
     for (const [role, l] of Object.entries(m)) {
       const plain = typeof l === 'string' ? l : l && l.token;
-      if (typeof plain !== 'string') continue;
+      if (typeof plain !== 'string') {
+        // Hashed links created before #182's default expiry: give them one too.
+        if (l && l.tokenHash && !l.expiresAt) { l.expiresAt = new Date(Date.now() + 30 * 86400000).toISOString(); migrated = true; }
+        continue;
+      }
       const { token, ...rest } = typeof l === 'string' ? { maxUses: 0, uses: 0 } : l;
-      m[role] = { ...rest, tokenHash: hashShareToken(plain) };
+      m[role] = { ...rest, tokenHash: hashShareToken(plain), expiresAt: rest.expiresAt || new Date(Date.now() + 30 * 86400000).toISOString() };
       migrated = true;
     }
   }

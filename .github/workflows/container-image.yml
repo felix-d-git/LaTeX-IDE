@@ -263,7 +263,8 @@ jobs:
             docker push "$IMG:latest"
           fi
           docker inspect --format '{{join .RepoDigests "\n"}}' latex-ide:test | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "DIGEST_REF=$(docker inspect --format '{{index .RepoDigests 0}}' "$IMG:${ASSET#v}")" >> "$GITHUB_ENV"
+          # RepoDigests enthaelt auch den lokalen Namen latex-ide@sha256:… → nur den ghcr-Eintrag nehmen
+          echo "DIGEST_REF=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMG:${ASSET#v}" | grep -m1 "^$IMG@")" >> "$GITHUB_ENV"
 
       # Keyless cosign-Signatur + SBOM-Attestation fuer den Digest (#174).
       - uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
