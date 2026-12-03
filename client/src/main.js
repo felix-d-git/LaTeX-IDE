@@ -628,13 +628,13 @@ async function loadTree() {
   if (isDesktop && !offlineBanner.isOffline()) prewarm([...treeFiles()].filter((p) => fileKind(p) === 'text'));
 }
 
-async function loadProject(root, projectId) {
+async function loadProject(projectName, projectId) {
   document.getElementById('project-switched')?.remove();
   setProjectId(projectId);
   wsSubscribe(projectId);
-  activeProjectRoot = root;
+  activeProjectRoot = projectName;
   resetTreeSelection();
-  const name = root.split(/[\\/]/).pop() || root;
+  const name = projectName;
   els.activeProjectLabel.textContent = name;
   els.projectButton.title = name;
   await Promise.all([loadTree(), commentsManager.loadAll(), applyRole()]);
@@ -675,7 +675,7 @@ async function openProjectById(projectId) {
   try {
     const result = await api.openProject({ projectId });
     mainFile = result.mainFile;
-    await loadProject(result.activeRoot, result.projectId);
+    await loadProject(result.projectName, result.projectId);
     if (result.startFile) await openFile(result.startFile);
   } catch (e) {
     alert('Fehler beim Öffnen: ' + e.message);
@@ -764,9 +764,9 @@ const searchPanelApi = setupSearchPanel({
 });
 
 setupProjectDialog({
-  onOpened: async ({ activeRoot, mainFile: mf, startFile, projectId }) => {
+  onOpened: async ({ projectName, mainFile: mf, startFile, projectId }) => {
     mainFile = mf;
-    await loadProject(activeRoot, projectId);
+    await loadProject(projectName, projectId);
     projectsView.hide();
     if (startFile) await openFile(startFile);
   },

@@ -815,7 +815,7 @@ function serveOfflineProjects(req, res) {
   writeJson(path.join(MIRROR_DIR, 'current.json'), current);
   activeProjectId = p.projectId;
   offlineOpened = p.name;
-  res.json({ activeRoot: dir, mainFile, startFile: pickStartFile(dir), projectId: p.projectId, role: 'owner' });
+  res.json({ projectName: path.basename(dir), mainFile, startFile: pickStartFile(dir), projectId: p.projectId, role: 'owner' });
   return true;
 }
 

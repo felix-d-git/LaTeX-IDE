@@ -1570,7 +1570,7 @@ app.post('/api/projects/open', (req, res) => {
   if (main) state.setMainFile(root, main);
   // Startdatei beim Öffnen: flachste main.tex, sonst erste .tex (nicht die gespeicherte Hauptdatei).
   const startFile = pickStartFile(root);
-  res.json({ activeRoot: root, mainFile: main, startFile, projectId: projectIdOf(root), role: roleOf(req.user, root) });
+  res.json({ projectName: path.basename(root), mainFile: main, startFile, projectId: projectIdOf(root), role: roleOf(req.user, root) });
 });
 
 app.post('/api/projects/create', (req, res) => {
