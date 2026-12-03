@@ -2211,7 +2211,7 @@ app.get('/api/synctex/forward', ah(async (req, res) => {
   }
   try {
     const texAbs = safeResolve(root, file);
-    const result = await synctex.forward(pdfAbs, texAbs, line, root);
+    const result = await synctex.forward(pdfAbs, texAbs, line);
     res.json(result);
   } catch (e) {
     if (!e.badInput) console.error('synctex:', e.message);

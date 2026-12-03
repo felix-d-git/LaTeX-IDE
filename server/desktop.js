@@ -750,7 +750,7 @@ app.get('/api/synctex/forward', ah(async (req, res) => {
   if (!file || !line) return res.status(400).json({ error: 'file und line sind erforderlich.' });
   if (!pdf) return res.status(400).json({ error: 'Noch kein PDF vorhanden - zuerst kompilieren.' });
   try {
-    res.json(await synctex.forward(pdf, inside(proj.dir, file), line, proj.dir));
+    res.json(await synctex.forward(pdf, inside(proj.dir, file), line));
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
