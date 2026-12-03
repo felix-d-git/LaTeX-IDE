@@ -24,6 +24,10 @@
 - ⬜ #181 Installer Server-Modus: Option „Eigener Server“ → Admin-Seite zeigt nur das E-Mail-Feld (kein Passwort); Abschlussseite nennt den Pfad zu `initial-admin-password.txt`; nach dem Start existiert die Datei; erster Login mit dem Passwort erzwingt Passwortänderung
 - ⬜ #183 projectId statt Pfad: Dashboard öffnen → eigene, geteilte, Papierkorb-/Archiv-Projekte erscheinen und öffnen sich; Tooltip am Projekt-Button zeigt den Namen (kein Pfad); Share-Link einlösen → Projekt öffnet; Dialog „Ordner öffnen“ → Projekt aus Liste wählen öffnet; Desktop-App offline → Projektliste + Öffnen klappen; Labels geteilter Projekte neu setzen (alte Zuordnungen weg)
 - ⬜ trixie-Basis-Image (CI-Lauf auf Branch am 26.11.2026 grün): Image lokal bauen (`docker compose build --pull`) und starten → Login, Projekt öffnen, kompilieren, PDF erscheint; Export nach Word/Markdown (pandoc) klappt; `docker run --rm <image> cat /etc/os-release` zeigt `VERSION_CODENAME=trixie`
+- ⬜ #179/#182 Share-Link-Ablauf (staging/second-branch): Projekt teilen → Feld „Ablauf in Tagen (leer = 30)“ leer lassen → Link erstellen, Tooltip nennt Ablauf in 30 Tagen; Wert 1000 eintragen → Ablauf auf 365 Tage begrenzt; bestehender Link aus älterer Version funktioniert nach Update weiter (läuft dann in 30 Tagen ab)
+- ⬜ #137 SyncTeX mit Sonderzeichen (staging/second-branch): Projekt mit Umlaut + Leerzeichen im Namen/Pfad (z. B. `Übung 1`) unter Windows kompilieren → Doppelklick im PDF springt zur richtigen Zeile, Strg+Klick/„Gehe zu PDF“ im Editor markiert die richtige Stelle; in Web und Desktop-App
+- ⬜ #183 Projektname nach Öffnen (staging/second-branch): Projekt öffnen (eigenes, geteiltes, Desktop-App) → Titel/Projekt-Button zeigt den Projektnamen, nirgends ein absoluter Pfad
+- ⬜ Dependabot #217 pdf.js 6.5.438 (staging/second-branch): kompilieren → PDF wird angezeigt, Zoom, Textauswahl, SyncTeX-Doppelklick klappen; Einstellungen → Lizenzen listet pdf.js 6.5.438
 
 ## Wave 10 – #212 Desktop-App (Electron)
 
