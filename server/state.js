@@ -43,7 +43,7 @@ const hashShareToken = (t) => require('crypto').createHash('sha256').update(Stri
       const plain = typeof l === 'string' ? l : l && l.token;
       if (typeof plain !== 'string') continue;
       const { token, ...rest } = typeof l === 'string' ? { maxUses: 0, uses: 0 } : l;
-      m[role] = { ...rest, tokenHash: hashShareToken(plain) };
+      m[role] = { ...rest, tokenHash: hashShareToken(plain), expiresAt: rest.expiresAt || new Date(Date.now() + 30 * 86400000).toISOString() };
       migrated = true;
     }
   }

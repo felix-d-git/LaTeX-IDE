@@ -20,6 +20,7 @@ fs.writeFileSync(path.join(dir, 'auth-data.json'), JSON.stringify({ users: [], i
 fs.writeFileSync(path.join(dir, 'workspace.json'), JSON.stringify({ shareLinksByRoot: { [root]: { editor: 'alt-link-string', reviewer: { token: 'alt-link-obj', maxUses: 3, uses: 1 } } } }));
 const auth = require('../server/lib/auth');
 const state = require('../server/state');
+const migratedLinks = structuredClone(state.getShareLinks(root)); // vor den Tests, die sie ueberschreiben
 
 test('Migration: Klartext-Invite wird gehasht und bleibt einloesbar', () => {
   const disk = fs.readFileSync(path.join(dir, 'auth-data.json'), 'utf8');
@@ -49,6 +50,18 @@ test('neue Invites und Share-Links: kein Klartext in den gespeicherten Daten', (
   assert.ok(auth.getValidInvite(t));
   assert.ok(state.findShareLink(s));
   assert.ok(!('tokenHash' in state.getShareLinksPublic(root).editor));
+});
+
+test('Migration: Alt-Share-Links bekommen Ablauf in ca. 30 Tagen', () => {
+  const l = migratedLinks;
+  for (const r of ['editor', 'reviewer']) {
+    const d = Date.parse(l[r].expiresAt) - Date.now();
+    assert.ok(d > 29 * 86400000 && d <= 30 * 86400000, r);
+  }
+});
+
+test('verifyPassword(null, x) ist false und wirft nicht', async () => {
+  assert.strictEqual(await auth.verifyPassword(null, 'x'), false);
 });
 
 test('abgelaufener Share-Link wird abgelehnt, ohne Ablauf gilt er weiter', () => {
