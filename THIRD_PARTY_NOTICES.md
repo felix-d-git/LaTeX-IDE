@@ -40,7 +40,7 @@ Not covered here:
 | @codemirror/streamparser | 6.0.0 | MIT |
 | @codemirror/theme-one-dark | 6.1.3 | MIT |
 | @codemirror/view | 6.43.15 | MIT |
-| @isaacs/nonrecursive-glob-match | 1.0.3 | BlueOak-1.0.0 |
+| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
 | @lezer/common | 1.5.2 | MIT |
 | @lezer/highlight | 1.2.3 | MIT |
 | @lezer/lr | 1.4.10 | MIT |
@@ -132,7 +132,7 @@ Not covered here:
 | merge-descriptors | 2.0.0 | MIT |
 | mime-db | 1.54.0 | MIT |
 | mime-types | 3.0.2 | MIT |
-| minimatch | 11.0.3 | BlueOak-1.0.0 |
+| minimatch | 11.0.10 | BlueOak-1.0.0 |
 | ms | 2.0.0 | MIT |
 | ms | 2.1.3 | MIT |
 | negotiator | 1.1.0 | MIT |
@@ -474,7 +474,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @isaacs/nonrecursive-glob-match@1.0.3
+## @isaacs/nonrecursive-glob-match@1.1.0
 
 License: BlueOak-1.0.0
 
@@ -4695,7 +4695,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## minimatch@11.0.3
+## minimatch@11.0.10
 
 License: BlueOak-1.0.0
 
