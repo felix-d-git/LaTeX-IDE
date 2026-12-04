@@ -189,7 +189,8 @@ test('forward (JS) = synctex view: Umlaute/Leerzeichen, pdflatex + lualatex (#13
       const r = await compile(root, 'main.tex', { compiler }, '.latex-ide-out', 120000);
       assert.ok(r.pdfPath, r.log.slice(-2000));
       const pdf = path.join(root, r.pdfPath);
-      for (const line of [3, 5]) {
+      // ASCII-Datei -> synctex.exe-Pfad (identisch, auch Leer-/\input-/\end-Zeilen)
+      for (const line of [1, 3, 4, 5, 6, 7]) {
         const js = await forward(pdf, path.join(root, 'main.tex'), line);
         const out = execFileSync('synctex', ['view', '-i', `${line}:0:${path.join(root, 'main.tex')}`, '-o', path.basename(pdf)], { cwd: path.dirname(pdf), encoding: 'latin1' });
         const sy = Object.fromEntries(out.split(/\r?\n/).slice(0, 12).map((s) => s.split(/:(.*)/s)).filter((a) => a[1] !== undefined));
@@ -198,7 +199,7 @@ test('forward (JS) = synctex view: Umlaute/Leerzeichen, pdflatex + lualatex (#13
           assert.ok(Math.abs(a - Number(b)) < 1, `${compiler} Zeile ${line}: ${a} vs ${b}`);
         }
       }
-      // Datei im Ordner mit Umlaut/Leerzeichen (hier scheitert synctex.exe unter Windows): liegt unter Absatz 2
+      // Datei im Ordner mit Umlaut/Leerzeichen (JS-Pfad, hier scheitert synctex.exe unter Windows): liegt unter Absatz 2
       const k = await forward(pdf, path.join(root, '\u00dcbung 1', 'kapitel \u00e4.tex'), 2);
       const m = await forward(pdf, path.join(root, 'main.tex'), 5);
       assert.ok(k.page === 1 && k.v > m.v + 100, `${compiler}: ${k.v} vs ${m.v}`);

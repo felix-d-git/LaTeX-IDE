@@ -41,7 +41,7 @@ function parseBlocks(output) {
 // #137: synctex.exe gets its arguments in the ANSI code page. So the PDF is passed as a bare
 // file name with the PDF's folder as cwd (cwd is wide-char, never mangled). A non-ASCII PDF
 // name is staged as x.pdf (+ .synctex.gz) in a temp folder.
-// (inverse only - forward reads the .synctex itself, see below.)
+// (Forward with a non-ASCII input name reads the .synctex itself, see below.)
 function stagePdf(pdfAbs) {
   const name = path.basename(pdfAbs);
   if (/^[\x20-\x7e]+$/.test(name)) return { cwd: path.dirname(pdfAbs), name, done() {} };
@@ -147,8 +147,47 @@ function parseForward(buf, texAbs, line) {
   return [];
 }
 
+// ASCII path: synctex.exe is exact. Non-ASCII path (ANSI argument problem) or no hit: own parser.
 async function forward(pdfAbs, texAbs, line) {
   checkForward(line);
+  if (/^[\x20-\x7e]+$/.test(texAbs)) {
+    try { return await forwardExe(pdfAbs, texAbs, line); } catch (e) { if (e.badInput) throw e; }
+  }
+  return forwardJs(pdfAbs, texAbs, line);
+}
+
+function forwardExe(pdfAbs, texAbs, line) {
+  return new Promise((resolve, reject) => {
+    let st;
+    try { st = stagePdf(pdfAbs); } catch (e) { return fail(reject, e); }
+    execFile(
+      'synctex',
+      ['view', '-i', `${line}:0:${texAbs}`, '-o', st.name],
+      { cwd: st.cwd, env: childEnv(), encoding: 'buffer' },
+      (err, out) => {
+        st.done();
+        if (err) return fail(reject, err);
+        const stdout = decodeOutput(out);
+        const parsed = parseBlocks(stdout);
+        if (!parsed.Page) return reject(new Error('Keine passende PDF-Position gefunden.'));
+        const page = Number(parsed.Page);
+        // Alle Treffer-Boxen der ersten Seite (je Textlauf eine), damit der
+        // Client den ganzen Absatz hinterlegen kann.
+        const boxes = stdout
+          .split(/Output:/)
+          .slice(1)
+          .map(parseBlocks)
+          .filter((b) => Number(b.Page) === page)
+          .map((b) => ({ h: Number(b.h), v: Number(b.v), W: Number(b.W), H: Number(b.H) }));
+        // synctex meldet dieselbe Box teils mehrfach (z. B. pro Eingabe-Tag).
+        const unique = [...new Map(boxes.map((b) => [JSON.stringify(b), b])).values()];
+        resolve({ page, h: Number(parsed.h), v: Number(parsed.v), boxes: unique });
+      }
+    );
+  });
+}
+
+function forwardJs(pdfAbs, texAbs, line) {
   const stem = pdfAbs.replace(/\.pdf$/i, '');
   let buf;
   try {
