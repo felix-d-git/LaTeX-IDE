@@ -22,6 +22,7 @@ const wordcount = require('./lib/wordcount');
 const { buildTree, pickStartFile, isTextFile } = require('./lib/fsTree');
 const { syncFolder, moveDir, conflictName, sha1, syncTargets, flushAll, staleNotice } = require('./lib/localSync');
 const legal = require('./lib/legal');
+const { resolveOpenPath } = require('./lib/openPath');
 const { checkUrl, verifyDownload, updateSource } = require('./lib/desktopAssets');
 const { rawMime, setUserContentHeaders } = require('./lib/userContent');
 const { securityHeaders, cspReportHandler, REPORT_PATH: CSP_REPORT_PATH } = require('./lib/securityHeaders');
@@ -251,6 +252,16 @@ app.get('/api/desktop/info', (req, res) => {
     localOnly: config.localOnly || [],
     updateSource: updateSource({ remote: REMOTE }).kind,
   });
+});
+
+// "Öffnen mit" (#212): Dateipfad aus ?open= -> Projekt der lokalen Kopie + relativer Pfad (nie absolute Pfade zurück).
+app.get('/api/desktop/resolve-open', (req, res) => {
+  const hit = resolveOpenPath(String(req.query.path || ''), owned.map((p) => ({ projectId: p.projectId, dir: localDirOf(p) })));
+  let ok = false;
+  try {
+    ok = !!hit && fs.statSync(path.resolve(String(req.query.path))).isFile();
+  } catch {}
+  res.json(ok ? hit : { error: 'not-found' });
 });
 
 // Per-project opt-out "nur lokal" (#212): the project is no longer synced with the server copy.
