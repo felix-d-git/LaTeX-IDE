@@ -45,16 +45,18 @@ export function buildDiagnostics(text, matches, dictionary = [], onAddWord) {
     const spelling = m.rule && m.rule.issueType === 'misspelling';
     if (spelling && dict.has(word)) continue;
     const label = (r) => (spelling ? r.value || '∅' : `${word} → ${r.value || '∅'}`);
+    const range = spelling ? null : sentenceRange(text, m.offset) || [m.offset, m.offset + Math.max(m.length, 1)];
+    const shift = spelling ? 0 : m.offset - range[0]; // Abstand des Treffers vom Diagnose-Anfang
+    // from = aktuelle (gemappte) Position der Diagnose, nicht m.offset: der Text kann sich seit der Prüfung verschoben haben.
     const actions = (m.replacements || []).slice(0, 3).map((r) => ({
       name: label(r),
-      apply: (view) => view.dispatch({ changes: { from: m.offset, to: m.offset + m.length, insert: r.value } }),
+      apply: (view, from) => view.dispatch({ changes: { from: from + shift, to: from + shift + m.length, insert: r.value } }),
     }));
     if (spelling && onAddWord) actions.push({ name: 'Zum Wörterbuch', apply: () => onAddWord(word) });
     if (spelling) {
       out.push({ from: m.offset, to: m.offset + m.length, severity: 'error', markClass: 'cm-lt-spell', message: m.message, source: 'LanguageTool', actions });
       continue;
     }
-    const range = sentenceRange(text, m.offset) || [m.offset, m.offset + Math.max(m.length, 1)];
     const k = range.join('-');
     const s = sentences.get(k);
     if (s) {
@@ -67,4 +69,17 @@ export function buildDiagnostics(text, matches, dictionary = [], onAddWord) {
     }
   }
   return out;
+}
+
+// Rechtsklick (#213): LanguageTool-Diagnosen an der Klickposition → Menüeinträge, Rechtschreibung zuerst.
+// hits = [{ d, from, to }] wie von forEachDiagnostic.
+export function ltMenuItems(hits, view) {
+  const lt = hits.filter((h) => h.d.source === 'LanguageTool' && h.d.actions && h.d.actions.length);
+  lt.sort((a, b) => (b.d.markClass === 'cm-lt-spell') - (a.d.markClass === 'cm-lt-spell'));
+  const items = [];
+  for (const h of lt) {
+    if (items.length) items.push({ type: 'divider' });
+    for (const a of h.d.actions) items.push({ label: a.name, onClick: () => a.apply(view, h.from, h.to) });
+  }
+  return items;
 }

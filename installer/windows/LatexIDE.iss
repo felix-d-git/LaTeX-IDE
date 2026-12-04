@@ -263,18 +263,21 @@ end;
 
 // --- Deinstallation ---------------------------------------------------------
 
-function MultiByteToWideChar(CodePage, Flags: Cardinal; Src: AnsiString; SrcLen: Integer; Dest: String; DestLen: Integer): Integer;
+// Win32: wandelt Bytes einer Codepage in UTF-16. Ohne Zielpuffer (Dest = nil, DestLen = 0)
+// liefert sie nur die benoetigte Zeichenzahl.
+function WinBytesToUtf16(CodePage, Flags: Cardinal; Src: AnsiString; SrcLen: Integer; Dest: String; DestLen: Integer): Integer;
   external 'MultiByteToWideChar@kernel32.dll stdcall';
 
-function Utf8ToStr(S: AnsiString): String;
+// UTF-8-Bytes (AnsiString) -> Unicode-String; leere Eingabe ergibt ''.
+function Utf8ToStr(Bytes: AnsiString): String;
 var
-  N: Integer;
+  Count: Integer;
 begin
-  SetLength(Result, Length(S)); // Puffer: hoechstens so viele UTF-16-Einheiten wie Bytes
-  N := 0;
-  if Length(S) > 0 then
-    N := MultiByteToWideChar(65001, 0, S, Length(S), Result, Length(S));
-  SetLength(Result, N);
+  Result := '';
+  if Bytes = '' then Exit;
+  SetLength(Result, Length(Bytes)); // UTF-16 braucht nie mehr Einheiten als UTF-8 Bytes
+  Count := WinBytesToUtf16(65001, 0, Bytes, Length(Bytes), Result, Length(Result));
+  SetLength(Result, Count);
 end;
 
 // "localDir" aus einer JSON-Datei (install.json vom Setup, config.json der App), beide UTF-8.

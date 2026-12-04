@@ -184,9 +184,9 @@ DEALINGS IN THE SOFTWARE.`;
 
 // Third-party code compiled into the package's build files.
 const EMBEDDED_NOTICES = {
-  // https://github.com/mozilla/pdf.js/blob/v6.4.299/external/openjpeg/README.md
+  // https://github.com/mozilla/pdf.js/blob/v6.5.438/external/openjpeg/README.md
   'pdfjs-dist': {
-    version: '6.4.299',
+    version: '6.5.438',
     displayLicense: 'Apache-2.0; BSD-2-Clause (OpenJPEG, pdf.js.openjpeg); BSD-3-Clause and Apache-2.0 (PDFium JBIG2); '
       + 'MIT (qcms, Brotli decoder, Emscripten runtime, musl, core-js, webpack runtime, Rust standard library, dlmalloc, wasm-bindgen)',
     copyrightFrom: 'build/pdf.mjs',
@@ -194,7 +194,7 @@ const EMBEDDED_NOTICES = {
       {
         title: 'Embedded: OpenJPEG (BSD-2-Clause)',
         note: 'JPEG 2000 decoder, compiled to WebAssembly (sent to the browser as client/dist/pdfjs-wasm/openjpeg.wasm). '
-          + 'See https://github.com/mozilla/pdf.js/blob/v6.4.299/external/openjpeg/README.md',
+          + 'See https://github.com/mozilla/pdf.js/blob/v6.5.438/external/openjpeg/README.md',
         // https://github.com/uclouvain/openjpeg/blob/master/LICENSE (trailing blanks dropped)
         text: `/*
  * The copyright in this software is being made available under the 2-clauses
@@ -301,7 +301,7 @@ ${RUST_MIT_BODY}`,
         title: 'Embedded: Brotli decoder (MIT)',
         note: "Google's JavaScript Brotli decoder (pdf.js external/brotli/decode.js, BrotliDecode filter), "
           + 'compiled into the worker client/dist/pdf.worker.min.mjs. '
-          + 'See https://github.com/mozilla/pdf.js/blob/v6.4.299/external/brotli/decode.js and https://github.com/google/brotli/blob/master/LICENSE',
+          + 'See https://github.com/mozilla/pdf.js/blob/v6.5.438/external/brotli/decode.js and https://github.com/google/brotli/blob/master/LICENSE',
         // Header of external/brotli/decode.js, then https://github.com/google/brotli/blob/master/LICENSE
         text: `Copyright 2017 Google Inc. All Rights Reserved.
 Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
@@ -353,8 +353,8 @@ THE SOFTWARE.`,
       {
         title: 'Embedded: core-js (MIT)',
         note: 'Polyfills in the legacy build of pdf.js (legacy/build/pdf.mjs and its worker), bundled into client/dist. '
-          + 'See https://github.com/zloirock/core-js/blob/v3.50.0/LICENSE',
-        // https://github.com/zloirock/core-js/blob/v3.50.0/LICENSE
+          + 'See https://github.com/zloirock/core-js/blob/v3.51.0/LICENSE',
+        // https://github.com/zloirock/core-js/blob/v3.51.0/LICENSE
         text: `Copyright (c) 2013–2025 Denis Pushkarev (zloirock.ru)
 Copyright (c) 2025–2026 CoreJS Company (core-js.io)
 

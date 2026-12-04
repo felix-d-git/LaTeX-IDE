@@ -149,7 +149,7 @@ async function createUser({ email, password, isAdmin, username, emailVerified = 
 }
 
 // Dummy hash (same cost as real ones, built once) so unknown users / oversized input cost the same bcrypt time (#179).
-let dummyHash;
+const dummyHash = bcrypt.hash('dummy-password', 12); // once at start, promise reused
 const MAX_LOGIN_PASSWORD = 1024; // coarse cap only: existing accounts with long passwords must still log in (#180)
 async function verifyPassword(user, password) {
   // Malformed bodies (password: 123, {}) would make bcrypt throw.
@@ -157,7 +157,6 @@ async function verifyPassword(user, password) {
   const real = !!user && typeof user.passwordHash === 'string';
   if (typeof pw !== 'string' || (user && !real)) return false;
   if (!real || pw.length > MAX_LOGIN_PASSWORD) {
-    dummyHash = dummyHash || bcrypt.hash('dummy-password', 12);
     await bcrypt.compare(pw.slice(0, MAX_LOGIN_PASSWORD), await dummyHash);
     return false;
   }

@@ -38,4 +38,6 @@ test('#183: 500 ohne Pfad, share/join und Projektlisten ohne absoluten root', as
   const open = await user.call('POST', '/api/projects/open', { projectId: join.body.projectId });
   assert.strictEqual(open.status, 200, open.text);
   assert.strictEqual(open.body.projectId, created.projectId);
+  assert.strictEqual(open.body.activeRoot, undefined);
+  assert.ok(!open.text.includes(srv.dataDir) && !ABS.test(open.text), open.text);
 });

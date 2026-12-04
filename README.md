@@ -240,6 +240,9 @@ mit `luatex-core.lua`/luaotfload zusammengeführt oder in ein `.fmt` eingebacken
   [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), im laufenden Programm unter
   `/licenses` (Help ▸ Licenses). Software im Docker-Image:
   [docs/INSTALL-DOCKER.md](docs/INSTALL-DOCKER.md#drittsoftware-im-docker-image).
+- SBOM: Jedes Release enthält `LatexIDE-<tag>.spdx.json` (SPDX, per `npm sbom` aus
+  dem ausgelieferten Stand ohne Dev-/Optional-Pakete, siehe
+  `.github/workflows/release.yml`).
 - Quellcode: Jede Instanz verweist unter `/source` (Help ▸ Source code) auf
   ihren Quellcode in diesem Repository: aus einem Git-Checkout gestartet auf
   dessen Commit, sonst (Docker-Image, Installer) auf den Tag ihrer Version.
