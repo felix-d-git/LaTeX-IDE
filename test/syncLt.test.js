@@ -204,7 +204,7 @@ test('forward (JS) = synctex view: Umlaute/Leerzeichen, pdflatex + lualatex (#13
       const m = await forward(pdf, path.join(root, 'main.tex'), 5);
       assert.ok(k.page === 1 && k.v > m.v + 100, `${compiler}: ${k.v} vs ${m.v}`);
     } finally {
-      fs.rmSync(root, { recursive: true, force: true });
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
     }
   }
 });

@@ -59,6 +59,8 @@ jobs:
           "@ -replace '(?m)^\s+', '' | Set-Content tl.profile -Encoding ascii
           & "$Dir/install-tl-windows.bat" -no-gui -profile tl.profile -repository $Repo
           & "$Tex/bin/windows/tlmgr.bat" install latexmk synctex luaotfload
+          # Schriftdatenbank vorab bauen: der erste lualatex-Lauf braucht sonst laenger als der Compile-Timeout.
+          & "$Tex/bin/windows/luaotfload-tool.exe" -u
           "$Tex/bin/windows" | Out-File $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Test
