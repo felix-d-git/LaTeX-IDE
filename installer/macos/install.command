@@ -136,7 +136,7 @@ fi
 # Fenster der Desktop-App + ".tex"-Zuordnung ("Oeffnen mit LaTeX-IDE"). Scheitert der Teil,
 # bleibt der bisherige Start ueber Node + Browser (Starter unten faellt darauf zurueck).
 # Version muss zu devDependencies.electron in package.json passen (test/desktopElectron.test.js).
-ELECTRON_VERSION="45.5.0"
+ELECTRON_VERSION="45.6.0"
 APP_BUNDLE="$APP_ROOT/LatexIDE.app"
 
 install_electron() {
