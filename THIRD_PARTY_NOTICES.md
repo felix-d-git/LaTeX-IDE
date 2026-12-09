@@ -31,15 +31,15 @@ Not covered here:
 | Package | Version | License |
 |---|---|---|
 | @codemirror/autocomplete | 6.20.4 | MIT |
-| @codemirror/commands | 6.11.1 | MIT |
+| @codemirror/commands | 6.11.2 | MIT |
 | @codemirror/language | 6.13.1 | MIT |
 | @codemirror/legacy-modes | 6.5.5 | MIT |
 | @codemirror/lint | 6.9.8 | MIT |
-| @codemirror/search | 6.7.2 | MIT |
+| @codemirror/search | 6.7.3 | MIT |
 | @codemirror/state | 6.7.6 | MIT |
 | @codemirror/streamparser | 6.0.0 | MIT |
 | @codemirror/theme-one-dark | 6.1.3 | MIT |
-| @codemirror/view | 6.43.15 | MIT |
+| @codemirror/view | 6.44.2 | MIT |
 | @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
 | @lezer/common | 1.5.2 | MIT |
 | @lezer/highlight | 1.2.3 | MIT |
@@ -136,7 +136,7 @@ Not covered here:
 | ms | 2.0.0 | MIT |
 | ms | 2.1.3 | MIT |
 | negotiator | 1.1.0 | MIT |
-| nodemailer | 10.6.1 | MIT-0 |
+| nodemailer | 10.6.3 | MIT-0 |
 | normalize-path | 3.0.0 | MIT |
 | object-inspect | 1.13.4 | MIT |
 | on-finished | 2.4.2 | MIT |
@@ -184,7 +184,7 @@ Not covered here:
 | vary | 1.1.2 | MIT |
 | w3c-keyname | 2.2.8 | MIT |
 | wrappy | 1.0.2 | ISC |
-| ws | 8.23.0 | MIT |
+| ws | 8.23.1 | MIT |
 | y-codemirror.next | 0.3.6 | MIT |
 | y-indexeddb | 9.0.12 | MIT |
 | y-protocols | 1.0.7 | MIT |
@@ -222,7 +222,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/commands@6.11.1
+## @codemirror/commands@6.11.2
 
 License: MIT
 
@@ -334,7 +334,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/search@6.7.2
+## @codemirror/search@6.7.3
 
 License: MIT
 
@@ -446,7 +446,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/view@6.43.15
+## @codemirror/view@6.44.2
 
 License: MIT
 
@@ -4846,7 +4846,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## nodemailer@10.6.1
+## nodemailer@10.6.3
 
 License: MIT-0
 
@@ -7338,7 +7338,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## ws@8.23.0
+## ws@8.23.1
 
 License: MIT
 
