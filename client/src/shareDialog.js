@@ -82,7 +82,7 @@ export function setupShareDialog({ currentUser, onLeft }) {
         const days = document.createElement('input');
         days.type = 'number';
         days.min = '0';
-        days.placeholder = 'Ablauf in Tagen (leer = nie)';
+        days.placeholder = 'Ablauf in Tagen (leer = 30)';
         days.className = 'share-link-max';
         el.append(max, days, button('Link erstellen', () => run(async () => {
           const info = await shareApi.createLink(role, max.value, days.value);

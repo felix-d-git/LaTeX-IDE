@@ -30,17 +30,17 @@ Not covered here:
 
 | Package | Version | License |
 |---|---|---|
-| @codemirror/autocomplete | 6.20.3 | MIT |
+| @codemirror/autocomplete | 6.20.4 | MIT |
 | @codemirror/commands | 6.11.1 | MIT |
 | @codemirror/language | 6.13.1 | MIT |
 | @codemirror/legacy-modes | 6.5.5 | MIT |
-| @codemirror/lint | 6.9.7 | MIT |
-| @codemirror/search | 6.7.1 | MIT |
+| @codemirror/lint | 6.9.8 | MIT |
+| @codemirror/search | 6.7.2 | MIT |
 | @codemirror/state | 6.7.6 | MIT |
 | @codemirror/streamparser | 6.0.0 | MIT |
 | @codemirror/theme-one-dark | 6.1.3 | MIT |
 | @codemirror/view | 6.43.15 | MIT |
-| @isaacs/nonrecursive-glob-match | 1.0.3 | BlueOak-1.0.0 |
+| @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
 | @lezer/common | 1.5.2 | MIT |
 | @lezer/highlight | 1.2.3 | MIT |
 | @lezer/lr | 1.4.10 | MIT |
@@ -75,7 +75,7 @@ Not covered here:
 | content-disposition | 2.0.1 | MIT |
 | content-type | 2.1.0 | MIT |
 | cookie | 0.7.2 | MIT |
-| cookie | 2.0.1 | MIT |
+| cookie | 2.0.2 | MIT |
 | cookie-parser | 1.4.7 | MIT |
 | cookie-signature | 1.0.6 | MIT |
 | cookie-signature | 1.0.7 | MIT |
@@ -88,7 +88,7 @@ Not covered here:
 | debug | 4.4.3 | MIT |
 | depd | 2.0.0 | MIT |
 | diff | 9.0.0 | BSD-3-Clause |
-| dotenv | 18.0.9 | BSD-2-Clause |
+| dotenv | 18.0.10 | BSD-2-Clause |
 | dunder-proto | 1.0.1 | MIT |
 | ee-first | 1.1.1 | MIT |
 | encodeurl | 2.0.1 | MIT |
@@ -126,17 +126,17 @@ Not covered here:
 | isomorphic.js | 0.2.5 | MIT |
 | katex | 0.19.1 | MIT (code); OFL-1.1 (fonts and SVG glyphs derived from them); Apache-2.0 (contrib/mhchem) |
 | lazystream | 1.0.1 | MIT |
-| lib0 | 0.2.119 | MIT |
+| lib0 | 0.2.120 | MIT |
 | math-intrinsics | 1.1.0 | MIT |
 | media-typer | 1.1.1 | MIT |
 | merge-descriptors | 2.0.0 | MIT |
 | mime-db | 1.54.0 | MIT |
 | mime-types | 3.0.2 | MIT |
-| minimatch | 11.0.3 | BlueOak-1.0.0 |
+| minimatch | 11.0.10 | BlueOak-1.0.0 |
 | ms | 2.0.0 | MIT |
 | ms | 2.1.3 | MIT |
 | negotiator | 1.1.0 | MIT |
-| nodemailer | 10.3.1 | MIT-0 |
+| nodemailer | 10.6.1 | MIT-0 |
 | normalize-path | 3.0.0 | MIT |
 | object-inspect | 1.13.4 | MIT |
 | on-finished | 2.4.2 | MIT |
@@ -144,7 +144,7 @@ Not covered here:
 | once | 1.4.0 | ISC |
 | parseurl | 1.3.3 | MIT |
 | path-to-regexp | 8.4.2 | MIT |
-| pdfjs-dist | 6.4.299 | Apache-2.0; BSD-2-Clause (OpenJPEG, pdf.js.openjpeg); BSD-3-Clause and Apache-2.0 (PDFium JBIG2); MIT (qcms, Brotli decoder, Emscripten runtime, musl, core-js, webpack runtime, Rust standard library, dlmalloc, wasm-bindgen) |
+| pdfjs-dist | 6.5.438 | Apache-2.0; BSD-2-Clause (OpenJPEG, pdf.js.openjpeg); BSD-3-Clause and Apache-2.0 (PDFium JBIG2); MIT (qcms, Brotli decoder, Emscripten runtime, musl, core-js, webpack runtime, Rust standard library, dlmalloc, wasm-bindgen) |
 | process | 0.11.10 | MIT |
 | process-nextick-args | 2.0.1 | MIT |
 | proxy-addr | 2.0.8 | MIT |
@@ -184,7 +184,7 @@ Not covered here:
 | vary | 1.1.2 | MIT |
 | w3c-keyname | 2.2.8 | MIT |
 | wrappy | 1.0.2 | ISC |
-| ws | 8.22.0 | MIT |
+| ws | 8.23.0 | MIT |
 | y-codemirror.next | 0.3.6 | MIT |
 | y-indexeddb | 9.0.12 | MIT |
 | y-protocols | 1.0.7 | MIT |
@@ -194,7 +194,7 @@ Not covered here:
 
 ---
 
-## @codemirror/autocomplete@6.20.3
+## @codemirror/autocomplete@6.20.4
 
 License: MIT
 
@@ -306,7 +306,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/lint@6.9.7
+## @codemirror/lint@6.9.8
 
 License: MIT
 
@@ -334,7 +334,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/search@6.7.1
+## @codemirror/search@6.7.2
 
 License: MIT
 
@@ -474,7 +474,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @isaacs/nonrecursive-glob-match@1.0.3
+## @isaacs/nonrecursive-glob-match@1.1.0
 
 License: BlueOak-1.0.0
 
@@ -2632,7 +2632,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## cookie@2.0.1
+## cookie@2.0.2
 
 License: MIT
 
@@ -3178,7 +3178,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-## dotenv@18.0.9
+## dotenv@18.0.10
 
 License: BSD-2-Clause
 
@@ -4532,7 +4532,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## lib0@0.2.119
+## lib0@0.2.120
 
 License: MIT
 
@@ -4695,7 +4695,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## minimatch@11.0.3
+## minimatch@11.0.10
 
 License: BlueOak-1.0.0
 
@@ -4846,7 +4846,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## nodemailer@10.3.1
+## nodemailer@10.6.1
 
 License: MIT-0
 
@@ -5065,7 +5065,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## pdfjs-dist@6.4.299
+## pdfjs-dist@6.5.438
 
 License: Apache-2.0; BSD-2-Clause (OpenJPEG, pdf.js.openjpeg); BSD-3-Clause and Apache-2.0 (PDFium JBIG2); MIT (qcms, Brotli decoder, Emscripten runtime, musl, core-js, webpack runtime, Rust standard library, dlmalloc, wasm-bindgen)
 
@@ -5252,7 +5252,7 @@ Copyright 2024 Mozilla Foundation
 
 ### Embedded: OpenJPEG (BSD-2-Clause)
 
-JPEG 2000 decoder, compiled to WebAssembly (sent to the browser as client/dist/pdfjs-wasm/openjpeg.wasm). See https://github.com/mozilla/pdf.js/blob/v6.4.299/external/openjpeg/README.md
+JPEG 2000 decoder, compiled to WebAssembly (sent to the browser as client/dist/pdfjs-wasm/openjpeg.wasm). See https://github.com/mozilla/pdf.js/blob/v6.5.438/external/openjpeg/README.md
 
 ```
 /*
@@ -5637,7 +5637,7 @@ DEALINGS IN THE SOFTWARE.
 
 ### Embedded: Brotli decoder (MIT)
 
-Google's JavaScript Brotli decoder (pdf.js external/brotli/decode.js, BrotliDecode filter), compiled into the worker client/dist/pdf.worker.min.mjs. See https://github.com/mozilla/pdf.js/blob/v6.4.299/external/brotli/decode.js and https://github.com/google/brotli/blob/master/LICENSE
+Google's JavaScript Brotli decoder (pdf.js external/brotli/decode.js, BrotliDecode filter), compiled into the worker client/dist/pdf.worker.min.mjs. See https://github.com/mozilla/pdf.js/blob/v6.5.438/external/brotli/decode.js and https://github.com/google/brotli/blob/master/LICENSE
 
 ```
 Copyright 2017 Google Inc. All Rights Reserved.
@@ -5690,7 +5690,7 @@ THE SOFTWARE.
 
 ### Embedded: core-js (MIT)
 
-Polyfills in the legacy build of pdf.js (legacy/build/pdf.mjs and its worker), bundled into client/dist. See https://github.com/zloirock/core-js/blob/v3.50.0/LICENSE
+Polyfills in the legacy build of pdf.js (legacy/build/pdf.mjs and its worker), bundled into client/dist. See https://github.com/zloirock/core-js/blob/v3.51.0/LICENSE
 
 ```
 Copyright (c) 2013–2025 Denis Pushkarev (zloirock.ru)
@@ -7338,7 +7338,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## ws@8.22.0
+## ws@8.23.0
 
 License: MIT
 

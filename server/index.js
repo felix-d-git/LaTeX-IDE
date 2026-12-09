@@ -1153,9 +1153,9 @@ app.post('/api/share/link', (req, res) => {
   if (!root) return;
   if (!SHARE_ROLES.includes(req.body.role)) return res.status(400).json({ error: 'Ungültige Rolle.' });
   const maxUses = Math.max(0, Math.min(1000, parseInt(req.body.maxUses, 10) || 0));
-  // Optional expiry (days, default none); the plaintext token is returned only here (#182).
-  const days = Number(req.body.expiresInDays);
-  const expiresAt = days > 0 ? new Date(Date.now() + Math.min(days, 3650) * 86400000).toISOString() : null;
+  // Expiry in days (default 30, max 365); the plaintext token is returned only here (#182).
+  const days = Math.min(365, Number(req.body.expiresInDays) > 0 ? Number(req.body.expiresInDays) : 30);
+  const expiresAt = new Date(Date.now() + days * 86400000).toISOString();
   const token = crypto.randomBytes(24).toString('base64url');
   state.setShareLink(path.resolve(root), req.body.role, { tokenHash: state.hashShareToken(token), maxUses, uses: 0, expiresAt });
   audit('share_link_created', req, { pid: projectIdOf(root), role: req.body.role, maxUses, expiresAt });
@@ -1570,7 +1570,7 @@ app.post('/api/projects/open', (req, res) => {
   if (main) state.setMainFile(root, main);
   // Startdatei beim Öffnen: flachste main.tex, sonst erste .tex (nicht die gespeicherte Hauptdatei).
   const startFile = pickStartFile(root);
-  res.json({ activeRoot: root, mainFile: main, startFile, projectId: projectIdOf(root), role: roleOf(req.user, root) });
+  res.json({ projectName: path.basename(root), mainFile: main, startFile, projectId: projectIdOf(root), role: roleOf(req.user, root) });
 });
 
 app.post('/api/projects/create', (req, res) => {
@@ -2211,7 +2211,7 @@ app.get('/api/synctex/forward', ah(async (req, res) => {
   }
   try {
     const texAbs = safeResolve(root, file);
-    const result = await synctex.forward(pdfAbs, texAbs, line, root);
+    const result = await synctex.forward(pdfAbs, texAbs, line);
     res.json(result);
   } catch (e) {
     if (!e.badInput) console.error('synctex:', e.message);

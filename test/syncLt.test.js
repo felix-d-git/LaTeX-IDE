@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const esbuild = require('esbuild');
-const { toProjectPath, inverseInProject, decodeOutput } = require('../server/lib/synctex');
+const { toProjectPath, inverseInProject, decodeOutput, forward, inverse } = require('../server/lib/synctex');
 const { compile } = require('../server/lib/compile');
 
 const load = async (file) => {
@@ -130,6 +130,82 @@ test('inverseInProject: Umlaut und Leerzeichen in Datei- und Ordnernamen im Proj
     }
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('forward + inverse: Umlaut im Pfad und PDF-Namen, Fehlertext ohne Serverpfade (#137, #183)', { skip: skipTex }, async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lide sync \u00e4-'));
+  try {
+    fs.writeFileSync(path.join(root, 'Haupt \u00e4.tex'), '\\documentclass{article}\n\\begin{document}\nErster Absatz.\n\\end{document}\n');
+    const r = await compile(root, 'Haupt \u00e4.tex', {}, '.latex-ide-out', 120000);
+    assert.ok(r.pdfPath, r.log.slice(-2000));
+    const pdf = path.join(root, r.pdfPath);
+    assert.strictEqual((await forward(pdf, path.join(root, 'Haupt \u00e4.tex'), 3)).page, 1);
+    assert.ok((await inverse(pdf, 1, 150, 134)).line >= 1);
+    await assert.rejects(inverse(path.join(root, 'fehlt \u00e4.pdf'), 1, 1, 1), (e) => !e.message.includes(root) && !/fehlt/.test(e.message));
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// #137: forward search reads the .synctex.gz itself (no ANSI argument conversion).
+test('forward: .synctex.gz mit UTF-8- und cp1252-Namen, Zeilen-Nachbarschaft, Einheiten (ohne TeX)', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lide-stx-'));
+  try {
+    const body = [
+      'SyncTeX Version:1',
+      'Input:1:C:/p/./Haupt.tex',
+      'Input:2:C:/p/./\u00dcbung 1/kapitel \u00e4.tex', // UTF-8 (LuaTeX)
+      'Input:3:C:/p/./\u00dcbung 1/zwei \u00e4.tex', // cp1252 (pdfTeX/XeTeX, Windows)
+      'Output:pdf', 'Magnification:1000', 'Unit:1', 'X Offset:0', 'Y Offset:0', 'Content:',
+      '{1', '[1,9:8799518,0:22609920,100,0', '(1,4:8799518,8865054:22609920,455111,127431', 'x2,3:9000000,8865054', 'k2,3:9100000,8865054:100', ')',
+      '(1,5:8799518,9865054:22609920,455111,0', 'x3,7:9000000,9865054', ')', ']', '}1', '{2', '(1,6:100,200:300,400,50', 'x2,10:100,200', ')', '}2', '',
+    ];
+    const bufs = body.map((l, i) => Buffer.from(l + '\n', i === 3 ? 'latin1' : 'utf8'));
+    fs.writeFileSync(path.join(dir, 'x.pdf'), '');
+    fs.writeFileSync(path.join(dir, 'x.synctex.gz'), require('zlib').gzipSync(Buffer.concat(bufs)));
+    const pdf = path.join(dir, 'x.pdf');
+    const r = await forward(pdf, 'C:\\p\\\u00dcbung 1\\kapitel \u00e4.tex', 3);
+    const f = (sp) => (sp / 65536) * (72 / 72.27);
+    assert.strictEqual(r.page, 1);
+    assert.ok(Math.abs(r.h - f(8799518)) < 1e-6 && Math.abs(r.v - f(8865054 + 127431)) < 1e-6, JSON.stringify(r));
+    assert.ok(Math.abs(r.boxes[0].W - f(22609920)) < 1e-6 && Math.abs(r.boxes[0].H - f(455111 + 127431)) < 1e-6);
+    // Zeile ohne eigene Records -> nächste Zeile (L+1 vor L-1), cp1252-Name
+    assert.strictEqual((await forward(pdf, 'c:/p/\u00dcbung 1/zwei \u00e4.tex', 6)).page, 1);
+    assert.strictEqual((await forward(pdf, 'C:/p/\u00dcbung 1/kapitel \u00e4.tex', 8)).page, 2);
+    await assert.rejects(forward(pdf, 'C:/p/anders.tex', 1), /Keine passende/);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('forward (JS) = synctex view: Umlaute/Leerzeichen, pdflatex + lualatex (#137)', { skip: skipTex }, async () => {
+  for (const compiler of ['pdflatex', 'lualatex']) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lide-sync-'));
+    try {
+      fs.mkdirSync(path.join(root, '\u00dcbung 1'));
+      fs.writeFileSync(path.join(root, 'main.tex'), '\\documentclass{article}\n\\begin{document}\nErster Absatz.\n\nZweiter Absatz.\n\n\\input{"\u00dcbung 1/kapitel \u00e4"}\n\\end{document}\n');
+      fs.writeFileSync(path.join(root, '\u00dcbung 1', 'kapitel \u00e4.tex'), '\\vspace*{5cm}\nKapiteltext.\n');
+      const r = await compile(root, 'main.tex', { compiler }, '.latex-ide-out', 120000);
+      assert.ok(r.pdfPath, r.log.slice(-2000));
+      const pdf = path.join(root, r.pdfPath);
+      // ASCII-Datei -> synctex.exe-Pfad (identisch, auch Leer-/\input-/\end-Zeilen)
+      for (const line of [1, 3, 4, 5, 6, 7]) {
+        const js = await forward(pdf, path.join(root, 'main.tex'), line);
+        const out = execFileSync('synctex', ['view', '-i', `${line}:0:${path.join(root, 'main.tex')}`, '-o', path.basename(pdf)], { cwd: path.dirname(pdf), encoding: 'latin1' });
+        const sy = Object.fromEntries(out.split(/\r?\n/).slice(0, 12).map((s) => s.split(/:(.*)/s)).filter((a) => a[1] !== undefined));
+        assert.strictEqual(js.page, Number(sy.Page), compiler);
+        for (const [a, b] of [[js.h, sy.h], [js.v, sy.v], [js.boxes[0].W, sy.W], [js.boxes[0].H, sy.H]]) {
+          assert.ok(Math.abs(a - Number(b)) < 1, `${compiler} Zeile ${line}: ${a} vs ${b}`);
+        }
+      }
+      // Datei im Ordner mit Umlaut/Leerzeichen (JS-Pfad, hier scheitert synctex.exe unter Windows): liegt unter Absatz 2
+      const k = await forward(pdf, path.join(root, '\u00dcbung 1', 'kapitel \u00e4.tex'), 2);
+      const m = await forward(pdf, path.join(root, 'main.tex'), 5);
+      assert.ok(k.page === 1 && k.v > m.v + 100, `${compiler}: ${k.v} vs ${m.v}`);
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 500 });
+    }
   }
 });
 
