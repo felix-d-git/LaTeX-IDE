@@ -278,8 +278,14 @@ jobs:
           output-file: sbom.spdx.json
           upload-artifact: false
 
-      - name: Image signieren und SBOM attestieren
+      # Die Image-SBOM (texlive-full) ist zu gross fuer eine Rekor-Attestation (502): stattdessen
+      # die Datei per sign-blob signieren (nur ihr Hash geht ins Log) und mit Bundle ans Release haengen.
+      - name: Image signieren, SBOM signieren und anhaengen
         if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           cosign sign --yes "$DIGEST_REF"
-          cosign attest --yes --type spdxjson --predicate sbom.spdx.json "$DIGEST_REF"
+          mv sbom.spdx.json "latex-ide-image-$ASSET.spdx.json"
+          cosign sign-blob --yes --bundle "latex-ide-image-$ASSET.spdx.json.sigstore.json" "latex-ide-image-$ASSET.spdx.json"
+          gh release upload "$TAG" "latex-ide-image-$ASSET.spdx.json" "latex-ide-image-$ASSET.spdx.json.sigstore.json" --clobber
