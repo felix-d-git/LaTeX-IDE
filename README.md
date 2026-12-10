@@ -242,7 +242,11 @@ mit `luatex-core.lua`/luaotfload zusammengeführt oder in ein `.fmt` eingebacken
   [docs/INSTALL-DOCKER.md](docs/INSTALL-DOCKER.md#drittsoftware-im-docker-image).
 - SBOM: Jedes Release enthält `LatexIDE-<tag>.spdx.json` (SPDX, per `npm sbom` aus
   dem ausgelieferten Stand ohne Dev-/Optional-Pakete, siehe
-  `.github/workflows/release.yml`).
+  `.github/workflows/release.yml`); das Docker-Image hat seine eigene SBOM
+  `latex-ide-image-<tag>.spdx.json` mit cosign-Bundle (`.sigstore.json`), prüfbar per
+  `cosign verify-blob --bundle latex-ide-image-<tag>.spdx.json.sigstore.json
+  --certificate-identity-regexp 'https://github.com/felix-d-git/LaTeX-IDE/'
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com latex-ide-image-<tag>.spdx.json`.
 - Quellcode: Jede Instanz verweist unter `/source` (Help ▸ Source code) auf
   ihren Quellcode in diesem Repository: aus einem Git-Checkout gestartet auf
   dessen Commit, sonst (Docker-Image, Installer) auf den Tag ihrer Version.

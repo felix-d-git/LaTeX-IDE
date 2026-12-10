@@ -23,7 +23,7 @@ test('container-image.yml: keyless cosign-Signatur und SBOM', () => {
   const y = wf('container-image.yml');
   assert.match(y, /id-token: write/);
   assert.match(y, /cosign sign --yes/);
-  assert.match(y, /cosign attest --yes --type spdxjson/);
+  assert.match(y, /cosign sign-blob --yes --bundle/);
   assert.match(y, /uses: anchore\/sbom-action@/);
 });
 
