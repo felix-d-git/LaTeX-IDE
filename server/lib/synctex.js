@@ -258,7 +258,10 @@ function toProjectPath(root, input) {
     candidates.push(path.relative(base, path.resolve(base, norm)));
   }
   for (const rel of candidates) {
-    if (isFileInside(root, rel)) return rel.split(path.sep).join('/');
+    const out = rel.split(path.sep).join('/');
+    // Erzeugte Dateien (.bbl/.ind/.gls im Ausgabeordner, minted-Cache) sind kein Sprungziel
+    if (/^(\.latex-ide-out|_minted[^/]*)\//.test(out)) continue;
+    if (isFileInside(root, rel)) return out;
   }
   return null;
 }
