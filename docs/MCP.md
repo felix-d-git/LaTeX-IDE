@@ -60,11 +60,25 @@ Projektinhalt (Dateitext, Kommentare, Compile-Log) kann von anderen Mitwirkenden
 
 ## MCP-Client (externe Server im KI-Assistenten, #126)
 
-Die IDE ist zusätzlich Client: Einstellungen → KI → „Externe MCP-Server“. Nur Remote-HTTP (Streamable HTTP, JSON-RPC; Antwort als JSON oder SSE) und nur Werkzeuge (`tools/list`, `tools/call`); stdio und Legacy-SSE gibt es bewusst nicht.
+Die IDE ist zusätzlich Client: Einstellungen → KI → „Externe MCP-Server“. Remote-HTTP (Streamable HTTP, JSON-RPC; Antwort als JSON oder SSE) und, nur in der Desktop-App, lokale stdio-Server; nur Werkzeuge (`tools/list`, `tools/call`), Legacy-SSE gibt es bewusst nicht.
 
 - Verbindung läuft serverseitig (`server/lib/mcpClient.js`): SSRF-Schutz wie bei „Datei per URL“ (private, Loopback-, Link-Local-, CGNAT-Adressen und `localhost` abgelehnt, Prüfung beim DNS-Lookup, keine Weiterleitungen), Zeitlimit 30 s, Ergebnis höchstens 200 kB.
 - Gespeichert pro Benutzer (nie pro Projekt, für Mitautoren unsichtbar); Token/Header liegen nur auf dem Server und werden nie ausgeliefert (die API nennt nur Header-Namen), nie geloggt.
 - Werkzeuge heißen `<server>__<werkzeug>`. Recht pro Werkzeug: „Immer fragen“ (Standard, auch nach Import), „Erlauben“, „Blockieren“ (wird dem Modell nicht angeboten, nie aufgerufen). Bei „Immer fragen“ zeigt der Chat Werkzeugname + Argumente zur Bestätigung; der Server lehnt Aufrufe ohne Bestätigung ab.
 - Ergebnisse stehen zwischen `<<<FREMDDATEN …>>>` und `<<<ENDE FREMDDATEN>>>` (Rahmen-Marker im Inhalt werden entschärft). Nach einem Fremd-Werkzeug im selben Lauf fragt der Chat vor jeder schreibenden IDE-Aktion (auch `edit_file`) nach.
-- Import: `claude_desktop_config.json` (`mcpServers`) einfügen/hochladen; nur Einträge mit `url` werden übernommen, `command`-(stdio-)Einträge und `type: sse` übersprungen und mit Grund gemeldet.
-- Noch nicht: stdio (Desktop-App), OAuth, Resources/Prompts, Admin-Schalter, eigener Rate-Limit-Eimer (nutzt `ai`).
+- Import: `claude_desktop_config.json` (`mcpServers`) einfügen/hochladen; Einträge mit `url` übernimmt der Server, `command`-(stdio-)Einträge nur die Desktop-App (jeder mit Bestätigungsdialog); im Browser werden sie übersprungen und mit Grund gemeldet, ebenso `type: sse`.
+- Remote-Verbindungen laufen immer über den Server der IDE (der Browser verbindet nie selbst, also kein CORS-Problem und kein eigener Proxy-Schalter): nur `https`, nur hinter Login, Rate-Limit pro Nutzer (`ai`-Eimer), Zeit- und Größenlimit, keine Cookies, nur die konfigurierten Header.
+
+### Lokal (stdio, nur Desktop-App, Phase 3)
+
+- Einstellungen → KI → „Lokalen Server hinzufügen“ erscheint nur in der Desktop-App (`window.lideDesktop.mcp`). Der Server hat dafür keinen Code und keine Route: `command`/`transport: stdio` in der Server-API wird mit 400 abgelehnt, Importe überspringen solche Einträge.
+- Der Prozess gehört der Electron-Shell (`desktop/lib/mcpStdio.js`): Start durch das offizielle SDK (`StdioClientTransport`, ohne Shell, Argumente als Liste). Vor dem Eintragen zeigt ein natives Dialogfenster den Befehl im Klartext.
+- Befehl, Argumente und Env stehen nur in `<Datenordner>/mcp-stdio.json` (Env-Werte mit `safeStorage` verschlüsselt, wenn das System es anbietet, sonst Klartext in der Datei mit Rechten 600) und gehen nie an einen Server. Rechte, Namespace (`lokal_<name>__<werkzeug>`) und Fremddaten-Rahmen wie bei Remote-Servern.
+- Prozesse werden beim Beenden der App getötet (unter Windows nur der gestartete Prozess, nicht dessen Unterprozesse, z. B. bei `npx`).
+
+### OAuth (Remote, Phase 4b)
+
+- „Stattdessen per OAuth anmelden“ beim Hinzufügen: Authorization Code + PKCE (S256) + Dynamic Client Registration über das SDK. Rückkehr-Adresse `<PUBLIC_URL>/api/mcp-client/oauth/callback` (ohne `PUBLIC_URL` kein OAuth). Der `state` ist zufällig, einmalig, 10 Minuten gültig und wird beim Rückruf gegen den Nutzer-Eintrag geprüft.
+- Client-ID, Tokens und Verifier liegen im Nutzer-Eintrag neben den Header-Secrets (bei verschlüsseltem Vault mitverschlüsselt), werden nie ausgeliefert und stehen nie im Client-Bundle. Access-Token werden kurz vor Ablauf per Refresh-Token erneuert; scheitert das, steht der Server auf „abgemeldet“.
+- Alle OAuth-Anfragen (Discovery, Registrierung, Token) laufen über denselben SSRF-Schutz wie die Server-Aufrufe (nur https, keine Weiterleitungen).
+- Noch nicht: Resources/Prompts, Legacy-SSE.

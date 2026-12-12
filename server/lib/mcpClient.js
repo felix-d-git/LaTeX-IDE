@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 // MCP-Client (#126, Phase 1+2): Remote-HTTP-Server (Streamable HTTP, JSON-RPC) fuer den KI-Assistenten.
-// Nur Tools; kein stdio. Verbindungen laufen serverseitig mit SSRF-Schutz (DNS-Lookup-Pruefung wie fetchUrl.js),
+// Nur Tools; stdio gibt es hier nie (Prozesse startet nur die Desktop-App, desktop/lib/mcpStdio.js). Verbindungen laufen serverseitig mit SSRF-Schutz (DNS-Lookup-Pruefung wie fetchUrl.js),
 // ohne Weiterleitungen, mit Zeit- und Groessenlimit. Token/Header verlassen den Server nie (siehe publicServer).
 const http = require('http');
 const https = require('https');
@@ -17,6 +17,7 @@ const MAX_TOOLS = 200;
 const PERMS = ['ask', 'allow', 'block'];
 const FORBIDDEN_HEADERS = /^(host|content-length|content-type|accept|connection|transfer-encoding|mcp-session-id|cookie)$/i;
 
+const oauthToken = (s) => (s.oauth && s.oauth.tokens && s.oauth.tokens.access_token) || '';
 const err = (m) => Object.assign(new Error(m), { mcp: true });
 
 function checkUrl(url, allowPrivate) {
@@ -26,7 +27,7 @@ function checkUrl(url, allowPrivate) {
   } catch {
     throw err('Ungueltige URL.');
   }
-  if (u.protocol !== 'https:' && u.protocol !== 'http:') throw err('Nur http- und https-Adressen.');
+  if (u.protocol !== 'https:' && !(allowPrivate && u.protocol === 'http:')) throw err('Nur https-Adressen.');
   if (u.username || u.password) throw err('URLs mit Zugangsdaten sind nicht erlaubt (Token separat eintragen).');
   if (allowPrivate) return u; // nur Tests (Fake-Server auf 127.0.0.1)
   const host = u.hostname.replace(/^\[|\]$/g, '');
@@ -61,6 +62,7 @@ function post(server, body, { sessionId, lookup = safeLookup, timeoutMs = TIMEOU
     const payload = JSON.stringify(body);
     const headers = {
       ...cleanHeaders(server.headers),
+      ...(oauthToken(server) ? { Authorization: `Bearer ${oauthToken(server)}` } : {}),
       'User-Agent': 'LaTeX-IDE',
       'Content-Type': 'application/json',
       Accept: 'application/json, text/event-stream',
@@ -80,7 +82,7 @@ function post(server, body, { sessionId, lookup = safeLookup, timeoutMs = TIMEOU
       res.on('error', (e) => reject(timedOut || err(`MCP-Server nicht erreichbar (${e.code || e.message}).`)));
       res.on('end', () => {
         if (res.statusCode >= 300 && res.statusCode < 400) return reject(err('MCP-Server leitet weiter (nicht erlaubt).'));
-        if (res.statusCode === 401 || res.statusCode === 403) return reject(err(`MCP-Server lehnt den Zugang ab (${res.statusCode}). Token pruefen.`));
+        if (res.statusCode === 401 || res.statusCode === 403) return reject(err(server.oauth ? 'Anmeldung (OAuth) noetig oder abgelaufen.' : `MCP-Server lehnt den Zugang ab (${res.statusCode}). Token pruefen.`));
         if (res.statusCode === 202 && body.id === undefined) return resolve({ sessionId: res.headers['mcp-session-id'] });
         if (res.statusCode >= 400) return reject(err(`MCP-Server antwortet mit ${res.statusCode}.`));
         const text = Buffer.concat(chunks).toString('utf8');
@@ -130,6 +132,17 @@ async function session(server, opts0) {
   };
 }
 
+function cleanTool(t) {
+  if (!t || typeof t.name !== 'string' || t.name.length > 128) return null;
+  return { name: t.name, description: String(t.description || '').slice(0, 1000), inputSchema: t.inputSchema && typeof t.inputSchema === 'object' ? t.inputSchema : { type: 'object', properties: {} } };
+}
+
+// tools/call-Ergebnis -> { isError, text } (nur Text, Rest als Platzhalter, 200 kB).
+function resultText(r) {
+  const text = (r.content || []).map((c) => (c.type === 'text' ? String(c.text) : `[${c.type || 'Inhalt'} nicht angezeigt]`)).join('\n');
+  return { isError: !!r.isError, text: text.slice(0, MAX_BYTES) };
+}
+
 async function listTools(server, opts) {
   const s = await session(server, opts);
   const tools = [];
@@ -137,9 +150,8 @@ async function listTools(server, opts) {
   for (let i = 0; i < 5 && tools.length < MAX_TOOLS; i++) {
     const r = await s.rpc('tools/list', cursor ? { cursor } : {});
     for (const t of r.tools || []) {
-      if (t && typeof t.name === 'string' && t.name.length <= 128) {
-        tools.push({ name: t.name, description: String(t.description || '').slice(0, 1000), inputSchema: t.inputSchema && typeof t.inputSchema === 'object' ? t.inputSchema : { type: 'object', properties: {} } });
-      }
+      const c = cleanTool(t);
+      if (c) tools.push(c);
     }
     cursor = r.nextCursor;
     if (!cursor) break;
@@ -150,8 +162,7 @@ async function listTools(server, opts) {
 async function callRemoteTool(server, name, args, opts) {
   const s = await session(server, opts);
   const r = await s.rpc('tools/call', { name, arguments: args && typeof args === 'object' ? args : {} });
-  const text = (r.content || []).map((c) => (c.type === 'text' ? String(c.text) : `[${c.type || 'Inhalt'} nicht angezeigt]`)).join('\n');
-  return { isError: !!r.isError, text: text.slice(0, MAX_BYTES) };
+  return resultText(r);
 }
 
 // Fremddaten-Rahmen gegen Prompt-Injection; Rahmen-Marker im Inhalt werden entschaerft.
@@ -173,7 +184,8 @@ function shrinkSchema(v, d = 0) {
 // ---- Speicher je Nutzer (user.mcpServers) und Rechte ----
 const slug = (name) => String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || 'server';
 
-function newServer(list, { name, url, token, headers }) {
+function newServer(list, { name, url, token, headers, oauth, command, transport }) {
+  if (command || transport === 'stdio') throw err('Lokale (stdio) Server gibt es nur in der Desktop-App.');
   if (list.length >= MAX_SERVERS) throw err(`Hoechstens ${MAX_SERVERS} MCP-Server.`);
   const u = checkUrl(url);
   const h = cleanHeaders(headers);
@@ -181,7 +193,7 @@ function newServer(list, { name, url, token, headers }) {
   let ns = slug(name || u.hostname);
   const taken = new Set(list.map((s) => s.ns));
   for (let i = 2; taken.has(ns); i++) ns = `${slug(name || u.hostname).slice(0, 20)}_${i}`;
-  return { id: crypto.randomBytes(8).toString('hex'), ns, name: String(name || u.hostname).slice(0, 60), url: u.href, headers: h, enabled: true, status: 'neu', tools: [], perms: {} };
+  return { id: crypto.randomBytes(8).toString('hex'), ns, name: String(name || u.hostname).slice(0, 60), url: u.href, headers: h, ...(oauth && !token ? { oauth: {} } : {}), enabled: true, status: 'neu', tools: [], perms: {} };
 }
 
 // Neue Tools bekommen "ask"; bestehende Rechte bleiben, wenn das Tool noch da ist.
@@ -194,7 +206,7 @@ function applyTools(server, tools) {
 
 // Nie Header-Werte/Token ausliefern; nur Namen + ob gesetzt.
 function publicServer(s) {
-  return { id: s.id, ns: s.ns, name: s.name, url: s.url, enabled: s.enabled, status: s.status, headerNames: Object.keys(s.headers || {}), tools: s.tools.map((t) => ({ name: t.name, description: t.description, perm: s.perms[t.name] || 'ask' })) };
+  return { id: s.id, ns: s.ns, name: s.name, url: s.url, enabled: s.enabled, status: s.status, headerNames: Object.keys(s.headers || {}), oauth: s.oauth ? (oauthToken(s) ? 'angemeldet' : 'abgemeldet') : undefined, tools: s.tools.map((t) => ({ name: t.name, description: t.description, perm: s.perms[t.name] || 'ask' })) };
 }
 
 // Claude-Desktop-Config: nur URL-Eintraege; stdio (command) und Legacy-SSE werden uebersprungen. Alle Tools "ask".
@@ -213,7 +225,7 @@ function parseDesktopConfig(text, list) {
   for (const [name, c] of Object.entries(entries)) {
     if (!c || typeof c !== 'object') continue;
     if (!c.url) {
-      skipped.push({ name, reason: 'stdio-Server (Befehl) werden nicht unterstuetzt' });
+      skipped.push({ name, reason: 'stdio-Server (Befehl) gibt es nur in der Desktop-App' });
       continue;
     }
     if (String(c.type || c.transport || '').toLowerCase() === 'sse') {
@@ -254,11 +266,11 @@ async function callByName(list, fullName, args, confirmed, opts) {
   if (p === 'block') return { isError: true, text: `Werkzeug ${fullName} ist blockiert.` };
   if (p !== 'allow' && confirmed !== true) return { isError: true, text: `${fullName} braucht die Bestaetigung des Nutzers.` };
   try {
-    const r = await callRemoteTool(s, tool.name, args, opts);
+    const r = await ((opts && opts.callTool) || callRemoteTool)(s, tool.name, args, opts);
     return { isError: r.isError, text: wrapForeign(s.name, tool.name, r.text), external: true };
   } catch (e) {
     return { isError: true, text: e.mcp ? e.message : 'MCP-Aufruf fehlgeschlagen.' };
   }
 }
 
-module.exports = { PERMS, checkUrl, listTools, callRemoteTool, newServer, applyTools, publicServer, parseDesktopConfig, chatTools, callByName, wrapForeign };
+module.exports = { PERMS, slug, cleanTool, resultText, oauthToken, checkUrl, listTools, callRemoteTool, newServer, applyTools, publicServer, parseDesktopConfig, chatTools, callByName, wrapForeign };
