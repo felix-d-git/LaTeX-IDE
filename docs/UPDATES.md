@@ -67,7 +67,7 @@ Tags/Assets nicht nachträglich geändert werden können.
 COMPOSE=docker-compose.pi.yml   # andere Compose-Datei (Standard docker-compose.yml)
 BACKUP_DIR=$HOME/latex-backups  # Standard: neben dem Datenordner, ./backups
 # DATA_DIR=...                  # Standard: LATEX_DATA_DIR aus .env, sonst ./data
-# VAULT=1                       # Verschl�sselung (DATA_KEY/Pi): nur vault/ sichern
+# VAULT=1                       # Verschlüsselung (DATA_KEY/Pi): nur vault/ sichern
 # GITHUB_TOKEN=...              # nur bei privatem Repo, siehe unten
 ```
 
