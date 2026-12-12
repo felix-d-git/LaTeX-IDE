@@ -73,9 +73,9 @@ BACKUP_DIR=$HOME/latex-backups  # Standard: neben dem Datenordner, ./backups
 
 Das Skript muss die Daten lesen und `docker` aufrufen dürfen: entweder als
 Nutzer in der Gruppe `docker`, dem der Datenordner gehört, oder per `sudo crontab -e`.
-`VAULT=1` legt fest, dass nur `vault/` gesichert wird und `.update-request`/`.update-status` dort liegen. Das Skript leitet das nicht mehr aus dem Datenordner ab (den kann der Container beschreiben). Fehlt `VAULT` in `.update.env` und es gibt einen Ordner `vault/` im Datenpfad, tr�gt das Skript einmalig `VAULT=1` ein.
+`VAULT=1` legt fest, dass nur `vault/` gesichert wird und `.update-request`/`.update-status` dort liegen. Das Skript leitet das nicht mehr aus dem Datenordner ab (den kann der Container beschreiben). Fehlt `VAULT` in `.update.env` und es gibt einen Ordner `vault/` im Datenpfad, trägt das Skript einmalig `VAULT=1` ein.
 
-Empfohlen ohne Root: eigener Systemnutzer in der Gruppe `docker`, dem der Repo-Ordner geh�rt, mit dem Cron-Eintrag dieses Nutzers (`crontab -e` als dieser Nutzer) statt `sudo crontab -e`. Das Skript folgt keinen Symlinks im Datenordner (Status per Temp-Datei + `mv -fT`, `.update-request` nur als regul�re Datei).
+Empfohlen ohne Root: eigener Systemnutzer in der Gruppe `docker`, dem der Repo-Ordner gehört, mit dem Cron-Eintrag dieses Nutzers (`crontab -e` als dieser Nutzer) statt `sudo crontab -e`. Das Skript folgt keinen Symlinks im Datenordner (Status per Temp-Datei + `mv -fT`, `.update-request` nur als reguläre Datei).
 
 Unter Windows mit Docker Desktop läuft es in Git Bash oder WSL (ohne Cron von Hand).
 
