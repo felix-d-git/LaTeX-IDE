@@ -861,7 +861,7 @@ function render(packages) {
     lines.push('');
     const lead = p.copyrightLine || p.authorLine;
     // A third party's public copyright line that MIT requires us to keep; the marker is for the commit privacy hook.
-    const text = p.licenseText.replace(/^.*sindresorhus@gmail\.com.*$/gm, '$& privacy:allow');
+    const text = p.licenseText.replace(/^.*@(?:gmail|googlemail|yahoo|hotmail|outlook)\.[a-z.]+.*$/gim, '$& privacy:allow');
     block(lead ? `${lead}\n\n${text.replace(/^\n+/, '')}` : text);
     for (const n of p.noticeFiles.concat(p.extraNotices || [])) {
       lines.push(`### ${n.title}`);

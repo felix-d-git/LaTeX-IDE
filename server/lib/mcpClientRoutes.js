@@ -2,8 +2,10 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 // Routen des MCP-Clients (#126): Server je Nutzer verwalten + Werkzeuge im KI-Chat aufrufen.
 const mc = require('./mcpClient');
+const oauth = require('./mcpOauth');
 
-function register(app, { auth, limitAi, ah }) {
+// oauthOpts: nur Tests (Fake-OAuth-Server auf Loopback)
+function register(app, { auth, limitAi, ah, baseUrl, oauthOpts }) {
   const list = (req) => structuredClone(req.user.mcpServers || []);
   const save = (req, l) => auth.setMcpServers(req.user.id, l);
   const find = (l, id) => l.find((s) => s.id === String(id));
@@ -11,6 +13,7 @@ function register(app, { auth, limitAi, ah }) {
 
   async function refresh(s) {
     try {
+      await oauth.ensureFresh(s, oauthOpts);
       mc.applyTools(s, await mc.listTools(s));
       s.status = 'verbunden';
     } catch (e) {
@@ -66,6 +69,37 @@ function register(app, { auth, limitAi, ah }) {
     res.json({ server: mc.publicServer(s) });
   }));
 
+  // OAuth (#126 4b): Start liefert die Anmelde-URL, die Rueckkehr-URL liegt auf dem eigenen Ursprung (PUBLIC_URL).
+  app.post('/api/mcp-client/servers/:id/oauth', limitAi, ah(async (req, res) => {
+    const l = list(req);
+    const s = find(l, req.params.id);
+    if (!s) return res.status(404).json({ error: 'Server nicht gefunden.' });
+    const base = baseUrl(req);
+    if (!base) return res.status(503).json({ error: 'PUBLIC_URL ist nicht gesetzt - OAuth braucht eine feste Rueckkehr-Adresse.' });
+    try {
+      const url = await oauth.start(s, `${base}/api/mcp-client/oauth/callback`, oauthOpts);
+      save(req, l);
+      res.json({ url });
+    } catch (e) {
+      fail(res, e);
+    }
+  }));
+
+  app.get('/api/mcp-client/oauth/callback', limitAi, ah(async (req, res) => {
+    const l = list(req);
+    const page = (t) => res.type('html').send(`<!doctype html><meta charset="utf-8"><title>LaTeX-IDE</title><p>${t}</p><p>Dieses Fenster kann geschlossen werden.</p>`);
+    try {
+      const s = await oauth.finish(l, { state: req.query.state, code: req.query.code }, oauthOpts);
+      await refresh(s);
+      save(req, l);
+      page('Anmeldung abgeschlossen.');
+    } catch (e) {
+      save(req, l); // state ist verbraucht
+      res.status(400);
+      page(e.mcp ? e.message.replace(/[<>&]/g, '') : 'Anmeldung fehlgeschlagen.');
+    }
+  }));
+
   app.delete('/api/mcp-client/servers/:id', (req, res) => {
     save(req, list(req).filter((s) => s.id !== req.params.id));
     res.json({ ok: true });
@@ -75,7 +109,13 @@ function register(app, { auth, limitAi, ah }) {
   app.post('/api/ai/mcp-tools', limitAi, (req, res) => res.json({ tools: mc.chatTools(list(req)) }));
   app.post('/api/ai/mcp-call', limitAi, ah(async (req, res) => {
     const b = req.body || {};
-    res.json(await mc.callByName(list(req), String(b.name || ''), b.arguments, b.confirmed === true));
+    const l = list(req);
+    const tokens = () => JSON.stringify(l.map((s) => s.oauth && s.oauth.tokens));
+    const before = tokens();
+    await Promise.all(l.filter((s) => s.oauth).map((s) => oauth.ensureFresh(s, oauthOpts)));
+    const r = await mc.callByName(l, String(b.name || ''), b.arguments, b.confirmed === true, oauthOpts);
+    if (tokens() !== before) save(req, l); // erneuerte Tokens
+    res.json(r);
   }));
 }
 

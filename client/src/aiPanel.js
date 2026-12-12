@@ -185,7 +185,9 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
     try {
       const { mode: granted, tools: own } = await toolReq('/api/ai/tools', {});
       const ext = await toolReq('/api/ai/mcp-tools', {}).then((r) => r.tools || [], () => []); // #126 externe MCP-Server
-      const tools = own.concat(ext);
+      const stdio = window.lideDesktop && window.lideDesktop.mcp; // lokale stdio-Server nur in der Desktop-App
+      const local = stdio ? await stdio('tools').then((r) => r.tools || [], () => []) : [];
+      const tools = own.concat(ext, local);
       if (granted === 'agent') {
         // Sicherung vor jedem Agent-Lauf: „vor KI: <Auftrag>" im Verlauf.
         await toolReq('/api/ai/snapshot', { label: text.trim() }).catch((e) => bubble('ai-note', `Sicherung fehlgeschlagen: ${e.message}`));
@@ -195,7 +197,7 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
         messages: [{ role: 'system', content: systemPrompt(granted) }, ...history, userMsg],
         tools,
         signal,
-        callTool: (name, args, confirmed, t) => toolReq(t && t.external ? '/api/ai/mcp-call' : '/api/ai/tool', { mode, name, arguments: args, confirmed }),
+        callTool: (name, args, confirmed, t) => t && t.local ? stdio('call', { name, arguments: args, confirmed }).then((r) => (r.error ? { isError: true, text: r.error } : r)) : toolReq(t && t.external ? '/api/ai/mcp-call' : '/api/ai/tool', { mode, name, arguments: args, confirmed }),
         confirm: (name, args) => confirmCard(name, args, signal),
         onEvent: (ev) => {
           if (ev.type === 'delta') {

@@ -4,13 +4,14 @@
 //  - mit Server-Adresse (REMOTE_URL / server.json): server/desktop.js (Proxy + lokale Kopie + Sync)
 //  - ohne Server-Adresse: server/index.js im LOCAL_MODE (alles lokal)
 // Fenster lädt nur den eigenen Ursprung http://localhost:<PORT>; Start-Schlüssel (#163) wird als Cookie gesetzt.
-const { app, BrowserWindow, dialog, session, shell } = require('electron');
+const { app, BrowserWindow, dialog, ipcMain, safeStorage, session, shell } = require('electron');
 const fs = require('fs');
 const net = require('net');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { fileArg } = require('./lib/args');
+const mcpStdio = require('./lib/mcpStdio');
 const { WEB_PREFERENCES, isOwnOrigin, externalTarget } = require('./lib/security');
 
 const ROOT = path.join(__dirname, '..');
@@ -97,6 +98,30 @@ async function startServer() {
   await waitFor(portOpen);
   return waitFor(() => launchKey.read(DATA));
 }
+
+// Lokale MCP-Server (stdio, #126): Konfiguration nur in DATA, Zugriff nur über feste Operationen aus dem eigenen Fenster.
+const stdio = mcpStdio.create({
+  file: path.join(DATA, 'mcp-stdio.json'),
+  crypt: { available: () => safeStorage.isEncryptionAvailable(), encrypt: (t) => safeStorage.encryptString(t), decrypt: (b) => safeStorage.decryptString(b) },
+  confirm: async (c) => {
+    const { response } = await dialog.showMessageBox(win, {
+      type: 'warning', buttons: ['Abbrechen', 'Programm erlauben'], defaultId: 0, cancelId: 0, noLink: true,
+      message: `Lokales Programm als MCP-Server starten?\n${c.name}`,
+      detail: `Befehl: ${c.command}\nArgumente: ${c.args.length ? JSON.stringify(c.args) : '(keine)'}\nUmgebungsvariablen: ${Object.keys(c.env).join(', ') || '(keine)'}\n\nDas Programm läuft mit deinen Benutzerrechten und kann auf deine Dateien zugreifen. Nur erlauben, wenn du es kennst.`,
+    });
+    return response === 1;
+  },
+});
+const STDIO_OPS = ['list', 'add', 'importConfig', 'patch', 'reload', 'remove', 'tools', 'call'];
+ipcMain.handle('mcp-stdio', async (e, op, arg) => {
+  if (!isOwnOrigin(e.senderFrame && e.senderFrame.url, PORT) || !STDIO_OPS.includes(op)) return { error: 'Nicht erlaubt.' };
+  try {
+    return await stdio[op](arg);
+  } catch (err) {
+    return { error: err.mcp ? err.message : 'Interner Fehler.' };
+  }
+});
+process.on('exit', () => stdio.closeAll()); // Kindprozesse nie verwaist zurücklassen
 
 function lockDown(wc) {
   wc.setWindowOpenHandler(({ url }) => {

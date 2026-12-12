@@ -4,9 +4,13 @@
 // Performance-Test der Compiler (#121): ruft compile() aus server/lib/compile.js direkt auf.
 // Nur Wegwerf-Projekte unter os.tmpdir(), nie echte Projekte.
 //
-//   node scripts/compile-bench.js [--n 5] [--engines pdflatex,xelatex,lualatex] [--docs T1,T2,T3,T4,T5]
+//   node scripts/bench/compile-bench.js [--n 5] [--engines pdflatex,xelatex,lualatex] [--docs T1,T2,T3,T4,T5]
 //                                 [--skip-load] [--keep] [--json out.json]
-//   TEX_BACKEND=tectonic node scripts/compile-bench.js --engines tectonic --docs T1,T2
+//   TEX_BACKEND=tectonic node scripts/bench/compile-bench.js --engines tectonic --docs T1,T2
+//
+//   --quick: Schnelltest (N=2, nur T1, ohne Last, < 2 min) statt der vollen Messung
+//   Misst: kalt/warm, Spitzen-RAM (tasklist bzw. /proc, Polling), latexmk-Läufe, -g vs. ohne, Last 2/5/10 (Queue wie Server vs. parallel), parseLog nahe MAX_LOG, detectEngine auf 1 MB.
+//   Im Docker-Container (Linux) identisch aufrufbar; Container-Spitzen-RAM zusätzlich per 'docker stats' bzw. cgroup memory.peak.
 //
 // Ausgabe: Markdown-Tabellen auf stdout (Median, Min–Max in s), Rohdaten optional als JSON.
 'use strict';
@@ -21,17 +25,18 @@ const arg = (name, def) => {
   return i < 0 ? def : process.argv[i + 1];
 };
 const flag = (name) => process.argv.includes(`--${name}`);
-const N = Math.max(1, Number(arg('n', 5)));
+const QUICK = process.argv.includes('--quick');
+const N = Math.max(1, Number(arg('n', QUICK ? 2 : 5)));
 const TECTONIC = process.env.TEX_BACKEND === 'tectonic';
 const ENGINES = arg('engines', TECTONIC ? 'tectonic' : 'pdflatex,xelatex,lualatex').split(',');
-const DOCS = arg('docs', 'T1,T2,T3,T4,T5').split(',');
+const DOCS = arg('docs', QUICK ? 'T1' : 'T1,T2,T3,T4,T5').split(',');
 
 // compile() setzt -g fest; für den Vergleich ohne -g filtert BENCH_NO_G es aus den latexmk-Argumenten.
 // Muss vor dem require von compile.js passieren (destrukturiert spawn beim Laden).
 const origSpawn = cp.spawn;
 cp.spawn = (cmd, args, opts) => origSpawn(cmd, process.env.BENCH_NO_G ? args.filter((a) => a !== '-g') : args, opts);
-const { compile, parseLog, OUT_DIR, FONT_CACHE_DIR } = require('../server/lib/compile');
-const { detectProjectEngine } = require('../server/lib/detectEngine');
+const { compile, parseLog, OUT_DIR, FONT_CACHE_DIR } = require('../../server/lib/compile');
+const { detectProjectEngine } = require('../../server/lib/detectEngine');
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'latex-bench-'));
 const sec = (ms) => (ms / 1000).toFixed(2);
@@ -247,6 +252,7 @@ async function benchLoad(p, engine = 'pdflatex') {
     dirs.push(dir);
   }
   const cpuTotals = () => os.cpus().reduce((a, c) => { const t = c.times; a.busy += t.user + t.nice + t.sys + t.irq; a.all += t.user + t.nice + t.sys + t.irq + t.idle; return a; }, { busy: 0, all: 0 });
+  await compile(dirs[0], 'main.tex', { compiler: engine }); // Warm-up: erster biber-Start (Cache) verfälscht sonst die erste Messung
   const out = {};
   for (const mode of ['queue', 'parallel']) {
     dirs.forEach((d) => fs.rmSync(path.join(d, OUT_DIR), { recursive: true, force: true }));
@@ -302,7 +308,7 @@ function benchDetect() {
 // --- Ablauf ----------------------------------------------------------------------------------
 
 (async () => {
-  const report = { host: os.hostname(), platform: `${process.platform}/${os.arch()}`, cpus: `${os.cpus().length}× ${os.cpus()[0].model.trim()}`, ramGB: (os.totalmem() / 2 ** 30).toFixed(0), node: process.version, n: N, backend: TECTONIC ? 'tectonic' : 'latexmk', docs: [] };
+  const report = { platform: `${process.platform}/${os.arch()}`, cpus: `${os.cpus().length}× ${os.cpus()[0].model.trim()}`, ramGB: (os.totalmem() / 2 ** 30).toFixed(0), node: process.version, n: N, backend: TECTONIC ? 'tectonic' : 'latexmk', docs: [] };
   try {
     report.tex = cp.execFileSync(TECTONIC ? 'tectonic' : 'pdflatex', ['--version'], { encoding: 'utf8', windowsHide: true }).split('\n')[0];
   } catch {
@@ -320,7 +326,7 @@ function benchDetect() {
         report.docs.push({ doc, engine: e, error: err.message.split('\n')[0] });
       }
     }
-    if (!flag('skip-load') && !TECTONIC) {
+    if (!flag('skip-load') && !QUICK && !TECTONIC) {
       report.load = {};
       for (const p of [2, 5, 10]) {
         process.stderr.write(`  Last: ${p} gleichzeitig\n`);
@@ -334,7 +340,7 @@ function benchDetect() {
   }
 
   const o = [];
-  o.push(`**${report.host}** · ${report.platform} · ${report.cpus} · ${report.ramGB} GB RAM · Node ${report.node} · ${report.tex} · N=${N}`, '');
+  o.push(`${report.platform} · ${report.cpus} · ${report.ramGB} GB RAM · Node ${report.node} · ${report.tex} · N=${N}`, '');
   o.push('| Dok | Engine | Seiten | kalt [s] | warm [s] | Läufe kalt/warm | Spitzen-RAM TeX [MB] | Ausgabeordner [MB] |', '|---|---|---|---|---|---|---|---|');
   for (const r of report.docs) {
     if (r.error) { o.push(`| ${r.doc} | ${r.engine} | Fehler: ${r.error} |||||| `); continue; }

@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
+# Manuelles Release: package.json-Version per PR hochzaehlen und mergen, dann
+#   gh workflow run release-tag.yml
+# Legt den SSH-signierten Tag v<version> auf master-HEAD (der Server prueft ihn per git verify-tag,
+# docs/UPDATES.md) und startet release.yml (GITHUB_TOKEN-Pushes loesen keine Workflows aus).
+# Signier-Schritte bewusst wie in auto-release.yml (test/signedRelease.test.js prueft dort die Literale).
+name: Release-Tag
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: master
+          persist-credentials: false   # Push unten explizit per Token-URL, nichts in .git/config
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "::error::Tag $tag existiert schon - erst package.json hochzaehlen"; exit 1
+          fi
+          [ -n "$RELEASE_SIGNING_KEY" ] || { echo "::error::Secret RELEASE_SIGNING_KEY fehlt - kein unsignierter Release-Tag"; exit 1; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          keyfile="$RUNNER_TEMP/release_signing_key"
+          (umask 077; printf '%s\n' "$RELEASE_SIGNING_KEY" > "$keyfile")
+          git config gpg.format ssh
+          git config user.signingkey "$keyfile"
+          git tag -s "$tag" -m "Release $tag" && rm -f "$keyfile" && git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}" "$tag"
+          rm -f "$keyfile"
+          gh workflow run release.yml --ref "$tag" -f tag="$tag"

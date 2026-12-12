@@ -5,6 +5,17 @@ Weboberfläche und Desktop-App (Windows/macOS) mit lokaler Kopie und
 Offline-Kompilieren. Kompiliert mit einer echten TeX-Live-Installation
 (`latexmk`) statt eines Cloud-Compilers.
 
+![Projekt öffnen, LaTeX mit Autovervollständigung tippen, kompilieren: das PDF erscheint rechts neben dem Editor](docs/media/hero.gif)
+
+## So funktioniert's
+
+Browser oder Desktop-App sprechen mit einem Node-Server: Texte laufen live über
+Yjs/WebSocket, alles andere über REST, externe KI-Werkzeuge über MCP. Kompiliert
+wird mit einer echten TeX-Live-Installation als externer Prozess; PDF und
+SyncTeX-Daten gehen zurück in die Vorschau.
+
+![Architektur: Browser oder Desktop-App, Node-Server mit Yjs-WebSocket, REST-API und MCP-Server, latexmk als externer Prozess, PDF und SyncTeX zurück zur Vorschau](docs/media/architecture.svg)
+
 ## Installation
 
 Jeder kann einen eigenen LaTeX-IDE-Server betreiben. Der Server liefert die
@@ -124,6 +135,29 @@ Braucht Node 26 und TeX Live (`latexmk`, `synctex`) im `PATH`; öffnet
 `http://localhost:3077`.
 
 ## Funktionen
+
+### Fehler finden und anspringen
+
+Das Fehler-Panel zeigt Meldungen aus dem Kompilierlauf; ein Klick springt im
+Editor an die betroffene Zeile.
+
+![Fehler-Panel: Klick auf die Meldung springt im Editor zur fehlerhaften Zeile](docs/media/errors.gif)
+
+### SyncTeX: Code und PDF verbinden
+
+Vorwärts (Cursor im Code → Stelle im PDF) per Button, rückwärts per Doppelklick
+im PDF.
+
+![SyncTeX: Cursorposition im Code im PDF markieren und per Doppelklick im PDF zurück zur Codestelle springen](docs/media/synctex.gif)
+
+### Zusammen schreiben
+
+Mehrere Nutzer bearbeiten dasselbe Dokument gleichzeitig; Änderungen und
+Cursor der anderen erscheinen live.
+
+![Echtzeit-Zusammenarbeit: Alice und Bob schreiben gleichzeitig im selben Dokument, der Cursor des anderen ist sichtbar](docs/media/collab.gif)
+
+### Überblick
 
 - Dateibaum (links), Editor mit Tabs (Mitte, CodeMirror 6 + LaTeX-Highlighting),
   PDF-Vorschau (rechts, PDF.js)
