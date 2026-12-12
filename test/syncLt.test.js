@@ -65,6 +65,10 @@ test('toProjectPath: echter Pfad hinter Symlink, ./-Marke, fremde Dateien', () =
     assert.strictEqual(toProjectPath(link, '/ganz/anders/./kap/eins.tex'), 'kap/eins.tex');
     assert.strictEqual(toProjectPath(link, '/usr/share/texlive/texmf-dist/tex/latex/base/article.cls'), null);
     assert.strictEqual(toProjectPath(link, `${rp}/./../geheim.tex`), null);
+    // Erzeugte Dateien sind kein Sprungziel (Test-Matrix #120)
+    fs.mkdirSync(path.join(real, '.latex-ide-out'));
+    fs.writeFileSync(path.join(real, '.latex-ide-out', 'main.ind'), '');
+    assert.strictEqual(toProjectPath(link, `${rp}/./.latex-ide-out/main.ind`), null);
   } finally {
     fs.rmSync(link, { force: true, recursive: false });
     fs.rmSync(real, { recursive: true, force: true });
