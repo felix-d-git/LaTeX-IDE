@@ -48,7 +48,7 @@ im Repo-Ordner des Hosts geprüft werden. Die Datei kommt nie aus dem Repo und w
 Update überschrieben. Fehlt sie oder stimmt die Signatur nicht, bricht das Update ab.
 
 1. Schlüssel erzeugen (einmalig, nicht auf dem Server): `ssh-keygen -t ed25519 -N "" -f release_key`
-2. Privaten Schlüssel als Actions-Secret `RELEASE_SIGNING_KEY` setzen (Repo, Settings, Secrets and variables, Actions). Fehlt es, scheitert `auto-release.yml` mit Fehler. Danach `release_key` lokal löschen. Manuelle Release-Tags mit `git -c gpg.format=ssh -c user.signingkey=<Schlüssel> tag -s vX.Y.Z -m vX.Y.Z` signieren.
+2. Privaten Schlüssel als Actions-Secret `RELEASE_SIGNING_KEY` setzen (Repo, Settings, Secrets and variables, Actions). Fehlt es, scheitert `auto-release.yml` mit Fehler. Danach `release_key` lokal löschen. Manuelles Release: Version in `package.json` hochzählen (PR), nach dem Merge `gh workflow run release-tag.yml` – signiert den Tag `vX.Y.Z` auf master in der CI und startet `release.yml`, das die Signatur gegen `.github/release-signers` (öffentlicher Schlüssel) prüft. Kein lokaler Tag-Push.
 3. Auf dem Host `.release-signers` anlegen (`chmod 600`), eine Zeile pro erlaubtem Schlüssel:
    `echo "release-signer $(cat release_key.pub)" > .release-signers`
    (Format siehe `ssh-keygen(1)`, ALLOWED SIGNERS).
