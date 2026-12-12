@@ -25,6 +25,8 @@ initial-admin-password.txt
 backups
 .session-secret
 .update.env
+.update.env.*
+.release-signers*
 .release
 .release-files
 .update.lock
