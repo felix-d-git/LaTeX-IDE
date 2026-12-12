@@ -128,6 +128,8 @@ git -C "$tmp/git" -c gpg.format=ssh -c "gpg.ssh.allowedSignersFile=$SIGNERS" ver
   || { say "ABBRUCH: Signatur von Tag $tag ungueltig oder nicht von einem Schluessel aus $SIGNERS"; false; }
 mkdir "$tmp/src"
 git -C "$tmp/git" archive --format=tar "refs/tags/$tag" | tar -x -C "$tmp/src"
+# umask 077 above is for the backups only: the container user (node) must read the app files.
+chmod -R u+rwX,go+rX,go-w "$tmp/src"
 # Infra files decide what runs with docker rights on the host: a change needs a human (#172).
 if [ "${ALLOW_INFRA_CHANGES:-}" != 1 ]; then
   for f in $(cd "$tmp/src" && ls -1 docker-compose* Dockerfile scripts/server-update.sh 2>/dev/null); do
@@ -165,7 +167,9 @@ say "Quellstand $tag entpackt"
 # 3. Rebuild (--pull: fresh base image, the cached node:26 tag would stay old) + restart.
 cd "$APP_DIR"
 docker compose ${COMPOSE:+-f "$COMPOSE"} build --pull >>"$RUNLOG" 2>&1
-docker compose ${COMPOSE:+-f "$COMPOSE"} up -d >>"$RUNLOG" 2>&1
+# --wait: fail (status failed, .release stays old) unless the containers come up healthy.
+docker compose ${COMPOSE:+-f "$COMPOSE"} up -d --wait --wait-timeout 300 >>"$RUNLOG" 2>&1 \
+  || { say "ABBRUCH: Container nach dem Update nicht healthy (Log: docker compose logs). Backup in $BACKUP_DIR"; false; }
 printf '%s\n' "$tag" > "$APP_DIR/.release"
 say "fertig ($tag)"
 status done
