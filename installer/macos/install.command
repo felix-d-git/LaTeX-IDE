@@ -15,7 +15,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_ROOT="$HOME/Applications/LatexIDE"
 APP_DIR="$APP_ROOT/app"
 NODE_DIR="$APP_ROOT/node"
-NODE_VERSION="26.13.0"
+NODE_VERSION="26.15.1"
 
 echo "=== LaTeX-IDE Desktop Installer ==="
 
@@ -136,7 +136,7 @@ fi
 # Fenster der Desktop-App + ".tex"-Zuordnung ("Oeffnen mit LaTeX-IDE"). Scheitert der Teil,
 # bleibt der bisherige Start ueber Node + Browser (Starter unten faellt darauf zurueck).
 # Version muss zu devDependencies.electron in package.json passen (test/desktopElectron.test.js).
-ELECTRON_VERSION="45.6.0"
+ELECTRON_VERSION="45.8.2"
 APP_BUNDLE="$APP_ROOT/LatexIDE.app"
 
 install_electron() {

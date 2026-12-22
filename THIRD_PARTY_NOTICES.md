@@ -39,14 +39,14 @@ Not covered here:
 | @codemirror/state | 6.7.6 | MIT |
 | @codemirror/streamparser | 6.0.0 | MIT |
 | @codemirror/theme-one-dark | 6.1.3 | MIT |
-| @codemirror/view | 6.44.2 | MIT |
+| @codemirror/view | 6.44.4 | MIT |
 | @hono/node-server | 2.1.11 | MIT |
 | @isaacs/nonrecursive-glob-match | 1.1.0 | BlueOak-1.0.0 |
 | @lezer/common | 1.5.2 | MIT |
 | @lezer/highlight | 1.2.3 | MIT |
 | @lezer/lr | 1.4.10 | MIT |
 | @marijn/find-cluster-break | 1.0.3 | MIT |
-| @modelcontextprotocol/sdk | 1.32.2 | MIT |
+| @modelcontextprotocol/sdk | 1.32.3 | MIT |
 | @replit/codemirror-emacs | 6.1.0 | MIT |
 | @replit/codemirror-vim | 6.4.0 | MIT |
 | @replit/codemirror-vim-core | 0.1.0 | MIT |
@@ -72,7 +72,7 @@ Not covered here:
 | bytes | 3.1.2 | MIT |
 | call-bind-apply-helpers | 1.0.2 | MIT |
 | call-bound | 1.0.4 | MIT |
-| chokidar | 6.0.0 | MIT |
+| chokidar | 6.0.1 | MIT |
 | codemirror | 6.0.2 | MIT |
 | commander | 15.0.0 | MIT |
 | compress-commons | 7.0.1 | MIT |
@@ -144,7 +144,7 @@ Not covered here:
 | json-schema-typed | 8.0.2 | BSD-2-Clause |
 | katex | 0.19.1 | MIT (code); OFL-1.1 (fonts and SVG glyphs derived from them); Apache-2.0 (contrib/mhchem) |
 | lazystream | 1.0.1 | MIT |
-| lib0 | 0.2.120 | MIT |
+| lib0 | 0.2.121 | MIT |
 | math-intrinsics | 1.1.0 | MIT |
 | media-typer | 1.1.1 | MIT |
 | merge-descriptors | 2.0.0 | MIT |
@@ -154,7 +154,7 @@ Not covered here:
 | ms | 2.0.0 | MIT |
 | ms | 2.1.3 | MIT |
 | negotiator | 1.1.0 | MIT |
-| nodemailer | 10.6.3 | MIT-0 |
+| nodemailer | 11.1.0 | MIT-0 |
 | normalize-path | 3.0.0 | MIT |
 | object-assign | 4.1.1 | MIT |
 | object-inspect | 1.13.4 | MIT |
@@ -209,7 +209,7 @@ Not covered here:
 | w3c-keyname | 2.2.8 | MIT |
 | which | 2.0.2 | ISC |
 | wrappy | 1.0.2 | ISC |
-| ws | 8.23.1 | MIT |
+| ws | 8.23.4 | MIT |
 | y-codemirror.next | 0.3.6 | MIT |
 | y-indexeddb | 9.0.12 | MIT |
 | y-protocols | 1.0.7 | MIT |
@@ -473,7 +473,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @codemirror/view@6.44.2
+## @codemirror/view@6.44.4
 
 License: MIT
 
@@ -703,7 +703,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-## @modelcontextprotocol/sdk@1.32.2
+## @modelcontextprotocol/sdk@1.32.3
 
 License: MIT
 
@@ -2569,7 +2569,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## chokidar@6.0.0
+## chokidar@6.0.1
 
 License: MIT
 
@@ -5105,7 +5105,7 @@ FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## lib0@0.2.120
+## lib0@0.2.121
 
 License: MIT
 
@@ -5419,7 +5419,7 @@ TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ```
 
-## nodemailer@10.6.3
+## nodemailer@11.1.0
 
 License: MIT-0
 
@@ -8065,7 +8065,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR
 IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-## ws@8.23.1
+## ws@8.23.4
 
 License: MIT
 

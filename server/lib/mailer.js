@@ -51,7 +51,9 @@ function getTransporter() {
 }
 
 // nodemailer: 'Message failed: ... STARTTLS' bzw. code ESOCKET/ECONNECTION when the server has no STARTTLS.
+// nodemailer 11 refuses a sender that is no mail address (e.g. SMTP_USER is a plain login name).
 function explain(e) {
+  if (/^Invalid sender/.test(e.message || '')) return 'Der Absender ist keine gültige E-Mail-Adresse: SMTP_FROM in der .env bzw. "Absender" in den Mail-Einstellungen setzen.';
   return /STARTTLS/i.test(e.message || '') ? 'Der SMTP-Server bietet kein STARTTLS an (Port 587 setzt STARTTLS voraus; Port 465 mit SSL/TLS). Nur für lokale Tests: SMTP_ALLOW_PLAIN=true.' : e.message;
 }
 
