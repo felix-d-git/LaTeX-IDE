@@ -22,12 +22,35 @@ liegt danach unter ~/Applications/LatexIDE/node/LICENSE.
 Electron (Fenster der Desktop-App)
 ----------------------------------
 Windows: vorkompilierte Laufzeit im Ordner "electron-runtime\" (SHA256-
-geprueft von https://github.com/electron/electron/releases). Lizenz: MIT
-(electron-runtime\LICENSE); Chromium und weitere eingebaute Komponenten
-stehen unter eigenen Lizenzen in electron-runtime\LICENSES.chromium.html.
-macOS: install.command laedt die offizielle Electron-Laufzeit (SHA256-
-geprueft) nach ~/Applications/LatexIDE/LatexIDE.app; die Lizenztexte
-liegen dort im Paket.
+geprueft von https://github.com/electron/electron/releases).
+macOS: wird NICHT mitgeliefert. install.command laedt die offizielle
+Electron-Laufzeit (SHA256-geprueft) nach
+~/Applications/LatexIDE/LatexIDE.app; die Lizenztexte liegen daneben als
+~/Applications/LatexIDE/LICENSE.electron und LICENSES.chromium.html.
+
+Enthalten sind (Windows-Paket):
+- Electron {{ELECTRON}}, Copyright (c) Electron contributors,
+  Copyright (c) 2013-2020 GitHub Inc. Lizenz: MIT
+  (electron-runtime\LICENSE).
+- Chromium {{CHROMIUM}}, Copyright The Chromium Authors. Lizenz:
+  BSD-3-Clause; eingebaute Komponenten unter eigenen Lizenzen, darunter
+  LGPL-2.0/LGPL-2.1 (Teile von Blink/WebKit) und MPL (u. a. hunspell).
+  Alle Texte: electron-runtime\LICENSES.chromium.html.
+- FFmpeg (electron-runtime\ffmpeg.dll), Copyright (c) the FFmpeg
+  developers. Lizenz: LGPL-2.1-or-later, Text in
+  electron-runtime\LICENSES.chromium.html. Eigenstaendige, austauschbare
+  Bibliothek; Variante ohne proprietaere Codecs aus demselben
+  Electron-Release (ffmpeg-v{{ELECTRON}}-win32-x64.zip).
+
+Quellcode dieser Staende:
+- https://github.com/electron/electron/tree/v{{ELECTRON}}
+- https://chromium.googlesource.com/chromium/src/+/refs/tags/{{CHROMIUM}}
+  (FFmpeg: third_party/ffmpeg in dem Stand, den DEPS dort nennt)
+Schriftliches Angebot: felix-d-git stellt jedem Dritten den vollstaendigen
+Quellcode der darin enthaltenen Bibliotheken unter LGPL und MPL bereit, per
+Download oder auf einem Datentraeger zu Selbstkosten. Das Angebot gilt drei
+Jahre ab der letzten Verteilung dieser Version. Anfrage mit Versionsnummer
+als Issue unter https://github.com/felix-d-git/LaTeX-IDE/issues
 
 TeX Live / MacTeX / Tectonic
 ----------------------------

@@ -19,9 +19,29 @@ libuv and npm (Artistic License 2.0).
 Electron (desktop app window)
 -----------------------------
 Bundled as a prebuilt runtime (folder "electron-runtime\", SHA256-verified
-from https://github.com/electron/electron/releases). License: MIT
-(electron-runtime\LICENSE); Chromium and other built-in components are
-under their own licenses in electron-runtime\LICENSES.chromium.html.
+from https://github.com/electron/electron/releases). It contains:
+- Electron {{ELECTRON}}, Copyright (c) Electron contributors,
+  Copyright (c) 2013-2020 GitHub Inc. License: MIT
+  (electron-runtime\LICENSE).
+- Chromium {{CHROMIUM}}, Copyright The Chromium Authors. License:
+  BSD-3-Clause; built-in components under their own licenses, including
+  LGPL-2.0/LGPL-2.1 (parts of Blink/WebKit) and MPL (e.g. hunspell).
+  All texts: electron-runtime\LICENSES.chromium.html.
+- FFmpeg (electron-runtime\ffmpeg.dll), Copyright (c) the FFmpeg
+  developers. License: LGPL-2.1-or-later, text in
+  electron-runtime\LICENSES.chromium.html. Separate, replaceable library;
+  build without proprietary codecs from the same Electron release
+  (ffmpeg-v{{ELECTRON}}-win32-x64.zip).
+
+Source code of these versions:
+- https://github.com/electron/electron/tree/v{{ELECTRON}}
+- https://chromium.googlesource.com/chromium/src/+/refs/tags/{{CHROMIUM}}
+  (FFmpeg: third_party/ffmpeg at the revision named in DEPS there)
+Written offer: felix-d-git provides any third party with the complete source
+code of the libraries under the LGPL and MPL contained in it, by download or
+on a data carrier at cost. The offer is valid for three years from the last
+distribution of this version. Send requests with the version number as an
+issue at https://github.com/felix-d-git/LaTeX-IDE/issues
 
 TeX Live / Tectonic
 -------------------
