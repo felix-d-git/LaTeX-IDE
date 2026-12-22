@@ -434,6 +434,17 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`,
 
 // Parts of the package under other licenses than its LICENSE file.
 const EXTRA_NOTICES = {
+  hono: {
+    version: '4.13.24',
+    notices: [
+      {
+        title: 'Parts derived from goober (MIT)',
+        note: 'toHash in dist/helper/css/common.js and dist/cjs/helper/css/common.js, based on '
+          + 'https://github.com/cristianbote/goober/blob/master/src/core/to-hash.js.',
+        text: `Copyright (c) 2019 Cristian Bote\n\n${MIT_BODY}`,
+      },
+    ],
+  },
   katex: {
     version: '0.19.1',
     displayLicense: 'MIT (code); OFL-1.1 (fonts and SVG glyphs derived from them); Apache-2.0 (contrib/mhchem)',
@@ -840,7 +851,8 @@ function render(packages) {
   lines.push('- Desktop installer packages (Node.js, TeX distributions): see LICENSES-INSTALLER.txt');
   lines.push('  (in the repository: installer/LICENSES-INSTALLER.txt). The Windows package ships');
   lines.push('  Node.js with its license in `node\\LICENSE` and the Electron runtime (MIT; Chromium and');
-  lines.push('  other components under their own licenses in `electron-runtime\\LICENSES.chromium.html`).');
+  lines.push('  other components under their own licenses in `electron-runtime\\LICENSES.chromium.html`,');
+  lines.push('  among them FFmpeg (`ffmpeg.dll`, LGPL-2.1-or-later) and parts under LGPL-2.0/2.1 and MPL).');
   lines.push('- Docker image: Debian packages, listed with exact versions in /app/DEBIAN-PACKAGES.txt');
   lines.push('  inside the image (see docs/INSTALL-DOCKER.md), and Node.js with npm from the official');
   lines.push('  node image, license in /usr/local/LICENSE.');
@@ -870,6 +882,14 @@ function render(packages) {
       block(n.text);
     }
   }
+  // Independent of the installed packages: the code stays even if y-websocket goes.
+  lines.push('## Project files based on third-party code');
+  lines.push('');
+  lines.push('### server/lib/collab.js (MIT)');
+  lines.push('');
+  lines.push('Modelled on bin/utils.js of y-websocket (up to 2.x), https://github.com/yjs/y-websocket.');
+  lines.push('');
+  block(`Copyright (c) 2019 Kevin Jahns\n\n${MIT_BODY}`);
   return lines.join('\n');
 }
 

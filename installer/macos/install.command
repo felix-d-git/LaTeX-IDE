@@ -160,9 +160,10 @@ install_electron() {
     rm -rf "$APP_BUNDLE" "$TMP_DIR/electron-x"
     mkdir -p "$TMP_DIR/electron-x"
     ditto -x -k "$TMP_DIR/$zip" "$TMP_DIR/electron-x" || return 1
+    # Lizenzen (MIT + Chromium) liegen im ZIP neben der App und muessen dabei sein; ohne sie keine Installation.
+    cp "$TMP_DIR/electron-x/LICENSE" "$APP_ROOT/LICENSE.electron" || return 1
+    cp "$TMP_DIR/electron-x/LICENSES.chromium.html" "$APP_ROOT/" || return 1
     mv "$TMP_DIR/electron-x/Electron.app" "$APP_BUNDLE" || return 1
-    # Lizenzen (MIT + Chromium) liegen im ZIP neben der App und muessen mitgeliefert werden.
-    cp "$TMP_DIR/electron-x/LICENSE" "$TMP_DIR/electron-x/LICENSES.chromium.html" "$APP_ROOT/" 2>/dev/null || true
     # Die App-Dateien liegen unter app/: Einstieg ist ein Stub, der desktop/main.js laedt.
     mkdir -p "$APP_BUNDLE/Contents/Resources/app"
     printf '{"name":"latexide","main":"main.js"}\n' > "$APP_BUNDLE/Contents/Resources/app/package.json"

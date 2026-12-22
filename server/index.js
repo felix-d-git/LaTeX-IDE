@@ -111,7 +111,9 @@ const LOCAL_KEY = launchKey.generate();
 if (authMw.LOCAL_MODE) {
   app.use((req, res, next) => (/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '') ? next() : res.status(403).end()));
   // #163: Start-Schlüssel (?k= im vom Server geöffneten Link -> HttpOnly-Cookie), sonst könnte jeder lokale Prozess/OS-Benutzer mit.
-  app.use(launchKey.middleware(LOCAL_KEY));
+  // /licenses und /source (#243) sind öffentlich und öffnen auch im Standardbrowser ohne Cookie.
+  const launchAuth = launchKey.middleware(LOCAL_KEY);
+  app.use((req, res, next) => (req.path === '/licenses' || req.path === '/source' ? next() : launchAuth(req, res, next)));
 }
 // CSP-Verstöße ins Server-Log; vor Session/CSRF, der Browser sendet die Berichte ohne Token.
 app.post(CSP_REPORT_PATH, ...cspReportHandler());

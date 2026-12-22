@@ -23,7 +23,8 @@ Not covered here:
 - Desktop installer packages (Node.js, TeX distributions): see LICENSES-INSTALLER.txt
   (in the repository: installer/LICENSES-INSTALLER.txt). The Windows package ships
   Node.js with its license in `node\LICENSE` and the Electron runtime (MIT; Chromium and
-  other components under their own licenses in `electron-runtime\LICENSES.chromium.html`).
+  other components under their own licenses in `electron-runtime\LICENSES.chromium.html`,
+  among them FFmpeg (`ffmpeg.dll`, LGPL-2.1-or-later) and parts under LGPL-2.0/2.1 and MPL).
 - Docker image: Debian packages, listed with exact versions in /app/DEBIAN-PACKAGES.txt
   inside the image (see docs/INSTALL-DOCKER.md), and Node.js with npm from the official
   node image, license in /usr/local/LICENSE.
@@ -4505,6 +4506,32 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+### Parts derived from goober (MIT)
+
+toHash in dist/helper/css/common.js and dist/cjs/helper/css/common.js, based on https://github.com/cristianbote/goober/blob/master/src/core/to-hash.js.
+
+```
+Copyright (c) 2019 Cristian Bote
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
 ## http-errors@2.0.1
 
 License: MIT
@@ -8314,4 +8341,32 @@ ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
 ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+```
+
+## Project files based on third-party code
+
+### server/lib/collab.js (MIT)
+
+Modelled on bin/utils.js of y-websocket (up to 2.x), https://github.com/yjs/y-websocket.
+
+```
+Copyright (c) 2019 Kevin Jahns
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 ```

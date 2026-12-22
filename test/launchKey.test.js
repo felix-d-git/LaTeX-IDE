@@ -29,6 +29,11 @@ async function checkKey({ base, port, key, apiPath, wsPath }) {
   assert.strictEqual((await fetch(base + apiPath, { headers: { cookie: 'lideLocal=falsch' } })).status, 403, 'falsches Cookie');
   assert.strictEqual((await fetch(base + '/?k=falsch', { redirect: 'manual' })).status, 403, 'falscher Schlüssel');
 
+  // #243: Lizenzen und Quellcode-Link ohne Schlüssel (Standardbrowser), alles andere bleibt zu
+  assert.strictEqual((await fetch(base + '/licenses')).status, 200, '/licenses ohne Cookie');
+  assert.strictEqual((await fetch(base + '/source', { redirect: 'manual' })).status, 302, '/source ohne Cookie');
+  assert.strictEqual((await fetch(base + '/licenses/x')).status, 403, 'nur die exakten Pfade');
+
   const r = await fetch(`${base}/?k=${key}&x=1`, { redirect: 'manual' });
   assert.strictEqual(r.status, 302);
   assert.strictEqual(r.headers.get('location'), '/?x=1', 'k wird entfernt');

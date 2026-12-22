@@ -105,6 +105,7 @@ Copy-ToStaging 'package.json' 'package.json'
 Copy-ToStaging 'package-lock.json' 'package-lock.json'
 Copy-ToStaging 'build.js' 'build.js'
 Copy-ToStaging 'LICENSE' 'LICENSE'
+Copy-ToStaging 'LICENSES' 'LICENSES'
 Copy-ToStaging 'THIRD_PARTY_NOTICES.md' 'THIRD_PARTY_NOTICES.md'
 Copy-ToStaging 'AUTHORS' 'AUTHORS'
 Write-LicenseNotice (Join-Path 'installer' 'LICENSES-INSTALLER.txt') 'LICENSES-INSTALLER.txt'
@@ -221,24 +222,43 @@ $ElectronVersion = ((Get-Content (Join-Path $RepoRoot 'package.json') -Raw | Con
 if (-not $ElectronVersion) { throw "electron fehlt in den devDependencies von package.json." }
 Write-Step "Electron $ElectronVersion (win32-x64) laden"
 $ElBase = "https://github.com/electron/electron/releases/download/v$ElectronVersion"
-$ElZipName = "electron-v$ElectronVersion-win32-x64.zip"
-$ElZipPath = Join-Path $TmpDir $ElZipName
 $ElSumsPath = Join-Path $TmpDir 'electron-SHASUMS256.txt'
-Invoke-WebRequest -Uri "$ElBase/$ElZipName" -OutFile $ElZipPath -UseBasicParsing
 Invoke-WebRequest -Uri "$ElBase/SHASUMS256.txt" -OutFile $ElSumsPath -UseBasicParsing
-$ElLine = Select-String -Path $ElSumsPath -Pattern ([regex]::Escape($ElZipName)) | Select-Object -First 1
-if (-not $ElLine) { throw "Konnte $ElZipName nicht in SHASUMS256.txt finden." }
-if ((($ElLine.Line -split '\s+')[0].ToLower()) -ne (Get-FileHash -Path $ElZipPath -Algorithm SHA256).Hash.ToLower()) {
-    throw "SHA256-Mismatch fuer $ElZipName"
+function Expand-ElectronAsset($name, $dest) {
+    $zip = Join-Path $TmpDir $name
+    Invoke-WebRequest -Uri "$ElBase/$name" -OutFile $zip -UseBasicParsing
+    $line = Select-String -Path $ElSumsPath -Pattern ('[ *]' + [regex]::Escape($name) + '$') | Select-Object -First 1
+    if (-not $line) { throw "Konnte $name nicht in SHASUMS256.txt finden." }
+    if ((($line.Line -split '\s+')[0].ToLower()) -ne (Get-FileHash -Path $zip -Algorithm SHA256).Hash.ToLower()) {
+        throw "SHA256-Mismatch fuer $name"
+    }
+    Write-Host "SHA256 OK: $name"
+    Expand-Archive -Path $zip -DestinationPath $dest -Force
 }
-Write-Host "SHA256 OK: $ElZipName"
 $ElDest = Join-Path $StagingDir 'electron-runtime'
 if (Test-Path $ElDest) { Remove-Item -Path $ElDest -Recurse -Force }
-Expand-Archive -Path $ElZipPath -DestinationPath $ElDest -Force
-foreach ($f in @('electron.exe', 'LICENSE', 'LICENSES.chromium.html')) {
+Expand-ElectronAsset "electron-v$ElectronVersion-win32-x64.zip" $ElDest
+# ffmpeg.dll ohne proprietaere Codecs (H.264/AAC), LGPL-2.1-or-later (#242)
+$FfDir = Join-Path $TmpDir 'ffmpeg-extract'
+if (Test-Path $FfDir) { Remove-Item -Path $FfDir -Recurse -Force }
+Expand-ElectronAsset "ffmpeg-v$ElectronVersion-win32-x64.zip" $FfDir
+Copy-Item -Path (Join-Path $FfDir 'ffmpeg.dll') -Destination (Join-Path $ElDest 'ffmpeg.dll') -Force
+foreach ($f in @('electron.exe', 'ffmpeg.dll', 'LICENSE', 'LICENSES.chromium.html')) {
     if (-not (Test-Path (Join-Path $ElDest $f))) { throw "$f fehlt im Electron-ZIP - ohne Lizenztexte darf Electron nicht mitgeliefert werden." }
 }
 Write-Host "Electron nach $ElDest kopiert."
+
+# Versionen in die Lizenzhinweise eintragen (auch fuers macOS-Paket, das aus dem Staging entsteht).
+$env:ELECTRON_RUN_AS_NODE = '1'
+try { $ChromiumVersion = (& (Join-Path $ElDest 'electron.exe') -p process.versions.chrome | Out-String).Trim() }
+finally { Remove-Item Env:ELECTRON_RUN_AS_NODE }
+if ($ChromiumVersion -notmatch '^\d+(\.\d+){3}$') { throw "Chromium-Version nicht lesbar: '$ChromiumVersion'" }
+foreach ($f in @('LICENSES-INSTALLER.txt', 'LICENSES-INSTALLER-en.txt')) {
+    $p = Join-Path $StagingDir $f
+    $text = [IO.File]::ReadAllText($p).Replace('{{ELECTRON}}', $ElectronVersion).Replace('{{CHROMIUM}}', $ChromiumVersion)
+    if ($text.Contains('{{')) { throw "$f enthaelt noch einen Platzhalter." }
+    [IO.File]::WriteAllText($p, $text, [Text.UTF8Encoding]::new($false))
+}
 
 # --- 4. Inno Setup Compiler aufrufen (falls vorhanden) ---------------------
 
