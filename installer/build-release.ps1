@@ -27,7 +27,7 @@ param(
     [switch]$StagingOnly,
     [switch]$WhatIf,
     [string]$MacStagingOut,
-    [string]$NodeVersion = "26.13.0"
+    [string]$NodeVersion = "26.15.1"
 )
 
 $ErrorActionPreference = 'Stop'

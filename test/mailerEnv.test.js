@@ -25,6 +25,15 @@ test('mailer: SMTP aus .env liefert Konfiguration, Absender aus SMTP_FROM, sonst
   assert.strictEqual(mailer.getConfig().from, 'ide-user');
 });
 
+// nodemailer 11: Benutzername ohne @ taugt nicht als Absender -> verständliche Meldung statt "Invalid sender".
+test('mailer: Absender ohne E-Mail-Adresse scheitert mit Hinweis auf SMTP_FROM', async () => {
+  const mailer = require('../server/lib/mailer');
+  const r = await mailer.sendMailSafe({ to: 'a@example.invalid', subject: 's', text: 't' });
+  assert.strictEqual(r.delivered, false);
+  assert.match(r.error.message, /SMTP_FROM/);
+  process.env.SMTP_FROM = 'LaTeX-IDE <ide@example.test>';
+});
+
 test('mailer: nicht erreichbarer SMTP aus .env scheitert am Verbindungsaufbau', async () => {
   const mailer = require('../server/lib/mailer');
   const r = await mailer.sendMailSafe({ to: 'a@example.invalid', subject: 's', text: 't' });
