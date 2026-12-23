@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { showMessage } from './dialogs.js';
+import { t } from './i18n.js';
 
 // Zwischenablage mit Fallback: navigator.clipboard gibt es nur in sicheren Kontexten
 // (https/localhost), nicht auf http://<server>:3077. Liefert true bei Erfolg.
@@ -27,7 +28,7 @@ export function editorClipboard(view, getPath) {
   const selection = () => view.state.selection.main;
   const selected = () => view.state.sliceDoc(selection().from, selection().to);
   const noCopy = async (keys) => {
-    await showMessage({ title: 'Zwischenablage', text: `Kein Zugriff auf die Zwischenablage. Bitte ${keys} verwenden.` });
+    await showMessage({ title: t('Zwischenablage'), text: t`Kein Zugriff auf die Zwischenablage. Bitte ${keys} verwenden.` });
     view.focus(); // die Tastenkürzel wirken nur im Editor
   };
   return {
@@ -35,7 +36,7 @@ export function editorClipboard(view, getPath) {
       const path = getPath();
       const text = selected();
       if (!text) return;
-      if (!(await copyText(text))) return noCopy('Strg+X');
+      if (!(await copyText(text))) return noCopy(t('Strg+X'));
       // nur entfernen, was wirklich in der Zwischenablage steht
       if (getPath() !== path || view.state.readOnly || selected() !== text) return;
       view.dispatch(view.state.replaceSelection(''));
@@ -44,7 +45,7 @@ export function editorClipboard(view, getPath) {
     async copy() {
       const text = selected();
       if (!text) return;
-      if (!(await copyText(text))) return noCopy('Strg+C');
+      if (!(await copyText(text))) return noCopy(t('Strg+C'));
       view.focus(); // der Rückfall in copyText nimmt den Fokus mit
     },
     async paste() {
@@ -54,7 +55,7 @@ export function editorClipboard(view, getPath) {
         insert = await navigator.clipboard.readText();
       } catch {
         // ohne https/localhost oder ohne Freigabe: Lesen geht nur über die Tastatur
-        return noCopy('Strg+V');
+        return noCopy(t('Strg+V'));
       }
       if (getPath() !== path || view.state.readOnly) return;
       view.dispatch(view.state.replaceSelection(insert));
@@ -72,10 +73,10 @@ export function offerText(message, text) {
   const ta = Object.assign(document.createElement('textarea'), { value: text, readOnly: true, rows: 10 });
   ta.style.cssText = 'width:100%;box-sizing:border-box';
   ta.setAttribute('aria-label', message);
-  const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'primary', textContent: 'Kopieren' });
+  const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'primary', textContent: t('Kopieren') });
   btn.addEventListener('click', async () => {
     const ok = await copyText(ta.value);
-    btn.textContent = ok ? 'Kopiert' : 'Markiert – Strg+C drücken';
+    btn.textContent = ok ? t('Kopiert') : t('Markiert – Strg+C drücken');
     if (!ok) ta.select();
   });
   const row = Object.assign(document.createElement('div'), { className: 'dialog-buttons' });

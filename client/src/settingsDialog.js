@@ -8,7 +8,7 @@ import { REFERENCES_KEY, referencePrefs } from './latexCompletions.js';
 import { normalizeLtUrl, testLanguageTool } from './languageTool.js';
 import { FONT_SIZE, fontSizePx } from './fontSize.js';
 import { askConfirm, showMessage } from './dialogs.js';
-import { lang, setLang } from './i18n.js';
+import { lang, setLang, t, tServer } from './i18n.js';
 
 const APPEARANCE_KEY = 'latex-ide-appearance-v1';
 const SPELLING_KEY = 'latex-ide-spelling-v1';
@@ -116,7 +116,7 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
       fetch('/api/desktop/info').then((r) => (r.ok ? r.json() : null)).then((d) => {
         if (!d || !d.desktop || desktopInfo) return;
         desktopInfo = d;
-        const b = Object.assign(document.createElement('button'), { className: 'tab-btn', textContent: 'Lokale Kopie' });
+        const b = Object.assign(document.createElement('button'), { className: 'tab-btn', textContent: t('Lokale Kopie') });
         b.dataset.settingsTab = 'local';
         tabsBar.appendChild(b);
       }).catch(() => {});
@@ -211,9 +211,9 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
     const wrap = document.createElement('div');
     wrap.appendChild(
       selectField(
-        'Keybindings',
+        t('Tastenbelegung'),
         [
-          { value: 'none', label: 'Standard' },
+          { value: 'none', label: t('Standard') },
           { value: 'vim', label: 'Vim' },
           { value: 'emacs', label: 'Emacs' },
         ],
@@ -223,10 +223,10 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
     );
     wrap.appendChild(
       selectField(
-        'PDF-Viewer',
+        t('PDF-Viewer'),
         [
-          { value: 'builtin', label: 'Eingebaut (PDF.js, SyncTeX)' },
-          { value: 'browser', label: 'Browser' },
+          { value: 'builtin', label: t('Eingebaut (PDF.js, SyncTeX)') },
+          { value: 'browser', label: t('Browser') },
         ],
         editorPrefs.pdfViewer,
         (v) => {
@@ -235,17 +235,17 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
         }
       )
     );
-    wrap.appendChild(checkboxField('Code-Check (Compile-Fehler im Gutter)', editorPrefs.codeCheck, (c) => setEditorPref('codeCheck', c)));
-    wrap.appendChild(checkboxField('Auto-Vervollständigung', editorPrefs.autocomplete, (c) => setEditorPref('autocomplete', c)));
-    wrap.appendChild(checkboxField('Klammern automatisch schließen', editorPrefs.closeBrackets, (c) => setEditorPref('closeBrackets', c)));
+    wrap.appendChild(checkboxField(t('Code-Check (Compile-Fehler im Gutter)'), editorPrefs.codeCheck, (c) => setEditorPref('codeCheck', c)));
+    wrap.appendChild(checkboxField(t('Auto-Vervollständigung'), editorPrefs.autocomplete, (c) => setEditorPref('autocomplete', c)));
+    wrap.appendChild(checkboxField(t('Klammern automatisch schließen'), editorPrefs.closeBrackets, (c) => setEditorPref('closeBrackets', c)));
     wrap.appendChild(
-      checkboxField('Breadcrumbs (Datei › Abschnitt)', editorPrefs.breadcrumbs, (c) => {
+      checkboxField(t('Breadcrumbs (Datei › Abschnitt)'), editorPrefs.breadcrumbs, (c) => {
         setEditorPref('breadcrumbs', c);
         onBreadcrumbs && onBreadcrumbs(c);
       })
     );
     const hotkeysBtn = document.createElement('button');
-    hotkeysBtn.textContent = 'Tastenkürzel bearbeiten…';
+    hotkeysBtn.textContent = t('Tastenkürzel bearbeiten…');
     hotkeysBtn.addEventListener('click', () => onShowHotkeys && onShowHotkeys());
     wrap.appendChild(hotkeysBtn);
     return wrap;
@@ -260,15 +260,15 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
       applyEditorPrefs();
     };
     wrap.appendChild(
-      selectField('Sprache', [{ value: 'de', label: 'Deutsch' }, { value: 'en', label: 'Englisch' }], spelling.lang, (v) => saveSpelling({ lang: v }))
+      selectField(t('Sprache'), [{ value: 'de', label: t('Deutsch') }, { value: 'en', label: t('Englisch') }], spelling.lang, (v) => saveSpelling({ lang: v }))
     );
-    wrap.appendChild(checkboxField('Rechtschreibprüfung des Browsers', spelling.enabled, (c) => saveSpelling({ enabled: c })));
+    wrap.appendChild(checkboxField(t('Rechtschreibprüfung des Browsers'), spelling.enabled, (c) => saveSpelling({ enabled: c })));
     const noServerLt = ltEnabled === false && !spelling.ltUrl;
-    const lt = checkboxField('Grammatik & Rechtschreibung (LanguageTool)', !!spelling.grammar && !noServerLt, (c) => saveSpelling({ grammar: c }));
+    const lt = checkboxField(t('Grammatik & Rechtschreibung (LanguageTool)'), !!spelling.grammar && !noServerLt, (c) => saveSpelling({ grammar: c }));
     if (noServerLt) lt.querySelector('input').disabled = true;
     wrap.appendChild(lt);
-    if (noServerLt) wrap.appendChild(note('Auf diesem Server ist kein LanguageTool eingerichtet (LANGUAGETOOL_URL in der .env). Alternativ unten die URL eines LanguageTool auf deinem eigenen Rechner eintragen.'));
-    wrap.appendChild(textField('LanguageTool-URL (eigener Rechner)', spelling.ltUrl || '', (v) => {
+    if (noServerLt) wrap.appendChild(note(t('Auf diesem Server ist kein LanguageTool eingerichtet (LANGUAGETOOL_URL in der .env). Alternativ unten die URL eines LanguageTool auf deinem eigenen Rechner eintragen.')));
+    wrap.appendChild(textField(t('LanguageTool-URL (eigener Rechner)'), spelling.ltUrl || '', (v) => {
       const ltUrl = normalizeLtUrl(v);
       // Wer eine Adresse einträgt, will die Prüfung auch an haben.
       saveSpelling(ltUrl && ltUrl !== spelling.ltUrl ? { ltUrl, grammar: true } : { ltUrl });
@@ -277,21 +277,21 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
     const testRow = document.createElement('div');
     testRow.className = 'settings-field';
     testRow.style.cssText = 'flex-direction:row;align-items:center;gap:12px';
-    const testBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'btn-secondary', textContent: 'Verbindung testen' });
+    const testBtn = Object.assign(document.createElement('button'), { type: 'button', className: 'btn-secondary', textContent: t('Verbindung testen') });
     const testOut = document.createElement('span');
     testBtn.disabled = noServerLt;
     testBtn.addEventListener('click', async () => {
-      testOut.textContent = 'Prüfe …';
+      testOut.textContent = t('Prüfe …');
       try {
         const n = await testLanguageTool(spelling.ltUrl || '', spelling.lang);
-        testOut.textContent = n ? `LanguageTool antwortet (${spelling.ltUrl || 'Server'}), Testfehler erkannt.` : 'LanguageTool antwortet, hat den Testfehler aber nicht erkannt (Sprache installiert?).';
+        testOut.textContent = n ? t`LanguageTool antwortet (${spelling.ltUrl || t('Server')}), Testfehler erkannt.` : t('LanguageTool antwortet, hat den Testfehler aber nicht erkannt (Sprache installiert?).');
       } catch (e) {
-        testOut.textContent = `Fehler: ${e.message}`;
+        testOut.textContent = t`Fehler: ${e.message}`;
       }
     });
     testRow.append(testBtn, testOut);
     wrap.appendChild(testRow);
-    wrap.appendChild(note("Lokal starten: java -cp languagetool-server.jar org.languagetool.server.HTTPServer --port 8081 --allow-origin und hier http://localhost:8081 eintragen. Die Desktop-App spricht ihn über ihren Proxy an; im Web fragt der Browser direkt (--allow-origin nötig; Safari blockiert HTTPS→http, Chrome fragt ggf. nach Zugriff auf lokale Geräte)."));
+    wrap.appendChild(note(t("Lokal starten: java -cp languagetool-server.jar org.languagetool.server.HTTPServer --port 8081 --allow-origin und hier http://localhost:8081 eintragen. Die Desktop-App spricht ihn über ihren Proxy an; im Web fragt der Browser direkt (--allow-origin nötig; Safari blockiert HTTPS→http, Chrome fragt ggf. nach Zugriff auf lokale Geräte).")));
     const dict = document.createElement('textarea');
     dict.rows = 6;
     dict.value = (spelling.dictionary || []).join('\n');
@@ -299,7 +299,7 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
       saveDictionary([...new Set(dict.value.split(/\s+/).filter(Boolean))].sort());
       applyEditorPrefs();
     });
-    wrap.appendChild(field('Eigenes Wörterbuch (ein Wort pro Zeile; gilt für LanguageTool, die Browser-Prüfung führt ihr eigenes über das Kontextmenü)', dict));
+    wrap.appendChild(field(t('Eigenes Wörterbuch (ein Wort pro Zeile; gilt für LanguageTool, die Browser-Prüfung führt ihr eigenes über das Kontextmenü)'), dict));
     return wrap;
   }
 
@@ -307,7 +307,7 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
     const wrap = document.createElement('div');
     wrap.appendChild(
       selectField(
-        'Compiler',
+        t('Compiler'),
         [
           { value: 'pdflatex', label: 'pdfLaTeX' },
           { value: 'xelatex', label: 'XeLaTeX' },
@@ -321,10 +321,10 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
     );
     wrap.appendChild(
       selectField(
-        'Kompilieren im geteilten Projekt',
+        t('Kompilieren im geteilten Projekt'),
         [
-          { value: 'individual', label: 'Jeder kompiliert für sich (eigenes PDF)' },
-          { value: 'group', label: 'Gruppen-Kompilieren (ein PDF für alle)' },
+          { value: 'individual', label: t('Jeder kompiliert für sich (eigenes PDF)') },
+          { value: 'group', label: t('Gruppen-Kompilieren (ein PDF für alle)') },
         ],
         serverSettings.compileMode || 'individual',
         async (value) => {
@@ -333,12 +333,12 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
       )
     );
     wrap.appendChild(
-      checkboxField('Stop on first error', serverSettings.stopOnFirstError, async (checked) => {
+      checkboxField(t('Beim ersten Fehler anhalten'), serverSettings.stopOnFirstError, async (checked) => {
         await saveServer({ stopOnFirstError: checked });
       })
     );
     wrap.appendChild(
-      checkboxField('Autocompile (nach jedem Autosave neu kompilieren)', serverSettings.autocompile, async (checked) => {
+      checkboxField(t('Autocompile (nach jedem Autosave neu kompilieren)'), serverSettings.autocompile, async (checked) => {
         await saveServer({ autocompile: checked });
       })
     );
@@ -351,7 +351,7 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
       serverSettings = (await api.saveSettings(patch)).settings;
     } catch (e) {
       render();
-      showMessage({ title: 'Speichern fehlgeschlagen', text: e.message });
+      showMessage({ title: t('Speichern fehlgeschlagen'), text: e.message });
     }
   }
 
@@ -363,22 +363,22 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
     };
     wrap.appendChild(
       selectField(
-        'Literatursuche bei \\cite',
+        t('Literatursuche bei \\cite'),
         [
-          { value: 'advanced', label: 'Erweitert (Key, Titel, Autor)' },
-          { value: 'simple', label: 'Einfach (nur Key)' },
+          { value: 'advanced', label: t('Erweitert (Key, Titel, Autor)') },
+          { value: 'simple', label: t('Einfach (nur Key)') },
         ],
         references.search,
         (v) => saveRefs({ search: v })
       )
     );
     wrap.appendChild(
-      selectField('Format beim Zotero-Import', [{ value: 'bibtex', label: 'BibTeX' }, { value: 'biblatex', label: 'BibLaTeX' }], references.format, (v) => saveRefs({ format: v }))
+      selectField(t('Format beim Zotero-Import'), [{ value: 'bibtex', label: 'BibTeX' }, { value: 'biblatex', label: 'BibLaTeX' }], references.format, (v) => saveRefs({ format: v }))
     );
     if (bibFiles.length) {
       const box = document.createElement('div');
       box.className = 'settings-field';
-      box.appendChild(Object.assign(document.createElement('span'), { textContent: 'Literaturdateien für \\cite (keine Auswahl = alle)' }));
+      box.appendChild(Object.assign(document.createElement('span'), { textContent: t('Literaturdateien für \\cite (keine Auswahl = alle)') }));
       for (const f of bibFiles) {
         box.appendChild(
           checkboxField(f, references.bibFiles.includes(f), (c) =>
@@ -389,16 +389,16 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
       wrap.appendChild(box);
     }
     const zType = document.createElement('select');
-    for (const [v, l] of [['user', 'Eigene Bibliothek'], ['group', 'Gruppe']]) zType.appendChild(new Option(l, v, false, zotero.libraryType === v));
-    const zId = Object.assign(document.createElement('input'), { type: 'text', value: zotero.libraryId || '', placeholder: 'Zahl, siehe zotero.org/settings/keys' });
-    const zKey = Object.assign(document.createElement('input'), { type: 'password', placeholder: zotero.hasKey ? '•••• gespeichert' : 'nur für private Bibliotheken' });
-    const zSave = Object.assign(document.createElement('button'), { textContent: 'Zotero-Zugang speichern' });
+    for (const [v, l] of [['user', t('Eigene Bibliothek')], ['group', t('Gruppe')]]) zType.appendChild(new Option(l, v, false, zotero.libraryType === v));
+    const zId = Object.assign(document.createElement('input'), { type: 'text', value: zotero.libraryId || '', placeholder: t('Zahl, siehe zotero.org/settings/keys') });
+    const zKey = Object.assign(document.createElement('input'), { type: 'password', placeholder: zotero.hasKey ? t('•••• gespeichert') : t('nur für private Bibliotheken') });
+    const zSave = Object.assign(document.createElement('button'), { textContent: t('Zotero-Zugang speichern') });
     const zMsg = note('');
     zSave.addEventListener('click', async () => {
       try {
         await api.saveZotero({ libraryType: zType.value, libraryId: zId.value.trim(), apiKey: zKey.value.trim() });
         zotero = await api.getZotero();
-        zMsg.textContent = zotero.libraryId ? 'Gespeichert.' : 'Zotero-Zugang entfernt.';
+        zMsg.textContent = zotero.libraryId ? t('Gespeichert.') : t('Zotero-Zugang entfernt.');
         zKey.value = '';
       } catch (e) {
         zMsg.textContent = e.message;
@@ -407,16 +407,16 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
     const zHelp = document.createElement('ol');
     zHelp.className = 'settings-note';
     for (const s of [
-      '[zotero.org/settings/keys](https://www.zotero.org/settings/keys) öffnen ▸ „Create new private key“.',
-      'Unter „Personal Library“ „Allow library access“ (Lesen) aktivieren, speichern, den Schlüssel kopieren und unten als API-Key einfügen.',
-      'Library-ID = „Your userID for use in API calls“ auf der Keys-Seite. Bei Gruppen: Zahl aus der Gruppen-URL (zotero.org/groups/<ID>/…) und Bibliothek „Gruppe“.',
-      'Speichern, dann Neue Datei ▸ References ▸ Zotero.',
+      t('[zotero.org/settings/keys](https://www.zotero.org/settings/keys) öffnen ▸ „Create new private key“.'),
+      t('Unter „Personal Library“ „Allow library access“ (Lesen) aktivieren, speichern, den Schlüssel kopieren und unten als API-Key einfügen.'),
+      t('Library-ID = „Your userID for use in API calls“ auf der Keys-Seite. Bei Gruppen: Zahl aus der Gruppen-URL (zotero.org/groups/<ID>/…) und Bibliothek „Gruppe“.'),
+      t('Speichern, dann Neue Datei ▸ References ▸ Zotero.'),
     ]) zHelp.appendChild(linkify(document.createElement('li'), s));
     wrap.appendChild(zHelp);
-    wrap.appendChild(note('Der API-Key wird auf dem Server gespeichert und nur für Abrufe bei api.zotero.org verwendet. Zotero ist eine Marke der Corporation for Digital Scholarship; dieses Projekt steht in keiner Verbindung dazu.'));
-    wrap.appendChild(field('Zotero-Bibliothek', zType));
-    wrap.appendChild(field('Zotero User-/Gruppen-ID (leer = Zugang löschen)', zId));
-    wrap.appendChild(field('Zotero API-Key', zKey));
+    wrap.appendChild(note(t('Der API-Key wird auf dem Server gespeichert und nur für Abrufe bei api.zotero.org verwendet. Zotero ist eine Marke der Corporation for Digital Scholarship; dieses Projekt steht in keiner Verbindung dazu.')));
+    wrap.appendChild(field(t('Zotero-Bibliothek'), zType));
+    wrap.appendChild(field(t('Zotero User-/Gruppen-ID (leer = Zugang löschen)'), zId));
+    wrap.appendChild(field(t('Zotero API-Key'), zKey));
     wrap.appendChild(zSave);
     wrap.appendChild(zMsg);
     return wrap;
@@ -424,9 +424,9 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
 
   function renderAppearanceTab() {
     const wrap = document.createElement('div');
-    wrap.appendChild(selectField('Sprache / Language', [{ value: 'de', label: 'Deutsch' }, { value: 'en', label: 'English' }], lang, setLang));
+    wrap.appendChild(selectField(t('Sprache / Language'), [{ value: 'de', label: 'Deutsch' }, { value: 'en', label: 'English' }], lang, setLang));
     wrap.appendChild(
-      selectField('Overall theme', [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], appearance.theme, (value) => {
+      selectField(t('Farbschema'), [{ value: 'light', label: t('Hell') }, { value: 'dark', label: t('Dunkel') }], appearance.theme, (value) => {
         appearance = { ...appearance, theme: value };
         saveJson(APPEARANCE_KEY, appearance);
         applyTheme(value);
@@ -442,16 +442,16 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
       saveJson(APPEARANCE_KEY, appearance);
       editorMgr && editorMgr.setFontSettings(appearance);
     });
-    wrap.appendChild(field('Editor font size (px)', size));
+    wrap.appendChild(field(t('Schriftgröße im Editor (px)'), size));
     wrap.appendChild(
-      textField('Editor font family', appearance.fontFamily, (value) => {
+      textField(t('Schriftart im Editor'), appearance.fontFamily, (value) => {
         appearance = { ...appearance, fontFamily: value };
         saveJson(APPEARANCE_KEY, appearance);
         editorMgr && editorMgr.setFontSettings(appearance);
       })
     );
     wrap.appendChild(
-      textField('Editor line height', appearance.lineHeight, (value) => {
+      textField(t('Zeilenhöhe im Editor'), appearance.lineHeight, (value) => {
         appearance = { ...appearance, lineHeight: value };
         saveJson(APPEARANCE_KEY, appearance);
         editorMgr && editorMgr.setFontSettings(appearance);
@@ -469,13 +469,13 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
     input.value = info.localDir;
     const msg = document.createElement('p');
     const btn = document.createElement('button');
-    btn.textContent = 'Ordner ändern und Projekte verschieben';
+    btn.textContent = t('Ordner ändern und Projekte verschieben');
     btn.addEventListener('click', async () => {
       const dir = input.value;
-      const ok = await askConfirm({ title: 'Projekte verschieben', text: `Alle lokalen Projekte nach\n${dir}\nverschieben? Der alte Ordner bleibt danach leer. Der Zielordner muss leer oder neu sein.`, okText: 'Verschieben' });
+      const ok = await askConfirm({ title: t('Projekte verschieben'), text: t`Alle lokalen Projekte nach\n${dir}\nverschieben? Der alte Ordner bleibt danach leer. Der Zielordner muss leer oder neu sein.`, okText: t('Verschieben') });
       if (!ok) return;
       btn.disabled = true;
-      msg.textContent = 'Verschiebe…';
+      msg.textContent = t('Verschiebe…');
       const csrf = document.cookie.match(/(?:^|; )csrfToken=([^;]*)/);
       const r = await fetch('/api/desktop/local-dir', {
         method: 'POST',
@@ -485,9 +485,12 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
       const d = r ? await r.json().catch(() => ({})) : {};
       btn.disabled = false;
       if (r && r.ok) desktopInfo.localDir = d.localDir;
-      msg.textContent = r && r.ok ? `Fertig: ${d.moved} Projekt(e) nach ${d.localDir} verschoben.${d.warning ? ` ${d.warning}` : ''}` : `Fehler: ${d.error || 'Keine Antwort'}`;
+      if (r && r.ok) {
+        const done = d.moved === 1 ? t`Fertig: 1 Projekt nach ${d.localDir} verschoben.` : t`Fertig: ${d.moved} Projekte nach ${d.localDir} verschoben.`;
+        msg.textContent = d.warning ? `${done} ${tServer(d.warning)}` : done;
+      } else msg.textContent = t`Fehler: ${d.error ? tServer(d.error) : t('Keine Antwort')}`;
     });
-    wrap.appendChild(field('Ordner der lokalen Kopie', input));
+    wrap.appendChild(field(t('Ordner der lokalen Kopie'), input));
     wrap.appendChild(btn);
     wrap.appendChild(msg);
     return wrap;

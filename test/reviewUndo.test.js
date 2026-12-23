@@ -11,11 +11,9 @@ const { register } = require('node:module');
 register(
   'data:text/javascript,' +
     encodeURIComponent(`export async function load(url, c, next) {
-      if (!url.includes('/client/src/')) return next(url, c);
-      if (!url.endsWith('.json')) return next(url, { ...c, format: 'module' });
-      // lang/en.json: esbuild importiert JSON ohne Attribut, Node nicht.
-      const r = await next(url, { ...c, format: 'json', importAttributes: { type: 'json' } });
-      return { format: 'module', shortCircuit: true, source: 'export default ' + r.source };
+      if (url.endsWith('/lang/en.json')) return { format: 'module', source: 'export default {}', shortCircuit: true }; // Tests laufen auf Deutsch
+      if (url.includes('/client/src/')) return next(url, { ...c, format: 'module' });
+      return next(url, c);
     }`)
 );
 

@@ -21,6 +21,7 @@ const collab = require('../server/lib/collab');
 register(
   'data:text/javascript,' +
     encodeURIComponent(`export async function load(url, c, next) {
+      if (url.endsWith('/lang/en.json')) return { format: 'module', source: 'export default {}', shortCircuit: true }; // Tests laufen auf Deutsch
       if (url.includes('/client/src/')) return next(url, { ...c, format: 'module' });
       return next(url, c);
     }`)

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { api } from './api.js';
 import { showMessage } from './dialogs.js';
+import { t } from './i18n.js';
 
 export function setupProjectDialog({ onOpened }) {
   const dialog = document.getElementById('open-project-dialog');
@@ -42,7 +43,7 @@ export function setupProjectDialog({ onOpened }) {
       hide();
       onOpened(result);
     } catch (e) {
-      showMessage({ title: 'Fehler beim Öffnen', text: e.message });
+      showMessage({ title: t('Fehler beim Öffnen'), text: e.message });
     }
   }
 
