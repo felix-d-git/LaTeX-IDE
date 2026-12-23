@@ -1003,6 +1003,8 @@ configureCollab({
     if (projectGoneNotice) return;
     projectGoneNotice = setTimeout(() => (projectGoneNotice = null), 2000);
     closeAllSessions();
+    // Vom Dashboard aus selbst umbenannt/gelöscht: nur die Leiste, kein Dialog.
+    if (projectsView.isVisible()) return showProjectGone();
     projectsView.show();
     alert('Das Projekt wurde vom Eigentümer umbenannt, archiviert oder gelöscht. Deine Änderungen sind gespeichert.');
   },
@@ -1249,6 +1251,9 @@ connectWs(forThisProject({
       errorPanel.setLog(msg);
       editorMgr.setCompileDiagnostics(msg);
     }
+  },
+  projectGone: (msg) => {
+    if (msg.projectId === currentProjectId) showProjectGone();
   },
   saveFailed: (msg) => {
     const el = document.createElement('div');

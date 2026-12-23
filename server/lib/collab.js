@@ -251,8 +251,15 @@ function maybeUnload(entry) {
 }
 
 // Before compiling / zipping: get every pending edit of this project onto disk.
+// false = at least one doc could not be saved.
 function flushRoot(root) {
-  for (const entry of docs.values()) if (entry.root === root && entry.timer) persist(entry);
+  let saved = true;
+  for (const entry of docs.values()) {
+    if (entry.root !== root) continue;
+    if (entry.timer) persist(entry);
+    if (entry.dirty) saved = false;
+  }
+  return saved;
 }
 
 function send(entry, ws, msg) {

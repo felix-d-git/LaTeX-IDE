@@ -327,6 +327,11 @@ function sharedRootsOf(userId) {
 // Label key of an own project: folder name, '.trash/<name>', '.archive/<name>'.
 const labelKeyOf = (projectsDir, root) => path.relative(projectsDir, root).split(path.sep).join('/');
 
+// Before a project folder is moved (also the one that is open right now, #255): nothing typed may be lost.
+function saveOpenDocs(root) {
+  if (!collab.flushRoot(root)) throw new Error('Offene Änderungen konnten nicht gespeichert werden, das Projekt bleibt unverändert.');
+}
+
 // Owner moved a project folder: per-root state, the label and its watcher go along. Users who had
 // it open follow a rename; into trash/archive it's dropped as their active project.
 function projectMoved(req, projectsDir, oldRoot, newRoot) {
@@ -1591,12 +1596,9 @@ app.post('/api/projects/rename', (req, res) => {
   const { oldName, newName } = req.body;
   const projectsDir = userProjectsDir(req.user);
   const root = path.resolve(path.join(projectsDir, oldName || ''));
-  if (state.getActiveRoot(req.user.id) === root) {
-    return res.status(400).json({ error: 'Bitte zuerst ein anderes Projekt öffnen, bevor dieses umbenannt wird.' });
-  }
   try {
     // Save first, send editors away only once the (synchronous) move worked.
-    collab.flushRoot(root);
+    saveOpenDocs(root);
     const newRoot = projects.renameProject(projectsDir, oldName, newName);
     collab.closeRoot(root);
     projectMoved(req, projectsDir, root, path.resolve(newRoot));
@@ -1625,11 +1627,8 @@ app.post('/api/projects/archive', (req, res) => {
   const { name } = req.body;
   const projectsDir = userProjectsDir(req.user);
   const root = path.resolve(path.join(projectsDir, name || ''));
-  if (state.getActiveRoot(req.user.id) === root) {
-    return res.status(400).json({ error: 'Bitte zuerst ein anderes Projekt öffnen, bevor dieses archiviert wird.' });
-  }
   try {
-    collab.flushRoot(root);
+    saveOpenDocs(root);
     const dest = projects.archiveProject(projectsDir, name);
     collab.closeRoot(root);
     projectMoved(req, projectsDir, root, path.resolve(dest));
@@ -1806,11 +1805,8 @@ app.post('/api/projects/trash', (req, res) => {
     }
   }
   const root = path.resolve(path.join(projectsDir, name || ''));
-  if (state.getActiveRoot(req.user.id) === root) {
-    return res.status(400).json({ error: 'Bitte zuerst ein anderes Projekt öffnen, bevor dieses in den Papierkorb verschoben wird.' });
-  }
   try {
-    collab.flushRoot(root);
+    saveOpenDocs(root);
     const dest = projects.trashProject(projectsDir, name);
     collab.closeRoot(root);
     projectMoved(req, projectsDir, root, path.resolve(dest));
