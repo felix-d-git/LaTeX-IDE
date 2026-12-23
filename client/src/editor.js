@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { EditorView } from 'codemirror';
+import { showView } from './mobileView.js';
 import {
   lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor,
   rectangularSelection, crosshairCursor, highlightActiveLine,
@@ -370,6 +371,7 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
   // Gemeinsamer Sprung (SyncTeX, Outline, Fehlerliste, Kommentare): Ziel vertikal zentriert (#211).
   // Zweiter Scroll nach dem Layout, falls der Editor nach Datei-/Tab-Wechsel noch nicht vermessen war.
   function jumpToRange(from, to) {
+    showView('code'); // vor focus(): ein unsichtbarer Editor nimmt keinen Fokus (#269)
     const center = () => view.dispatch({ effects: EditorView.scrollIntoView(from, { y: 'center' }) });
     view.dispatch({ selection: { anchor: from, head: to ?? from } });
     center();

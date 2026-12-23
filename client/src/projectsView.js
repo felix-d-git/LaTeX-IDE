@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { api } from './api.js';
 import { askText, askConfirm, showMessage } from './dialogs.js';
+import { addRowMenu } from './mobileView.js';
 
 function formatLastModified(ms) {
   if (!ms) return '–';
@@ -241,6 +242,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
         tdActions.appendChild(iconBtn('close', 'Endgültig löschen', () => deletePermanently(p.name), 'danger'));
       }
       tdActions.appendChild(iconBtn('dots', 'Labels', (e) => openLabelMenu([keyOf(p)], e.currentTarget)));
+      addRowMenu(tdActions);
       tr.appendChild(tdActions);
 
       tbody.appendChild(tr);
@@ -343,6 +345,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
       labelMenu.appendChild(row);
     }
     labelMenu.classList.remove('hidden');
+    if (!anchor.offsetParent) anchor = anchor.parentElement; // Knopf steckt im ⋮-Menü (schmal)
     const r = anchor.getBoundingClientRect();
     const pr = labelMenu.offsetParent.getBoundingClientRect();
     labelMenu.style.top = `${r.bottom - pr.top + labelMenu.offsetParent.scrollTop}px`;

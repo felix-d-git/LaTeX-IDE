@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { api } from './api.js';
 import { showMessage } from './dialogs.js';
+import { showView } from './mobileView.js';
 
 const notify = (text, title = 'Fehler') => showMessage({ title, text });
 
@@ -19,6 +20,7 @@ export function setupSyncTex({ editorMgr, pdfViewer, getActivePath, onJumpToCode
     const line = editorMgr.view.state.doc.lineAt(editorMgr.view.state.selection.main.head).number;
     try {
       const { page, h, v, boxes } = await api.forwardSync(path, line);
+      showView('pdf');
       pdfViewer.jumpToPoint(page, h, v, boxes);
     } catch (e) {
       notify('Sprung ins PDF fehlgeschlagen: ' + e.message);

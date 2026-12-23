@@ -34,6 +34,7 @@ import { setupReviewPanel } from './reviewPanel.js';
 import { setReviewingMode } from './trackChanges.js';
 import { registerAction, initGlobalHotkeys } from './keybindings.js';
 import { setupRail } from './rail.js';
+import { showView, setupMobileView } from './mobileView.js';
 import { setupResizers } from './resizers.js';
 import { setupOutline } from './outline.js';
 import { setupEditorToolbar, visibleView } from './editorToolbar.js';
@@ -283,6 +284,7 @@ function applyLayout(mode) {
 applyLayout(localStorage.getItem(LAYOUT_STORAGE_KEY) || 'split');
 
 const rail = setupRail();
+setupMobileView(rail);
 setupResizers();
 
 function showPane(kind) {
@@ -360,7 +362,7 @@ function closeTabs(paths) {
   renderTabbar();
   if (!active || !paths.includes(active)) return;
   const next = openOrder[Math.min(idx, openOrder.length - 1)];
-  if (next) openFile(next);
+  if (next) openFile(next, undefined, { keepView: true });
   else {
     refreshTreeHighlight();
     if (outline) outline.render();
@@ -394,7 +396,9 @@ function scheduleOutlineRefresh() {
 }
 
 let openSeq = 0;
-async function openFile(path, line) {
+// keepView: Neuöffnen ohne Nutzeraktion (Umbenennen, Tab zu, Server-Reset) lässt die Ansicht stehen (#269).
+async function openFile(path, line, { keepView = false } = {}) {
+  if (!keepView) showView('code');
   const my = ++openSeq; // a slow earlier open must not override a later one
   const kind = fileKind(path);
   if (!openOrder.includes(path)) openOrder.push(path);
@@ -470,7 +474,7 @@ function closeTabsUnder(relPath, to) {
   for (const p of affected) closeAnyTab(p);
   openOrder = openOrder.map((p) => (affected.includes(p) ? remap(p) : p));
   renderTabbar();
-  if (active && affected.includes(active)) openFile(remap(active));
+  if (active && affected.includes(active)) openFile(remap(active), undefined, { keepView: true });
 }
 
 function createTreeFolder(parentPath) {
@@ -861,6 +865,7 @@ els.downloadPdfBtn.addEventListener('click', once(async () => {
 
 let lastCompileResult = null; // für den Kontext des KI-Chats
 els.compileBtn.addEventListener('click', async () => {
+  showView('pdf');
   els.compileBtn.disabled = true;
   els.compileBtn.textContent = 'Kompiliere…';
   try {
@@ -1128,7 +1133,7 @@ configureCollab({
   // Server re-created the doc or the file vanished: reopen / drop the tab.
   onReset: (path) => {
     editorMgr.closeTab(path);
-    if (openOrder.includes(path)) openFile(path);
+    if (openOrder.includes(path)) openFile(path, undefined, { keepView: true });
   },
   onGone: (path) => {
     closeTabs([path]);
