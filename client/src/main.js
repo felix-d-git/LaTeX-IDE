@@ -7,8 +7,9 @@ import { connectWs, wsSubscribe } from './wsClient.js';
 import { renderTree, resetTreeSelection } from './fileTree.js';
 import { createEditorManager } from './editor.js';
 import {
-  configureCollab, setCollabUser, setCollabProject, openSession, closeAllSessions, openTexts, listConflicts, prewarm, trackPosition,
+  configureCollab, setCollabUser, setCollabProject, openSession, closeAllSessions, openTexts, listConflicts, prewarm, trackPosition, unsavedTexts, reconnectSessions,
 } from './collab.js';
+import { offerText } from './clipboard.js';
 import { createPdfViewer } from './pdfViewer.js';
 import { setupSearchPanel } from './searchPanel.js';
 import { setupProjectDialog } from './projectDialog.js';
@@ -657,18 +658,47 @@ function showProjectGone() {
 }
 window.addEventListener('lide-project-gone', showProjectGone);
 
+// Forget the project of this window: no sync, no reconnects, no offline bar for it.
+function dropProject() {
+  for (const p of [...openOrder]) closeAnyTab(p);
+  openOrder = [];
+  closeAllSessions();
+  setCollabProject(null);
+  wsSubscribe(null);
+  currentProjectId = null;
+  activeProjectRoot = '';
+  currentTree = null;
+  els.fileTree.innerHTML = '';
+  showPane('text');
+  renderTabbar();
+  if (outline) outline.render();
+}
+
+// Access revoked or project gone: offer what may not be saved, then drop it.
+function projectLost() {
+  if (!currentProjectId) return;
+  for (const { path, text } of unsavedTexts()) offerText(`"${path}" ist nicht mehr verfügbar. Dein möglicherweise nicht gespeicherter Stand zum Kopieren:`, text);
+  if (!projectsView.isVisible()) showProjectGone();
+  dropProject();
+}
+
 let myRole = 'owner';
-async function applyRole() {
-  let role = 'owner';
-  try {
-    role = (await shareApi.get()).myRole;
-  } catch {}
+async function applyRole(known) {
+  let role = known || 'owner';
+  if (!known) {
+    try {
+      role = (await shareApi.get()).myRole;
+    } catch {}
+  }
+  const promoted = myRole === 'reviewer' && role !== 'reviewer';
   myRole = role;
   const reviewer = role === 'reviewer';
   editorMgr.setReadOnly(reviewer);
   document.body.classList.toggle('role-reviewer', reviewer);
   if (aiPanel) aiPanel.syncMode();
   els.activeProjectLabel.title = reviewer ? 'Nur kommentieren' : '';
+  if (promoted) reconnectSessions();
+  if (reviewPanel && reviewPanel.isOpen()) reviewPanel.render();
 }
 
 async function openProjectById(projectId) {
@@ -824,7 +854,14 @@ const errorPanel = setupErrorPanel({
 
 const hotkeySettings = setupHotkeySettings();
 const shortcutsReference = setupShortcutsReference();
-const shareDialog = setupShareDialog({ currentUser, onLeft: () => projectsView.show() });
+const shareDialog = setupShareDialog({
+  currentUser,
+  onLeft: () => {
+    dropProject();
+    document.getElementById('project-switched')?.remove();
+    projectsView.show();
+  },
+});
 const historyView = setupHistoryView();
 const settingsDialog = setupSettingsDialog({
   editorMgr,
@@ -995,6 +1032,7 @@ configureCollab({
     closeTabs([path]);
     loadTree();
   },
+  onRevoked: projectLost,
   // Every open doc of the project gets 4410 at once -> one notice.
   onProjectGone: () => {
     if (projectGoneNotice) return;
@@ -1257,6 +1295,13 @@ connectWs(forThisProject({
     document.body.appendChild(el);
     setTimeout(() => el.remove(), msg.failed ? 15000 : 4000);
   },
+  projectGone: projectLost,
+  roleChanged: (msg) => {
+    const readOnlyNow = msg.role === 'reviewer';
+    if (msg.role === myRole) return;
+    applyRole(msg.role); // applies synchronously when the role is given
+    alert(readOnlyNow ? 'Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt nur noch kommentieren.' : 'Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt bearbeiten.');
+  },
   commentsChanged: async (msg) => {
     await commentsManager.loadAll();
     editorMgr.refreshCommentsForPath(msg.path, commentsManager.getForFile(msg.path));
@@ -1268,6 +1313,7 @@ connectWs(forThisProject({
   onReconnect: async () => {
     if (!currentProjectId) return;
     loadTree().catch(() => {});
+    shareApi.get().then((r) => r.myRole !== myRole && applyRole(r.myRole)).catch(() => {});
     await commentsManager.loadAll();
     const p = editorMgr.getActivePath();
     if (p) editorMgr.refreshCommentsForPath(p, commentsManager.getForFile(p));

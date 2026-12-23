@@ -18,3 +18,28 @@ export async function copyText(text) {
     return ok;
   }
 }
+
+// Nicht übernommener Text: markierbar + Kopierknopf in #rescue-dialog, mehrere Einträge sammeln sich.
+// Bewusst ohne .dialog-close: Escape (modals.js) soll den Text nicht versehentlich verwerfen.
+export function offerText(message, text) {
+  const dlg = document.getElementById('rescue-dialog');
+  const items = document.getElementById('rescue-items');
+  const p = Object.assign(document.createElement('p'), { textContent: message });
+  const ta = Object.assign(document.createElement('textarea'), { value: text, readOnly: true, rows: 10 });
+  ta.style.cssText = 'width:100%;box-sizing:border-box';
+  ta.setAttribute('aria-label', message);
+  const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'primary', textContent: 'Kopieren' });
+  btn.addEventListener('click', async () => {
+    const ok = await copyText(ta.value);
+    btn.textContent = ok ? 'Kopiert' : 'Markiert – Strg+C drücken';
+    if (!ok) ta.select();
+  });
+  const row = Object.assign(document.createElement('div'), { className: 'dialog-buttons' });
+  row.append(btn);
+  items.append(p, ta, row);
+  document.getElementById('rescue-close').onclick = () => {
+    items.replaceChildren();
+    dlg.classList.add('hidden');
+  };
+  dlg.classList.remove('hidden');
+}

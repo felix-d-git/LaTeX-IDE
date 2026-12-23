@@ -739,6 +739,17 @@
     </div>
   </div>
 
+  <div id="rescue-dialog" class="hidden" role="alertdialog" aria-labelledby="rescue-title">
+    <div class="modal-backdrop"></div>
+    <div class="dialog-box" style="max-width:640px">
+      <div class="dialog-header"><h3 id="rescue-title">Nicht übernommener Text</h3></div>
+      <div class="dialog-body-pad">
+        <div id="rescue-items" style="max-height:60vh;overflow:auto"></div>
+        <div class="dialog-buttons"><button type="button" class="btn-secondary" id="rescue-close">Schließen (Text verwerfen)</button></div>
+      </div>
+    </div>
+  </div>
+
   <script type="module" src="/dist/bundle.js"></script>
 </body>
 </html>
