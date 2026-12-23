@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { openDropdownAt } from './dropdown.js';
 import { withPid } from './api.js';
+import { t } from './i18n.js';
 
 // Mehrfachauswahl (Strg/Cmd+Klick): bleibt über Neu-Rendern erhalten, bis ein
 // normaler Klick sie aufhebt oder das Löschen durch ist.
@@ -38,7 +39,7 @@ async function paste(dir, ctx) {
   if ((await ctx.onMove(item.path, dir)) && clipboard === item) clipboard = null;
 }
 
-const pasteItem = (dir, ctx) => ({ label: 'Einfügen', write: true, disabled: !clipboard, onClick: () => paste(dir, ctx) });
+const pasteItem = (dir, ctx) => ({ label: t('Hier einfügen'), write: true, disabled: !clipboard, onClick: () => paste(dir, ctx) });
 
 function pruneSelection(tree) {
   const live = new Set();
@@ -133,7 +134,7 @@ export function renderTree(container, tree, ctx) {
   const lastStop = before.find((r) => r.tabIndex === 0)?.dataset.path;
   container.innerHTML = '';
   container.setAttribute('role', 'tree');
-  container.setAttribute('aria-label', 'Dateibaum');
+  container.setAttribute('aria-label', t('Dateibaum'));
   container.appendChild(renderNodes(tree, ctx, container));
   const rows = visibleRows(container);
   const paths = rows.map((r) => r.dataset.path);
@@ -218,11 +219,11 @@ function renderNodes(nodes, ctx, container, level = 1) {
 
     const label = document.createElement('span');
     label.className = 'tree-label';
-    label.textContent = node.name + (node.path === ctx.mainFile ? '  ★' : '') + (node.deleted ? ' (gelöscht)' : '');
+    label.textContent = node.name + (node.path === ctx.mainFile ? '  ★' : '') + (node.deleted ? t(' (gelöscht)') : '');
     if (node.deleted) row.classList.add('tree-deleted');
     label.title = node.name;
     // sonst läse der Screenreader den „Aktionen“-Knopf als Teil des Namens vor
-    row.setAttribute('aria-label', node.name + (node.path === ctx.mainFile ? ', Hauptdatei' : '') + (node.deleted ? ' (gelöscht)' : ''));
+    row.setAttribute('aria-label', node.name + (node.path === ctx.mainFile ? t(', Hauptdatei') : '') + (node.deleted ? t(' (gelöscht)') : ''));
     details.appendChild(label);
     row.appendChild(details);
 
@@ -231,7 +232,7 @@ function renderNodes(nodes, ctx, container, level = 1) {
     menuBtn.className = 'tree-menu-btn';
     menuBtn.tabIndex = -1; // per Tastatur: Umschalt+F10 / Kontextmenü-Taste auf der Zeile
     menuBtn.innerHTML = iconMarkup('dots');
-    menuBtn.title = 'Aktionen';
+    menuBtn.title = t('Aktionen');
     menuBtn.onclick = (e) => {
       e.stopPropagation();
       const rect = menuBtn.getBoundingClientRect();
@@ -286,7 +287,7 @@ function renderNodes(nodes, ctx, container, level = 1) {
           e.stopPropagation();
           ctx.onSetMain(node.path);
         });
-        row.title = 'Doppelklick: als Hauptdatei setzen';
+        row.title = t('Doppelklick: als Hauptdatei setzen');
       }
     }
     wrap.appendChild(el);
@@ -308,10 +309,10 @@ function fileIcon(name) {
 function openNodeMenu(x, y, node, ctx, container, byKey) {
   const isDir = node.type === 'dir';
   const items = [];
-  if (ctx.onRename) items.push({ write: true, label: 'Rename', onClick: () => ctx.onRename(node.path, isDir, node.name) });
+  if (ctx.onRename) items.push({ write: true, label: t('Umbenennen'), onClick: () => ctx.onRename(node.path, isDir, node.name) });
   if (!isDir) {
     items.push({
-      label: 'Download',
+      label: t('Herunterladen'),
       icon: 'download',
       onClick: () => {
         const a = document.createElement('a');
@@ -327,7 +328,7 @@ function openNodeMenu(x, y, node, ctx, container, byKey) {
     items.push({ type: 'divider', write: true });
     items.push({
       write: true,
-      label: 'Set as main document',
+      label: t('Als Hauptdatei setzen'),
       checked: node.path === ctx.mainFile,
       onClick: () => ctx.onSetMain(node.path),
     });
@@ -335,26 +336,26 @@ function openNodeMenu(x, y, node, ctx, container, byKey) {
   if (ctx.onCopy) {
     const own = dirnameOf(node.path);
     items.push({ type: 'divider' });
-    items.push({ label: 'Duplizieren', write: true, onClick: () => ctx.onCopy(node.path, own) });
-    items.push({ label: 'Ausschneiden', write: true, onClick: () => { clipboard = { path: node.path, cut: true }; } });
-    items.push({ label: 'Kopieren', write: true, icon: 'copy', onClick: () => { clipboard = { path: node.path, cut: false }; } });
+    items.push({ label: t('Duplizieren'), write: true, onClick: () => ctx.onCopy(node.path, own) });
+    items.push({ label: t('Ausschneiden'), write: true, onClick: () => { clipboard = { path: node.path, cut: true }; } });
+    items.push({ label: t('Kopieren'), write: true, icon: 'copy', onClick: () => { clipboard = { path: node.path, cut: false }; } });
     items.push(pasteItem(isDir ? node.path : own, ctx));
   }
   if (ctx.onDelete) {
     items.push({ type: 'divider', write: true });
     if (ctx.onDeleteMany && selected.size > 1 && selected.has(node.path)) {
-      items.push({ write: true, label: `Delete ${selected.size} items`, icon: 'close', onClick: () => deleteSelected(container, ctx) });
+      items.push({ write: true, label: t`${selected.size} Einträge löschen`, icon: 'close', onClick: () => deleteSelected(container, ctx) });
     } else {
-      items.push({ write: true, label: 'Delete', icon: 'close', onClick: () => ctx.onDelete(node.path, isDir) });
+      items.push({ write: true, label: t('Löschen'), icon: 'close', onClick: () => ctx.onDelete(node.path, isDir) });
     }
   }
   if (ctx.onCreateFile) {
     // Bei Dateien im Elternordner anlegen.
     const dir = isDir ? node.path : node.path.split('/').slice(0, -1).join('/');
     items.push({ type: 'divider', write: true });
-    items.push({ write: true, label: 'New file', icon: 'note-add', onClick: () => ctx.onCreateFile(dir) });
-    items.push({ write: true, label: 'New folder', icon: 'folder-add', onClick: () => ctx.onCreateFolder(dir) });
-    if (ctx.onUploadHere) items.push({ write: true, label: 'Upload', icon: 'upload', onClick: () => ctx.onUploadHere(dir) });
+    items.push({ write: true, label: t('Neue Datei'), icon: 'note-add', onClick: () => ctx.onCreateFile(dir) });
+    items.push({ write: true, label: t('Neuer Ordner'), icon: 'folder-add', onClick: () => ctx.onCreateFolder(dir) });
+    if (ctx.onUploadHere) items.push({ write: true, label: t('Hochladen'), icon: 'upload', onClick: () => ctx.onUploadHere(dir) });
   }
   if (items.length === 0) return;
   const onClose = container.contains(document.activeElement) ? () => focusRow(container, node.path) : undefined;

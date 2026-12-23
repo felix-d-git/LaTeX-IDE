@@ -3,6 +3,7 @@
 // #269: Unter 800 px ist immer nur eine Ansicht sichtbar (files | code | pdf). Hier steht nur,
 // welche; ob das überhaupt etwas bewirkt, entscheidet allein die Media-Query in style.css.
 import { toggleDropdown } from './dropdown.js';
+import { t } from './i18n.js';
 
 export function showView(view) {
   const app = document.getElementById('app');
@@ -62,7 +63,7 @@ export function addRowMenu(cell) {
   more.type = 'button';
   more.className = 'row-more';
   more.textContent = '⋮';
-  more.setAttribute('aria-label', 'Aktionen');
+  more.setAttribute('aria-label', t('Aktionen'));
   more.setAttribute('aria-haspopup', 'true');
   more.setAttribute('aria-expanded', 'false');
   more.addEventListener('click', (e) => {

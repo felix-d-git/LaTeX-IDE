@@ -276,8 +276,8 @@ test('Rolle „Kommentieren“: schreibende Dateiaktionen tragen write-action', 
   const menu = read('src/menuBar.js');
   for (const label of ['Neue Datei…', 'Neuer Ordner…', 'Datei hochladen…']) assert.ok(menu.includes(`{ write: true, label: t('${label}')`), label);
   const tree = read('src/fileTree.js');
-  for (const label of ["'Rename'", "'Set as main document'", "'Delete'", "'New file'", "'New folder'", "'Upload'"]) {
-    assert.match(tree, new RegExp(`write: true,\\s+label: ${label}`), label);
+  for (const label of ['Umbenennen', 'Als Hauptdatei setzen', 'Löschen', 'Neue Datei', 'Neuer Ordner', 'Hochladen']) {
+    assert.match(tree, new RegExp(`write: true,\\s+label: t\\('${label}'\\)`), label);
   }
   assert.match(read('src/dropdown.js'), /item\.write \? ' write-action'/);
 });
