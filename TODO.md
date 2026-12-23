@@ -13,3 +13,24 @@
 - ⬜ Umlaut-Pfade (#120): `Kapitel Ü/über eins.tex` per `\input` einbinden, Strg+Klick im PDF → springt in diese Datei (nicht in `.latex-ide-out/…`)
 - ⬜ Erster Fehler (#120): `\undefinedA` + `\undefinedB`, „Bei erstem Fehler stoppen" an → genau eine Fehlerkarte
 - ⬜ Docker (#120/#121, auf FELIXHP kein Docker): `docker compose build --pull` mit `TEXLIVE=apt`, im Container `node scripts/bench/test-matrix.js` und `node scripts/bench/compile-bench.js --quick` → Exit 0, Zeiten mit #121-Kommentar vergleichen
+- ⬜ #288 Visual-Modus: Datei mit `itemize` (darin verschachteltes `enumerate`) und `figure` in „Visual“ öffnen, direkt vor `\end{itemize}`, vor dem verschachtelten `\begin` und in der letzten Zeile von `figure` tippen → Text steht in „Code“, keine Konsolenfehler; ausgeblendete Zeilen sehen ordentlich aus.
+- ⬜ #260 Fehlermarken: `\begin{itemize}` ohne Ende tippen, kurz warten → Unterstreichung und Marke am Rand erscheinen.
+- ⬜ #291 Rückgängig: im Vim-Modus `u`, Strg+R, `:undo`, im Emacs-Modus Strg+/, Strg+_, Strg+Z, C-x u → die Änderung wird zurückgenommen.
+- ⬜ #250 Eingabedialog: in der Windows-App Neues Projekt, Projekt umbenennen, Link einfügen (Menü und Toolbar) und Versions-Label → Dialog liegt oben, Enter = OK, Esc bricht ab, leere Eingabe zeigt den Fehler am Feld.
+- ⬜ #279 Beenden: Lokalmodus, Text tippen, Fenster sofort schließen, App neu starten → der Text ist da.
+- ⬜ #279 Speicherfehler beim Beenden: Projektdatei schreibgeschützt machen, tippen, schließen → Warndialog; „Nicht beenden“ hält das Fenster offen.
+- ⬜ #278 Belegter Port: Port 3178 mit einem anderen Programm belegen, App im Server- und im Lokalmodus starten → Dialog nennt den belegten Port.
+- ⬜ #278 App läuft schon: erst den Browser-Starter, dann die Windows-App starten → die laufende App öffnet sich.
+- ⬜ #277 Update: aus der App aktualisieren → kein TeX-Download, App startet neu; ohne Netz nach „Jetzt aktualisieren“ → Fehlerdialog, App läuft weiter.
+- ⬜ #257 Lizenzhinweise: Release-Build bauen → LICENSES-INSTALLER nennt die Node.js-Version.
+- ⬜ #289 Rolle ändern: zwei Konten, Besitzer stuft ein Mitglied im offenen Editor auf „Kommentieren“ und zurück → Meldung erscheint, Schreibschutz wechselt ohne Neuladen, danach wieder tippen und speichern möglich.
+- ⬜ #289 Offline herabgestuft: Mitglied tippt offline, wird herabgestuft, verbindet sich wieder → Dialog „Nicht übernommener Text“, „Kopieren“ geht (auch über `http://<Server>:3077`), Esc verwirft ihn nicht.
+- ⬜ #289 Mitglied entfernen, während es tippt → Balken „Projekt nicht mehr verfügbar“, kein Offline-Balken, Text wird angeboten; selbst „Verlassen“ → Übersicht ohne Offline-Balken.
+- ⬜ #267 Einladung über `http://<Server>:3077`: neue Einladung → Link steht im Feld, „Kopieren“ geht, Liste aktualisiert sich.
+- ⬜ #290 Kontextmenü über `http://<Server>:3077`: Ausschneiden und Kopieren gehen, Einfügen zeigt den Strg+V-Hinweis.
+- ⬜ #273 KI-Agentenlauf starten und Projekt wechseln → Hinweis im Panel, keine Änderung im neuen Projekt.
+- ⬜ #265 Bild öffnen → Toolbar weg, Pfadzeile zeigt das Bild, Menüs Insert/Format ändern nichts; zurück zur `.tex` → Toolbar wieder da.
+- ⬜ #251 Ordner im Dateibaum auf gleichnamigen Ordner ziehen → Dialog nennt „vollständig ersetzt“ und den Papierkorb; Abbrechen ändert nichts, Bestätigen ersetzt.
+- ⬜ #255 Projekt öffnen, tippen, zur Übersicht, umbenennen (ebenso archivieren und löschen) → keine Fehlermeldung, Text erhalten; ein zweites Fenster im selben Projekt bekommt einen Hinweis.
+- ⬜ #253 Konto über dem Kontingent, in offener Datei tippen → roter Hinweis, Text ist nach Neuladen noch da.
+- ⬜ #262 Neues Projekt, Umbenennen und Kopieren mit 101 Zeichen, `a/b` oder `..` → Begründung direkt am Feld, Eingabe bleibt stehen.

@@ -879,7 +879,7 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 #settings-dialog, #share-dialog, #new-file-dialog, #new-folder-dialog, #shortcuts-dialog,
 #copy-project-dialog, #word-count-dialog, #open-project-dialog,
 #hotkey-settings, #comment-compose, #profile-dialog, #help-dialog,
-#admin-dialog, #upload-conflict, #app-dialog{
+#admin-dialog, #upload-conflict, #app-dialog, #rescue-dialog{
   position: fixed; inset: 0;
   z-index: var(--z-modal);
   overflow-x: hidden; overflow-y: auto;
@@ -971,7 +971,7 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
   font-size: var(--ui-fs-sm);
 }
 #comment-compose-text{ resize: vertical; font-family: inherit; }
-#app-dialog{ z-index: calc(var(--z-modal) + 1); } /* liegt über offenen Dialogen */
+#app-dialog, #rescue-dialog{ z-index: calc(var(--z-modal) + 1); } /* liegt über offenen Dialogen */
 #app-dialog-text{ white-space: pre-line; overflow-wrap: anywhere; }
 #app-dialog-error{ color: var(--ui-danger-text); margin: 6px 0 0; }
 #comment-compose-snippet{
