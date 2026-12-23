@@ -65,6 +65,18 @@ function walkLocal(dir) {
   return out;
 }
 
+// tmp + rename: an aborted write must not leave a truncated file that the next run uploads as a local change.
+function writeAtomic(target, buf) {
+  const tmp = path.join(path.dirname(target), `.latex-ide-part-${crypto.randomBytes(6).toString('hex')}.tmp`);
+  try {
+    fs.writeFileSync(tmp, buf);
+    fs.renameSync(tmp, target);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
+}
+
 // taken(name) -> true if that name already exists (locally or on the server): a second conflict
 // on the same file gets a counter instead of overwriting the first conflict copy.
 function conflictName(rel, taken = () => false) {
@@ -135,15 +147,7 @@ async function syncFolder(dir, indexPath, io) {
   const write = (rel, buf) => {
     const target = abs(rel);
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    // tmp + rename: an aborted write must not leave a truncated file that the next run uploads as a local change.
-    const tmp = path.join(path.dirname(target), `.latex-ide-part-${crypto.randomBytes(6).toString('hex')}.tmp`);
-    try {
-      fs.writeFileSync(tmp, buf);
-      fs.renameSync(tmp, target);
-    } catch (e) {
-      fs.rmSync(tmp, { force: true });
-      throw e;
-    }
+    writeAtomic(target, buf);
   };
   const all = [...new Set([...server.keys(), ...local.keys(), ...Object.keys(index)])];
   for (const rel of all) if (clash.has(fold(rel))) skipped.push(rel);
@@ -298,7 +302,7 @@ async function flushAll(targets, syncOne, { online = () => true, onProgress = ()
 // Hint for a start without connection (shown until the first complete sync).
 const staleNotice = (url) => `Möglicherweise nicht auf dem neusten Stand – keine Verbindung zum Server ${url}`;
 
-module.exports = { syncFolder, walkLocal, decide, conflictName, moveDir, sha1, syncTargets, flushAll, staleNotice };
+module.exports = { syncFolder, walkLocal, decide, conflictName, moveDir, sha1, syncTargets, flushAll, staleNotice, writeAtomic };
 
 if (require.main === module) {
   const assert = require('assert');

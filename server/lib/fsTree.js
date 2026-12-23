@@ -15,6 +15,7 @@ const IGNORED_FILES = new Set(['.latex-ide-comments.json', '.latex-ide-project.j
 
 function isIgnored(name) {
   if (IGNORED_DIRS.has(name)) return true;
+  if (name.startsWith('.latex-ide-part-')) return true; // unfertiger Download (#282)
   if (IGNORED_FILES.has(name) || name.startsWith('.latex-ide-comments.json.')) return true; // inkl. .tmp/.corrupt
   const lower = name.toLowerCase();
   return IGNORED_EXT.has(path.extname(lower)) || IGNORED_SUFFIX.some((s) => lower.endsWith(s));

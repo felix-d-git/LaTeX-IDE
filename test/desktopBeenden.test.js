@@ -9,7 +9,7 @@ const net = require('net');
 const path = require('path');
 const { spawn } = require('child_process');
 const { EventEmitter } = require('events');
-const { createSaver, guardQuit } = require('../desktop/lib/quit');
+const { createSaver, guardQuit, guardSessionEnd } = require('../desktop/lib/quit');
 const { isOwnServer } = require('../desktop/lib/running');
 const { installUpdate } = require('../desktop/lib/update');
 const { startServer } = require('./_server');
@@ -47,6 +47,17 @@ test('before-quit: Schreibfehler fragt nach, Zeitgrenze greift (#279)', async ()
   assert.ok(!log.includes('exit'), 'bleibt offen');
   const hang = createSaver({ flush: () => new Promise(() => {}), confirm: async (f) => f[0], ms: 20 });
   assert.match(await hang(), /Zeitüberschreitung/);
+});
+
+test('Windows-Sitzungsende schreibt offene Eingaben sofort (#282)', () => {
+  const win = new EventEmitter();
+  let n = 0;
+  guardSessionEnd(win, async () => n++);
+  win.emit('query-session-end', {});
+  assert.strictEqual(n, 1, 'synchron, ohne auf einen Tick zu warten');
+  win.emit('session-end', {});
+  assert.strictEqual(n, 2);
+  assert.match(read('desktop/main.js'), /guardSessionEnd\(win, flushLocal\)/);
 });
 
 test('server/index.js stellt flushAll bereit, main.js nutzt es auch beim Update (#279)', () => {

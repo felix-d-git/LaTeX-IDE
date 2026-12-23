@@ -29,4 +29,16 @@ function guardQuit(app, save, active = () => true) {
   });
 }
 
-module.exports = { createSaver, guardQuit };
+// Windows-Abmelden/Herunterfahren löst kein before-quit aus (#282). Kein Dialog, kein Warten:
+// flush() muss seine Schreibvorgänge synchron vor dem ersten await erledigen.
+function guardSessionEnd(win, flush) {
+  const now = () => {
+    try {
+      Promise.resolve(flush()).catch(() => {});
+    } catch {}
+  };
+  win.on('query-session-end', now);
+  win.on('session-end', now);
+}
+
+module.exports = { createSaver, guardQuit, guardSessionEnd };
