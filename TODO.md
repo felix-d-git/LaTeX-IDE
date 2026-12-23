@@ -34,3 +34,15 @@
 - ⬜ #255 Projekt öffnen, tippen, zur Übersicht, umbenennen (ebenso archivieren und löschen) → keine Fehlermeldung, Text erhalten; ein zweites Fenster im selben Projekt bekommt einen Hinweis.
 - ⬜ #253 Konto über dem Kontingent, in offener Datei tippen → roter Hinweis, Text ist nach Neuladen noch da.
 - ⬜ #262 Neues Projekt, Umbenennen und Kopieren mit 101 Zeichen, `a/b` oder `..` → Begründung direkt am Feld, Eingabe bleibt stehen.
+- ⬜ #266 Verlauf: Datei mit Text anlegen, kompilieren, löschen, Verlauf öffnen und die Version wählen → Datei steht mit „(gelöscht)“ im Baum, Inhalt ist sichtbar, „Gelöschte Datei aus dieser Version wiederherstellen“ bringt sie in den Dateibaum zurück.
+- ⬜ #266 Verlauf ▸ Papierkorb → Name, Datum, Größe; „Wiederherstellen“ holt die Datei zurück (bei vorhandener Datei verständliche Meldung); „Papierkorb leeren“ fragt nach, Abbrechen löscht nichts; beim Kommentierenden fehlen beide Knöpfe.
+- ⬜ #266 Verlauf hell/dunkel und in schmalem Fenster → gelöschte Einträge lesbar, Kopfzeile passt.
+- ⬜ #274 Nutzer A schlägt Text ein, Nutzer B (Bearbeiten) tippt mitten hinein und klickt „Reject“ → nur der Text von A verschwindet.
+- ⬜ #274 Als Bearbeiter (nicht Eigentümer) einen MCP-Vorschlag eines anderen „Annehmen“, einen zweiten „Ablehnen“ → beides ohne Fehlermeldung; Strg+Z nimmt die angenommene Änderung zurück.
+- ⬜ #274 Text am Dateiende im Vorschlagsmodus löschen, dahinter weiterschreiben, „Reject“ → der alte Text steht vor dem neuen.
+- ⬜ #287 Zwei Nutzer in derselben Datei → Cursor mit richtigem Namen, auch nach Neuladen eines Fensters.
+- ⬜ #285 Projektsuche: in einem großen Projekt nach „e“ suchen → unter den Treffern steht, dass es weitere gibt; bei einer seltenen Suche fehlt der Zusatz.
+- ⬜ #263 Als Admin mit Update-/Quellcode-Hinweis und bei getrenntem Server ein Projekt öffnen → Banner stehen oben, Toolbar, Editor und PDF sind vollständig sichtbar und bis unten scrollbar; × schließt bzw. verkleinert, danach wächst der Editor nach. Auch Projektübersicht, Verlauf, Anmeldeseite, Dunkelmodus, schmales Fenster.
+- ⬜ #292 Einstellungen ▸ Tastenkürzel → Dialog liegt vorn, Escape schließt nur ihn. Aktion A umbelegen, alte Kombination von A an B vergeben, bei A „Zurücksetzen“ → Rückfrage; Abbrechen ändert nichts, OK entfernt die Kombination bei B.
+- ⬜ #293 Kompilieren, Seite neu laden → PDF erscheint ohne Hinweis. Quelldatei ändern → nach etwa 2 s „PDF veraltet“ über dem PDF, der Download fragt nach, Download aus der Übersicht heißt „…-veraltet.pdf“. Neu kompilieren → Hinweis weg; SyncTeX und Fehlerliste wie bisher.
+- ⬜ Emacs-Modus: C-w, C-y, M-y und C-k → M-y ersetzt das eben Eingefügte.

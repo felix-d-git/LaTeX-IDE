@@ -16,7 +16,7 @@ const crypto = require('crypto');
 const httpProxy = require('http-proxy');
 // Shared projects bring other people's files: latexmkrc stays off here, whatever the environment says (#111).
 delete process.env.LATEXMK_ALLOW_RC;
-const { compile, findMainCandidate, OUT_DIR, pdfNameFor } = require('./lib/compile');
+const { compile, findMainCandidate, OUT_DIR, pdfNameFor, pdfStatus } = require('./lib/compile');
 const synctex = require('./lib/synctex');
 const wordcount = require('./lib/wordcount');
 const { safeErrors } = require('./lib/errors');
@@ -744,6 +744,12 @@ app.get('/api/pdf', (req, res) => {
   } catch (e) {
     res.status(404).json({ error: e.message });
   }
+});
+
+// #293: lokal gibt es nur das PDF des zuletzt kompilierten Projekts, sonst keines.
+app.get('/api/pdf/status', (req, res) => {
+  const mine = current && current.projectId === wantedProject(req) && current.mainFile;
+  res.json(mine ? pdfStatus(current.dir, mainPdf(current), current.mainFile) : { path: null, stale: false });
 });
 
 app.get('/api/wordcount', (req, res) => {

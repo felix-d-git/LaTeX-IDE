@@ -14,7 +14,7 @@ el.setAttribute('role', 'status');
 el.innerHTML =
   '<span class="offline-banner-text">Offline – du arbeitest mit der lokalen Kopie. Änderungen werden beim Wiederverbinden zusammengeführt; Konflikte erscheinen im Review.</span>' +
   '<button class="offline-banner-close" title="Verkleinern" aria-label="Hinweis verkleinern">×</button>';
-document.body.appendChild(el);
+(document.getElementById?.('banners') || document.body).appendChild(el);
 
 el.querySelector('.offline-banner-close').addEventListener('click', (e) => {
   e.stopPropagation();

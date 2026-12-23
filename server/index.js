@@ -27,7 +27,7 @@ const { WebSocketServer } = require('ws');
 const { ZipArchive } = require('archiver');
 
 const { canonRel, buildTree, findByName, pickStartFile, isTextFile, safeResolve, assertUserPath, isIgnored, decodeText, toUtf8Text, NOT_UTF8_MSG } = require('./lib/fsTree');
-const { compile, findMainCandidate, mainPathError, OUT_DIR, BACKEND, pdfNameFor } = require('./lib/compile');
+const { compile, findMainCandidate, mainPathError, OUT_DIR, BACKEND, pdfNameFor, pdfStatus } = require('./lib/compile');
 // tectonic has no openin_any=p: a document could \input other users' projects or auth-data.json.
 if (BACKEND !== 'latexmk') throw new Error('TEX_BACKEND=tectonic ist nur für die Desktop-App erlaubt (liest Dateien außerhalb des Projekts).');
 const { searchProject, collectRefs } = require('./lib/search');
@@ -1837,7 +1837,8 @@ app.get('/api/projects/:name/download/pdf', (req, res) => {
   if (!main) return res.status(404).json({ error: 'Keine .tex-Hauptdatei gefunden.' });
   const pdfAbs = path.join(root, outRelFor(root, req.user.id), pdfNameFor(main));
   if (!fs.existsSync(pdfAbs)) return res.status(404).json({ error: 'Noch kein PDF für dieses Projekt kompiliert.' });
-  res.attachment(`${req.params.name}.pdf`);
+  collab.flushRoot(root);
+  res.attachment(`${req.params.name}${pdfStatus(root, pdfAbs, main).stale ? '-veraltet' : ''}.pdf`);
   setUserContentHeaders(res, 'application/pdf');
   streamFile(res, pdfAbs);
 });
@@ -2190,6 +2191,14 @@ app.get('/api/pdf', (req, res) => {
   } catch (e) {
     res.status(404).json({ error: e.message });
   }
+});
+
+// #293: vorhandenes PDF und ob Quelldateien neuer sind. Zugriffsprüfung wie GET /api/pdf.
+app.get('/api/pdf/status', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  collab.flushRoot(root); // noch nicht gespeicherte Änderungen zählen mit
+  res.json(pdfStatus(root, activeMainPdfAbs(root, req.user.id), mainFileOf(root)));
 });
 
 // Raw byte stream for previewing arbitrary project files (images, reference

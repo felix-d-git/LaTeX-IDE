@@ -3,7 +3,7 @@
 // Gemeinsame Text-Einfüge-Helfer für Menüleiste (R2) und die neue
 // Formatierungs-Toolbar über dem Editor (R5) — beide lösen dieselben
 // Aktionen aus, deshalb liegen sie hier statt doppelt in beiden Modulen.
-import { EditorState } from '@codemirror/state';
+import { EditorSelection, EditorState } from '@codemirror/state';
 import { ySyncAnnotation } from 'y-codemirror.next';
 import { CodeMirror, Vim } from '@replit/codemirror-vim';
 import { EmacsHandler } from '@replit/codemirror-emacs';
@@ -26,6 +26,40 @@ export function bindModalUndo(undo, redo) {
   Vim.defineEx('redo', 'red', (cm) => CodeMirror.commands.redo(cm));
   EmacsHandler.bindKey('C-/|C-x u|S-C--|C-z', undo);
   EmacsHandler.bindKey('S-C-/|S-C-x u|C--|S-C-z', redo);
+}
+
+// Emacs M-y (yankRotate) nimmt im Paket das Eingefügte per CodeMirror-history() zurück, die hier fehlt;
+// Yjs-Undo nähme kurz zuvor Getipptes mit. Deshalb genau den eingefügten Text markieren und ersetzen -
+// steht er nicht mehr vor dem Cursor (z.B. von anderen geändert), passiert nichts.
+const { yank, yankRotate } = EmacsHandler.commands;
+// fehlen nur in Bundles ohne keepEmacsCommands (build.js)
+if (yank) {
+  const [emacsYank, emacsRotate] = [yank.exec, yankRotate.exec];
+  function recordPaste(handler, run) {
+    handler.onPaste = (text) => {
+      handler.yanked = text;
+      Object.getPrototypeOf(handler).onPaste.call(handler, text);
+    };
+    try {
+      run(handler);
+    } finally {
+      delete handler.onPaste;
+    }
+  }
+  yank.exec = (handler) => recordPaste(handler, emacsYank);
+  yankRotate.exec = (handler) => {
+    if (handler.$data.lastCommand !== 'yank') return;
+    const { state } = handler.view;
+    const { ranges, mainIndex } = state.selection;
+    const lines = handler.yanked.split('\n'); // wie onPaste: eine Zeile je Cursor, wenn die Zahl passt
+    const old = ranges.map((r, i) => {
+      const text = ranges.length > 1 && lines.length === ranges.length ? lines[i] : handler.yanked;
+      return { from: r.head - text.length, to: r.head, text };
+    });
+    if (old.some((o) => o.from < 0 || state.sliceDoc(o.from, o.to) !== o.text)) return;
+    handler.view.dispatch({ selection: EditorSelection.create(old.map((o) => EditorSelection.range(o.from, o.to)), mainIndex) });
+    recordPaste(handler, emacsRotate);
+  };
 }
 
 const CURSOR = '${|}';

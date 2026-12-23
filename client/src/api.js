@@ -154,6 +154,8 @@ export const api = {
   uploadFile: (dir, name, contentBase64, overwrite = false) =>
     req('POST', '/api/tree/upload', { dir, name, content: contentBase64, overwrite }),
   collabEpoch: (relPath) => req('GET', `/api/collab/epoch?path=${encodeURIComponent(relPath)}`),
+  // Ohne req(): die Desktop-App antwortet lokal, das sagt nichts über die Verbindung (#293).
+  pdfStatus: () => fetch(withPid('/api/pdf/status')).then((r) => (r.ok ? r.json() : null)).catch(() => null),
   compile: (overrides) => req('POST', '/api/compile', overrides ? { overrides } : undefined),
   clearCache: () => req('POST', '/api/compile/clear-cache'),
   getComments: () => req('GET', '/api/comments'),

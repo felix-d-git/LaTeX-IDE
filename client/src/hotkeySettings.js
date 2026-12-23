@@ -15,6 +15,8 @@ function comboLabel(combo) {
     .join(' + ');
 }
 
+const confirmClash = (combo, label) => confirm(`„${combo}" ist schon „${label}" zugeordnet. Dort entfernen und hier verwenden?`);
+
 // Feste CodeMirror-Kürzel (nicht über die Hotkey-Einstellungen änderbar).
 const EDITOR_DEFAULTS = {
   Editor: [
@@ -119,7 +121,7 @@ export function setupHotkeySettings() {
       const resetBtn = document.createElement('button');
       resetBtn.textContent = 'Zurücksetzen';
       resetBtn.addEventListener('click', () => {
-        resetAction(id);
+        resetAction(id, confirmClash);
         render();
       });
       row.appendChild(resetBtn);
@@ -146,7 +148,7 @@ export function setupHotkeySettings() {
     const bindings = getEffectiveBindings();
     const def = bindings[capturingFor];
     const clash = Object.entries(bindings).find(([id, d]) => id !== capturingFor && d.scope === def.scope && d.combos.includes(combo));
-    if (clash && !confirm(`„${combo}" ist schon „${clash[1].label}" zugeordnet. Dort entfernen und hier verwenden?`)) {
+    if (clash && !confirmClash(combo, clash[1].label)) {
       capturingFor = null;
       render();
       return;

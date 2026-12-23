@@ -20,6 +20,7 @@ async function load() {
       resolveDir: path.join(__dirname, '..'),
     },
     bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
+    plugins: require('../build').options.plugins, // wie das ausgelieferte Bundle
   });
   return import(pathToFileURL(out).href);
 }
@@ -92,4 +93,20 @@ test('Emacs: C-/, C-_, C-z, C-x u und Redo erreichen den UndoManager (#291)', as
   press('u', 'KeyU');
   press('z', 'KeyZ', { ctrlKey: true, shiftKey: true });
   assert.deepStrictEqual(calls, ['undo', 'undo', 'undo', 'undo', 'redo']);
+});
+
+test('Emacs: M-y ersetzt nur das Eingefügte, Änderungen anderer bleiben', async () => {
+  const { EmacsHandler, EditorState } = await load();
+  const view = fakeView(EditorState, 'eins zwei ');
+  const handler = new EmacsHandler(view);
+  const press = (k, mods) => handler.handleKeyboard({ key: k, code: `Key${k.toUpperCase()}`, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });
+  const select = (from, to) => view.dispatch({ selection: { anchor: from, head: to } });
+  select(0, 4); press('w', { ctrlKey: true }); // Kill-Ring: eins
+  select(1, 5); press('w', { ctrlKey: true }); // Kill-Ring: eins, zwei
+  select(view.state.doc.length, view.state.doc.length);
+  press('y', { ctrlKey: true });
+  assert.strictEqual(view.state.doc.toString(), '  zwei');
+  view.dispatch({ changes: { from: 0, insert: 'fremd' } });
+  press('y', { altKey: true });
+  assert.strictEqual(view.state.doc.toString(), 'fremd  eins');
 });

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { publicOrigin, authApi, getProjectId } from './api.js';
+import { copyText } from './clipboard.js';
 
 // Settings tab "MCP": tokens for external AI tools (Claude, Codex, Cursor) with single rights per project.
 const DOCS_URL = 'https://github.com/felix-d-git/LaTeX-IDE/blob/master/docs/MCP.md';
@@ -31,12 +32,10 @@ function copyField(value, label = 'Kopieren', multiline = false) {
   if (multiline) input.rows = 7;
   const btn = el('button', null, label);
   btn.addEventListener('click', async () => {
-    input.select();
-    try {
-      await navigator.clipboard.writeText(input.value);
-      btn.textContent = 'Kopiert';
-    } catch (e) {
-      document.execCommand('copy');
+    if (await copyText(input.value)) btn.textContent = 'Kopiert';
+    else {
+      input.select();
+      btn.textContent = 'Markiert – Strg+C drücken';
     }
     setTimeout(() => (btn.textContent = label), 1500);
   });
