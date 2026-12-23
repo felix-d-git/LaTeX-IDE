@@ -7,8 +7,9 @@ import { connectWs, wsSubscribe } from './wsClient.js';
 import { renderTree, resetTreeSelection } from './fileTree.js';
 import { createEditorManager } from './editor.js';
 import {
-  configureCollab, setCollabUser, setCollabProject, openSession, closeAllSessions, openTexts, listConflicts, prewarm, trackPosition,
+  configureCollab, setCollabUser, setCollabProject, openSession, closeAllSessions, openTexts, listConflicts, prewarm, trackPosition, unsavedTexts, reconnectSessions,
 } from './collab.js';
+import { offerText, editorClipboard } from './clipboard.js';
 import { createPdfViewer } from './pdfViewer.js';
 import { setupSearchPanel } from './searchPanel.js';
 import { setupProjectDialog } from './projectDialog.js';
@@ -34,7 +35,7 @@ import { registerAction, initGlobalHotkeys } from './keybindings.js';
 import { setupRail } from './rail.js';
 import { setupResizers } from './resizers.js';
 import { setupOutline } from './outline.js';
-import { setupEditorToolbar } from './editorToolbar.js';
+import { setupEditorToolbar, visibleView } from './editorToolbar.js';
 import { openDropdown, openDropdownAt, closeDropdown, isDropdownOpenFor } from './dropdown.js';
 import { setupModals } from './modals.js';
 import { askText } from './dialogs.js';
@@ -272,7 +273,12 @@ function showPane(kind) {
   activePaneKind = kind;
   els.editorContainer.classList.toggle('hidden', kind !== 'text');
   els.previewContainer.classList.toggle('hidden', kind !== 'preview');
+  // style statt .hidden: die Klasse merkt sich, ob der Nutzer die Leiste ausgeblendet hat
+  document.getElementById('editor-toolbar').style.display = kind === 'text' ? '' : 'none';
 }
+
+const getVisibleView = () => visibleView(activePaneKind, editorMgr.view);
+const addComment = () => getVisibleView() && commentsPanel.triggerAddComment();
 
 function getActiveOpenPath() {
   return activePaneKind === 'text' ? editorMgr.getActivePath() : previewMgr.getActivePath();
@@ -434,6 +440,7 @@ async function openLegacyFile(path, message) {
   showPane('preview');
   renderTabbar();
   refreshTreeHighlight();
+  if (outline) outline.render();
 }
 
 // `to` given (rename/move): tabs follow to the new path; otherwise (delete) they close.
@@ -613,6 +620,7 @@ async function loadTree() {
     closeAllSessions();
     setCollabProject(projectId);
     currentProjectId = projectId;
+    showPane('text');
     renderTabbar();
     // PDF, log, code-check marks and outline of the old project must not linger.
     pdfViewer.clear();
@@ -631,6 +639,7 @@ async function loadTree() {
 
 async function loadProject(projectName, projectId) {
   document.getElementById('project-switched')?.remove();
+  if (projectId !== getProjectId()) aiPanel?.projectChanged(projectId);
   setProjectId(projectId);
   wsSubscribe(projectId);
   activeProjectRoot = projectName;
@@ -658,18 +667,48 @@ function showProjectGone() {
 }
 window.addEventListener('lide-project-gone', showProjectGone);
 
+// Forget the project of this window: no sync, no reconnects, no offline bar for it.
+function dropProject() {
+  aiPanel?.projectChanged(null);
+  for (const p of [...openOrder]) closeAnyTab(p);
+  openOrder = [];
+  closeAllSessions();
+  setCollabProject(null);
+  wsSubscribe(null);
+  currentProjectId = null;
+  activeProjectRoot = '';
+  currentTree = null;
+  els.fileTree.innerHTML = '';
+  showPane('text');
+  renderTabbar();
+  if (outline) outline.render();
+}
+
+// Access revoked or project gone: offer what may not be saved, then drop it.
+function projectLost() {
+  if (!currentProjectId) return;
+  for (const { path, text } of unsavedTexts()) offerText(`"${path}" ist nicht mehr verfügbar. Dein möglicherweise nicht gespeicherter Stand zum Kopieren:`, text);
+  if (!projectsView.isVisible()) showProjectGone();
+  dropProject();
+}
+
 let myRole = 'owner';
-async function applyRole() {
-  let role = 'owner';
-  try {
-    role = (await shareApi.get()).myRole;
-  } catch {}
+async function applyRole(known) {
+  let role = known || 'owner';
+  if (!known) {
+    try {
+      role = (await shareApi.get()).myRole;
+    } catch {}
+  }
+  const promoted = myRole === 'reviewer' && role !== 'reviewer';
   myRole = role;
   const reviewer = role === 'reviewer';
   editorMgr.setReadOnly(reviewer);
   document.body.classList.toggle('role-reviewer', reviewer);
   if (aiPanel) aiPanel.syncMode();
   els.activeProjectLabel.title = reviewer ? 'Nur kommentieren' : '';
+  if (promoted) reconnectSessions();
+  if (reviewPanel && reviewPanel.isOpen()) reviewPanel.render();
 }
 
 async function openProjectById(projectId) {
@@ -825,7 +864,14 @@ const errorPanel = setupErrorPanel({
 
 const hotkeySettings = setupHotkeySettings();
 const shortcutsReference = setupShortcutsReference();
-const shareDialog = setupShareDialog({ currentUser, onLeft: () => projectsView.show() });
+const shareDialog = setupShareDialog({
+  currentUser,
+  onLeft: () => {
+    dropProject();
+    document.getElementById('project-switched')?.remove();
+    projectsView.show();
+  },
+});
 const historyView = setupHistoryView();
 const settingsDialog = setupSettingsDialog({
   editorMgr,
@@ -854,21 +900,21 @@ const helpDialog = setupHelpDialog();
 
 outline = setupOutline({
   editorMgr,
-  getActivePath: () => editorMgr.getActivePath(),
+  getActivePath: getActiveOpenPath,
 });
 outline.render();
 
 const editorToolbar = setupEditorToolbar({
-  getView: () => editorMgr.view,
+  getView: getVisibleView,
   onFind: () => editorMgr.openSearch(),
   onFindInProject: () => searchPanelApi.toggle(),
-  onAddComment: () => commentsPanel.triggerAddComment(),
+  onAddComment: addComment,
   onSetVisual: (on) => editorMgr.setVisual(on),
   isVisual: () => editorMgr.isVisual(),
 });
 
 const menuCtx = {
-  getView: () => editorMgr.view,
+  getView: getVisibleView,
   onFind: () => editorMgr.openSearch(),
   onFindInProject: () => searchPanelApi.toggle(),
   onShowHistory: () => historyView.show(),
@@ -877,7 +923,7 @@ const menuCtx = {
   onShowSettings: () => settingsDialog.show(),
   onShowHelp: () => helpDialog.show(),
   onShowAbout: () => helpDialog.showAbout(),
-  onAddComment: () => commentsPanel.triggerAddComment(),
+  onAddComment: addComment,
   getPdfPath: () => pdfViewer.getCurrentPath(),
   onZoom: (delta) => pdfViewer.zoom(delta),
   onLayout: (mode) => applyLayout(mode),
@@ -914,16 +960,16 @@ editorMgr.view.dom.addEventListener('contextmenu', (e) => {
   if (!editorMgr.getActivePath()) return;
   e.preventDefault();
   const v = editorMgr.view;
-  const { from, to, text } = editorMgr.getSelection();
+  const { text } = editorMgr.getSelection(); // nur für disabled; die Aktionen lesen selbst neu
   const ro = v.state.readOnly;
-  const replaceSel = (insert) => v.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length } });
+  const clip = editorClipboard(v, () => editorMgr.getActivePath());
   const pos = v.posAtCoords({ x: e.clientX, y: e.clientY });
   const lt = pos == null ? [] : editorMgr.ltActionsAt(pos).map((a) => ({ label: a.name, onClick: () => { a.apply(v); v.focus(); } }));
   openDropdownAt(e.clientX, e.clientY, [
     ...(lt.length ? [...lt, { type: 'divider' }] : []),
-    { label: 'Cut', shortcut: 'Ctrl X', disabled: !text || ro, onClick: async () => { await navigator.clipboard.writeText(text); replaceSel(''); v.focus(); } },
-    { label: 'Copy', shortcut: 'Ctrl C', disabled: !text, onClick: () => navigator.clipboard.writeText(text) },
-    { label: 'Paste', shortcut: 'Ctrl V', disabled: ro, onClick: async () => { replaceSel(await navigator.clipboard.readText()); v.focus(); } },
+    { label: 'Cut', shortcut: 'Ctrl X', disabled: !text || ro, onClick: clip.cut },
+    { label: 'Copy', shortcut: 'Ctrl C', disabled: !text, onClick: clip.copy },
+    { label: 'Paste', shortcut: 'Ctrl V', disabled: ro, onClick: clip.paste },
     { type: 'divider' },
     { label: 'Add comment', icon: 'comment', disabled: !text, onClick: () => commentsPanel.triggerAddComment() },
     { label: 'Jump to location in PDF', onClick: () => syncTex.syncToPdf() },
@@ -974,7 +1020,7 @@ registerAction('toggleHistory', () => historyView.toggle());
 registerAction('closeTab', () => closeActiveTab());
 registerAction('nextTab', () => cycleTab(1));
 registerAction('prevTab', () => cycleTab(-1));
-registerAction('addComment', () => commentsPanel.triggerAddComment());
+registerAction('addComment', addComment);
 registerAction('syncToPdf', () => syncTex.syncToPdf());
 initGlobalHotkeys();
 
@@ -996,6 +1042,7 @@ configureCollab({
     closeTabs([path]);
     loadTree();
   },
+  onRevoked: projectLost,
   // Every open doc of the project gets 4410 at once -> one notice.
   onProjectGone: () => {
     if (projectGoneNotice) return;
@@ -1009,7 +1056,7 @@ let projectGoneNotice = null;
 // Offline = the banner, nothing else: alerts that only say "server unreachable" are dropped.
 const nativeAlert = window.alert.bind(window);
 window.alert = (msg) => {
-  if (offlineBanner.isOffline() && /offline|nicht erreichbar|Failed to fetch/i.test(String(msg)) && !/noch nie geöffnet/.test(String(msg))) return; // that one explains why a click does nothing
+  if (offlineBanner.isOffline() && /offline|nicht erreichbar|Failed to fetch/i.test(String(msg)) && !/noch nie geöffnet|offline-konflikt/.test(String(msg))) return; // those two must reach the user
   nativeAlert(msg);
 };
 
@@ -1258,6 +1305,13 @@ connectWs(forThisProject({
     document.body.appendChild(el);
     setTimeout(() => el.remove(), msg.failed ? 15000 : 4000);
   },
+  projectGone: projectLost,
+  roleChanged: (msg) => {
+    const readOnlyNow = msg.role === 'reviewer';
+    if (msg.role === myRole) return;
+    applyRole(msg.role); // applies synchronously when the role is given
+    alert(readOnlyNow ? 'Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt nur noch kommentieren.' : 'Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt bearbeiten.');
+  },
   commentsChanged: async (msg) => {
     await commentsManager.loadAll();
     editorMgr.refreshCommentsForPath(msg.path, commentsManager.getForFile(msg.path));
@@ -1269,6 +1323,7 @@ connectWs(forThisProject({
   onReconnect: async () => {
     if (!currentProjectId) return;
     loadTree().catch(() => {});
+    shareApi.get().then((r) => r.myRole !== myRole && applyRole(r.myRole)).catch(() => {});
     await commentsManager.loadAll();
     const p = editorMgr.getActivePath();
     if (p) editorMgr.refreshCommentsForPath(p, commentsManager.getForFile(p));

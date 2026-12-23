@@ -70,7 +70,8 @@ export function setupOutline({ editorMgr, getActivePath }) {
   function render() {
     const path = getActivePath && getActivePath();
     body.innerHTML = '';
-    if (!path || !/\.(tex|ltx|sty|cls)$/i.test(path)) {
+    // path kann eine Vorschau sein; dann gehört der Editorinhalt nicht dazu
+    if (!path || path !== editorMgr.getActivePath() || !/\.(tex|ltx|sty|cls)$/i.test(path)) {
       items = [];
       body.innerHTML = '<div class="outline-empty">Keine .tex-Datei geöffnet.</div>';
       renderCrumbs(path, -1);

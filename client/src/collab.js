@@ -13,6 +13,7 @@ import { EditorView, Decoration } from '@codemirror/view';
 import { ySyncFacet } from 'y-codemirror.next';
 import { api } from './api.js';
 import { offlineBanner } from './offlineBanner.js';
+import { offerText } from './clipboard.js';
 
 // Undo covers the review map too: the tracked-change entry that trackChanges
 // records right after a local edit belongs to the same undo step as the edit.
@@ -27,7 +28,7 @@ let me = { name: 'Ich', color: COLORS[0] };
 const sessions = new Map(); // path -> session
 const opening = new Map(); // path -> Promise<session>
 let maxPayload = 64 * 1024 * 1024; // server's WebSocket limit, updated from /api/collab/epoch
-let hooks = { onStatus: () => {}, onConflicts: () => {}, onReset: () => {}, onGone: () => {}, onProjectGone: () => {} };
+let hooks = { onStatus: () => {}, onConflicts: () => {}, onReset: () => {}, onGone: () => {}, onProjectGone: () => {}, onRevoked: () => {} };
 
 const store = {
   get(k, fallback) {
@@ -79,6 +80,21 @@ export function trackPosition(path, index) {
   };
 }
 
+// Edits the server may not have: made while disconnected, or so recent that they may still be in flight.
+// ponytail: no per-update ack in the protocol, hence the 10 s window.
+const unsynced = (s) => s.pending.length > 0 || Date.now() - (s.lastEdit || 0) < 10000;
+export function unsavedTexts() {
+  return [...sessions.values()].filter(unsynced).map((s) => ({ path: s.path, text: s.ytext.toString() }));
+}
+
+// Promoted from reviewer: the open sockets still have the reviewer's small message limit.
+export function reconnectSessions() {
+  for (const s of sessions.values()) {
+    s.provider.disconnect();
+    s.provider.connect();
+  }
+}
+
 export function getSession(path) {
   return sessions.get(path) || null;
 }
@@ -125,17 +141,18 @@ function newProvider(pid, path, epoch, ydoc, opts = {}) {
 }
 
 // Unsynced offline edits would vanish with the old cache (4404 renamed/deleted, 4409 new epoch):
-// keep the local text as <name>.offline-konflikt<ext> (same name as server/lib/localSync.js).
+// keep the local text as <name>.offline-konflikt<ext> (like server/lib/localSync.js). No overwrite:
+// the server picks a free name, so an earlier rescue survives.
 async function rescueOffline(path, text) {
   const i = path.lastIndexOf('/');
   const base = path.slice(i + 1);
   const dot = base.lastIndexOf('.');
   const name = (dot > 0 ? base.slice(0, dot) : base) + '.offline-konflikt' + (dot > 0 ? base.slice(dot) : '');
   try {
-    await api.uploadFile(path.slice(0, Math.max(i, 0)), name, btoa(unescape(encodeURIComponent(text))), true);
-    alert(`Offline-Änderungen an "${path}" konnten nicht mehr zusammengeführt werden und wurden als "${name}" gesichert.`);
+    const saved = await api.uploadFile(path.slice(0, Math.max(i, 0)), name, btoa(unescape(encodeURIComponent(text))), false);
+    alert(`Offline-Änderungen an "${path}" konnten nicht mehr zusammengeführt werden und wurden als "${saved.path.split(/[\\/]/).pop()}" gesichert.`);
   } catch (e) {
-    alert(`Offline-Änderungen an "${path}" gingen verloren (Sicherung fehlgeschlagen: ${e.message}).`);
+    offerText(`Offline-Änderungen an "${path}" konnten nicht gesichert werden (${e.message}). Bitte kopieren:`, text);
   }
 }
 
@@ -166,7 +183,7 @@ async function createSession(path) {
   const hasLocal = ydoc.store.clients.size > 0;
 
   // 1009 = message too large: retrying would resend the same update forever.
-  const provider = newProvider(pid, path, epoch, ydoc, { shouldReconnect: (ev) => ev.code !== 1009 && !(ev.code >= 4400 && ev.code < 4500) });
+  const provider = newProvider(pid, path, epoch, ydoc, { shouldReconnect: (ev) => ev.code !== 1009 && ev.reason !== 'access revoked' && !(ev.code >= 4400 && ev.code < 4500) });
   provider.awareness.setLocalStateField('user', { ...me, colorLight: me.color + '33' });
   const undoManager = createUndoManager(ydoc);
 
@@ -193,6 +210,7 @@ async function createSession(path) {
   s.toAbs = abs;
 
   ytext.observe((event, tr) => {
+    if (tr.local) s.lastEdit = Date.now();
     if (tr.local && !provider.synced) {
       for (const [a, b] of deltaRanges(event.delta)) s.pending.push([rel(a), rel(b)]);
       // serialising the whole list per keystroke is slow and eats the localStorage quota
@@ -221,7 +239,12 @@ async function createSession(path) {
   provider.on('connection-close', (ev) => {
     const code = ev && ev.code;
     if ((code === 4409 || code === 4404) && s.pending.length) rescueOffline(path, ytext.toString());
-    if (code === 4409 || code === 4403) {
+    // 4415: the server dropped its unsaved state too, so very recent edits count as well.
+    if (code === 4415 && unsynced(s)) rescueOffline(path, ytext.toString());
+    if (code === 4403) offerText(`Deine Änderungen an "${path}" wurden nicht übernommen, du darfst hier nur kommentieren. Deine Fassung zum Kopieren:`, ytext.toString());
+    if (code === 1008 && ev.reason === 'access revoked') {
+      hooks.onRevoked();
+    } else if (code === 4409 || code === 4403) {
       // 4409: Server re-created this doc (state lost) - our cache belongs to the old
       // identity and would duplicate the text if merged.
       // 4403: Reviewer change rejected - the cache holds text the server never took.

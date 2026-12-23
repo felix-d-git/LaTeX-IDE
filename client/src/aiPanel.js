@@ -130,7 +130,7 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
   for (const c of Object.values(ctx)) c.addEventListener('change', checkBudget);
 
   // --- Werkzeuge -----------------------------------------------------------
-  const toolReq = (url, body) => api.aiPost(url, { mode: modeSel.value, allowCompile: !!loadAi().allowCompile, ...body });
+  const toolReq = (url, body, pid) => api.aiPost(url, { mode: modeSel.value, allowCompile: !!loadAi().allowCompile, ...body }, pid);
 
   function toolCard(ev) {
     const d = el('details', `ai-tool${ev.result.isError ? ' is-error' : ''}`);
@@ -167,6 +167,16 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
     });
   }
 
+  // Projektwechsel (main.js ruft das vor dem Umschalten): ein laufender Auftrag gehört zum alten Projekt.
+  function projectChanged(newPid) {
+    if (!running) return;
+    running.abort();
+    history = [];
+    historyPid = newPid;
+    log.innerHTML = '';
+    bubble('ai-note', `Der laufende KI-Auftrag wurde abgebrochen, weil ${newPid ? 'du das Projekt gewechselt hast' : 'das Projekt nicht mehr verfügbar ist'}.`);
+  }
+
   // --- Senden --------------------------------------------------------------
   async function send(text) {
     resetIfOtherProject();
@@ -179,27 +189,31 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
     bubble('ai-user', text);
     running = new AbortController();
     const signal = running.signal;
+    const pid = getProjectId(); // der ganze Lauf bleibt bei diesem Projekt
+    const req = (url, body) => toolReq(url, body, pid);
+    const switched = () => historyPid !== pid;
     sendBtn.disabled = true;
     stopBtn.classList.remove('hidden');
     let live = null;
     try {
-      const { mode: granted, tools: own } = await toolReq('/api/ai/tools', {});
-      const ext = await toolReq('/api/ai/mcp-tools', {}).then((r) => r.tools || [], () => []); // #126 externe MCP-Server
+      const { mode: granted, tools: own } = await req('/api/ai/tools', {});
+      const ext = await req('/api/ai/mcp-tools', {}).then((r) => r.tools || [], () => []); // #126 externe MCP-Server
       const stdio = window.lideDesktop && window.lideDesktop.mcp; // lokale stdio-Server nur in der Desktop-App
       const local = stdio ? await stdio('tools').then((r) => r.tools || [], () => []) : [];
       const tools = own.concat(ext, local);
       if (granted === 'agent') {
         // Sicherung vor jedem Agent-Lauf: „vor KI: <Auftrag>" im Verlauf.
-        await toolReq('/api/ai/snapshot', { label: text.trim() }).catch((e) => bubble('ai-note', `Sicherung fehlgeschlagen: ${e.message}`));
+        await req('/api/ai/snapshot', { label: text.trim() }).catch((e) => switched() || bubble('ai-note', `Sicherung fehlgeschlagen: ${e.message}`));
       }
       const added = await runAgent({
         settings: s,
         messages: [{ role: 'system', content: systemPrompt(granted) }, ...history, userMsg],
         tools,
         signal,
-        callTool: (name, args, confirmed, t) => t && t.local ? stdio('call', { name, arguments: args, confirmed }).then((r) => (r.error ? { isError: true, text: r.error } : r)) : toolReq(t && t.external ? '/api/ai/mcp-call' : '/api/ai/tool', { mode, name, arguments: args, confirmed }),
+        callTool: (name, args, confirmed, t) => t && t.local ? stdio('call', { name, arguments: args, confirmed }).then((r) => (r.error ? { isError: true, text: r.error } : r)) : req(t && t.external ? '/api/ai/mcp-call' : '/api/ai/tool', { mode, name, arguments: args, confirmed }),
         confirm: (name, args) => confirmCard(name, args, signal),
         onEvent: (ev) => {
+          if (switched()) return;
           if (ev.type === 'delta') {
             live = live || bubble('ai-assistant', '');
             live.textContent = ev.text;
@@ -215,10 +229,10 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
           } else if (ev.type === 'tool') toolCard(ev);
         },
       });
-      history.push(userMsg, ...added);
+      if (!switched()) history.push(userMsg, ...added);
     } catch (e) {
       if (live) live.innerHTML = renderMarkdown(live.textContent);
-      bubble('ai-error', e.message);
+      if (!switched()) bubble('ai-error', e.message);
     } finally {
       running = null;
       stopBtn.classList.add('hidden');
@@ -282,7 +296,7 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
     send(prompt);
   }
 
-  return { show, hide, toggle, explainError, syncMode };
+  return { show, hide, toggle, explainError, syncMode, projectChanged };
 }
 
 // --- Einstellungen → KI ------------------------------------------------------

@@ -1132,6 +1132,7 @@ app.post('/api/share', limitShare, (req, res) => {
   const ids = state.getShares(key);
   if (!ids.includes(target.id)) state.setShares(key, [...ids, target.id]);
   state.setRole(key, target.id, role);
+  broadcast(key, { type: 'roleChanged', role }, target.id);
   audit('share_added', req, { pid: projectIdOf(root), target: target.id, role });
   res.json(shareInfo(root, req.user, target.id));
 });
@@ -1144,6 +1145,7 @@ app.post('/api/share/role', (req, res) => {
     return res.status(400).json({ error: 'Ungültige Rolle oder kein Mitglied.' });
   }
   state.setRole(key, req.body.userId, req.body.role);
+  broadcast(key, { type: 'roleChanged', role: req.body.role }, req.body.userId);
   audit('share_role', req, { pid: projectIdOf(root), target: req.body.userId, role: req.body.role });
   res.json(shareInfo(root, req.user));
 });
