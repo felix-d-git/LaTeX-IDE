@@ -2756,6 +2756,7 @@ bootstrapAdmin()
       // Zweiter Start, während schon einer läuft: nur den Browser öffnen.
       server.on('error', (e) => {
         if (e.code !== 'EADDRINUSE') throw e;
+        if (process.env.LIDE_ELECTRON) return process.emit('lide-listen-error', e); // main.js zeigt den Dialog (#278)
         launchKey.openRunning(path.dirname(PROJECTS_DIR), PORT);
         process.exit(0);
       });

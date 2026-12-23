@@ -13,6 +13,7 @@ const { spawn } = require('child_process');
 const { fileArg } = require('./lib/args');
 const mcpStdio = require('./lib/mcpStdio');
 const { createSaver, guardQuit } = require('./lib/quit');
+const { isOwnServer } = require('./lib/running');
 const { WEB_PREFERENCES, isOwnOrigin, externalTarget } = require('./lib/security');
 
 const ROOT = path.join(__dirname, '..');
@@ -88,7 +89,9 @@ async function startServer() {
     process.env.PATH = `${path.join(process.env.LOCALAPPDATA, 'LatexIDE', 'texlive', '2025', 'bin', 'windows')};${process.env.PATH}`;
   }
   fs.mkdirSync(DATA, { recursive: true });
+  const oldKey = launchKey.read(DATA);
   fs.rmSync(path.join(DATA, '.launch-key'), { force: true }); // sonst Schlüssel eines früheren Starts
+  const listenFailed = new Promise((_, reject) => process.once('lide-listen-error', reject));
   if (REMOTE) {
     process.env.REMOTE_URL = REMOTE;
     server = require(path.join(ROOT, 'server', 'desktop.js'));
@@ -99,8 +102,22 @@ async function startServer() {
     save = createSaver({ flush: flushAll, confirm: confirmUnsaved });
     guardQuit(app, save, () => !quitting);
   }
-  await waitFor(portOpen);
-  return waitFor(() => launchKey.read(DATA));
+  try {
+    await Promise.race([listenFailed, waitFor(portOpen).then(() => waitFor(() => launchKey.read(DATA)))]);
+  } catch (e) {
+    if (e.code !== 'EADDRINUSE') throw e;
+    save = null;
+    quitting = true;
+    // Die eigene App läuft schon (z. B. Browser-Starter): deren Fenster öffnen statt Fehler (#278).
+    if (oldKey && (await isOwnServer(PORT, oldKey))) {
+      launchKey.save(DATA, oldKey);
+      launchKey.openRunning(DATA, PORT);
+      app.exit(0);
+      return null;
+    }
+    throw new Error(`Port ${PORT} ist belegt. Läuft LaTeX-IDE schon (auch bei einem anderen angemeldeten Benutzer) oder nutzt ein anderes Programm den Port?`);
+  }
+  return launchKey.read(DATA);
 }
 
 async function confirmUnsaved(failed) {
@@ -154,6 +171,7 @@ function lockDown(wc) {
 
 async function start() {
   const key = await startServer();
+  if (!key) return;
   await session.defaultSession.cookies.set({ url: `http://localhost:${PORT}`, name: 'lideLocal', value: key, httpOnly: true, sameSite: 'strict' });
   session.defaultSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
   app.on('web-contents-created', (_e, wc) => lockDown(wc));
