@@ -195,15 +195,16 @@ test('Desktop ohne Verbindung: Startmeldung mit Adresse, "nur lokal" per API', a
   });
   t.after(() => {
     child.kill();
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }); // Windows: Prozess gibt Dateien erst nach dem Ende frei
   });
   const base = `http://localhost:${port}`;
-  for (let i = 0; !fs.existsSync(path.join(data, '.launch-key')); i++) {
+  const keyFile = path.join(data, '.launch-key');
+  for (let i = 0; !fs.existsSync(keyFile) || !fs.readFileSync(keyFile, 'utf8').trim(); i++) {
     if (i > 150) throw new Error('Desktop startet nicht');
     await new Promise((r) => setTimeout(r, 100));
   }
   const csrf = 'c'.repeat(48);
-  const key = fs.readFileSync(path.join(data, '.launch-key'), 'utf8').trim();
+  const key = fs.readFileSync(keyFile, 'utf8').trim();
   const call = async (method, url, body) => {
     const r = await fetch(base + url, {
       method,
