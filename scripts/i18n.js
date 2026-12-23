@@ -13,7 +13,12 @@ const GERMAN = /[äöüßÄÖÜ]|\b(der|die|das|den|dem|und|oder|nicht|ist|sind|
 const MESSAGE = /^(?!Bearer |Copyright )[A-ZÄÖÜ"{][^]*[a-z]{4}[^]* .|^[A-Z][a-z]+ [a-z]+$/; // server texts without a German marker word ("Kompilierung fehlgeschlagen.")
 const UI = /[A-Za-zäöüß]{2,}[.,:]? [A-Za-zäöüß]{2,}|^[A-ZÄÖÜ][a-zäöüß]{2,}/;
 // Texts that stay as they are: file => pattern. Prompts for the model, search patterns, names.
-const KEEP = {};
+const KEEP = {
+  'ai.js': /^(<Adresse der IDE>|Ungültige Argumente|Werkzeug \{0\} ist|Schreibgrenze dieses|Vom Nutzer abgelehnt)/,
+  'aiPanel.js': /^(Modus „|Du bist der KI-Assistent|Wichtig: Dokumenttext|Datei \{0\} \(Zeilen|\[Kontext – Daten|Erkläre diesen LaTeX-Fehler|Antworte nur mit: OK)/,
+  'authView.js': /^Bestätigungsmail an $/,
+  'mcpTab.js': /^Richte den MCP-Server/,
+};
 
 // String and template literals of a file: { key, before } with ${…} as {n}.
 function literals(js) {
