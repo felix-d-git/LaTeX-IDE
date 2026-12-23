@@ -14,6 +14,7 @@ const { startServer, client, adminAndUser, rootOf } = require('./_server');
 register(
   'data:text/javascript,' +
     encodeURIComponent(`export async function load(url, c, next) {
+      if (url.endsWith('/client/src/lang/en.json')) return { format: 'module', source: 'export default {}', shortCircuit: true };
       if (url.includes('/client/src/')) return next(url, { ...c, format: 'module' });
       return next(url, c);
     }`)
@@ -273,7 +274,7 @@ test('Rolle „Kommentieren“: schreibende Dateiaktionen tragen write-action', 
   for (const id of ['btn-tree-new-file', 'btn-tree-new-folder', 'btn-tree-upload']) assert.match(html, new RegExp(`id="${id}"[^>]*class="write-action"`));
   assert.match(read('style.css'), /\.role-reviewer \.write-action\{ display: none; \}/);
   const menu = read('src/menuBar.js');
-  for (const label of ['New file…', 'New folder…', 'Upload file…']) assert.ok(menu.includes(`{ write: true, label: '${label}'`), label);
+  for (const label of ['Neue Datei…', 'Neuer Ordner…', 'Datei hochladen…']) assert.ok(menu.includes(`{ write: true, label: t('${label}')`), label);
   const tree = read('src/fileTree.js');
   for (const label of ["'Rename'", "'Set as main document'", "'Delete'", "'New file'", "'New folder'", "'Upload'"]) {
     assert.match(tree, new RegExp(`write: true,\\s+label: ${label}`), label);

@@ -13,6 +13,7 @@ const esbuild = require('esbuild');
 register(
   'data:text/javascript,' +
     encodeURIComponent(`export async function load(url, c, next) {
+      if (url.endsWith('/client/src/lang/en.json')) return { format: 'module', source: 'export default {}', shortCircuit: true };
       if (url.includes('/client/src/')) return next(url, { ...c, format: 'module' });
       return next(url, c);
     }`)

@@ -3,6 +3,7 @@
 import { yUndo as undo, yRedo as redo } from './collab.js';
 import { openDropdown, closeDropdown, isDropdownOpenFor } from './dropdown.js';
 import { insertAtCursor, wrapSelection, insertAtLineStart, insertLink, SNIPPETS } from './editorCommands.js';
+import { t } from './i18n.js';
 
 // R5: 32px-Formatierungsleiste über dem Text, Buttons 24x24 mit 4px Radius,
 // links Formatierung, Mitte der Code/Visual-Umschalter, rechts Werkzeuge.
@@ -37,23 +38,23 @@ export function setupEditorToolbar({ getView, onFind, onFindInProject, onAddComm
   }
 
   left.append(
-    button('bold', 'Fett (\\textbf)', withView((v) => wrapSelection(v, '\\textbf{', '}'))),
-    button('italic', 'Kursiv (\\textit)', withView((v) => wrapSelection(v, '\\textit{', '}'))),
+    button('bold', t('Fett (\\textbf)'), withView((v) => wrapSelection(v, '\\textbf{', '}'))),
+    button('italic', t('Kursiv (\\textit)'), withView((v) => wrapSelection(v, '\\textit{', '}'))),
     separator(),
-    button('heading', 'Section', withView((v) => insertAtLineStart(v, '\\section{}'))),
-    button('list-bullet', 'Aufzählung', withView((v) => insertAtCursor(v, SNIPPETS.itemize))),
-    button('list-number', 'Nummerierte Liste', withView((v) => insertAtCursor(v, SNIPPETS.enumerate))),
+    button('heading', t('Abschnitt'), withView((v) => insertAtLineStart(v, '\\section{}'))),
+    button('list-bullet', t('Aufzählung'), withView((v) => insertAtCursor(v, SNIPPETS.itemize))),
+    button('list-number', t('Nummerierte Liste'), withView((v) => insertAtCursor(v, SNIPPETS.enumerate))),
     separator(),
-    button('link', 'Link einfügen', () => insertLink(getView())),
-    button('math', 'Formel einfügen', withView((v) => insertAtCursor(v, SNIPPETS.math))),
-    button('image', 'Abbildung einfügen', withView((v) => insertAtCursor(v, SNIPPETS.figure))),
-    button('table', 'Tabelle einfügen', withView((v) => insertAtCursor(v, SNIPPETS.table)))
+    button('link', t('Link einfügen'), () => insertLink(getView())),
+    button('math', t('Formel einfügen'), withView((v) => insertAtCursor(v, SNIPPETS.math))),
+    button('image', t('Abbildung einfügen'), withView((v) => insertAtCursor(v, SNIPPETS.figure))),
+    button('table', t('Tabelle einfügen'), withView((v) => insertAtCursor(v, SNIPPETS.table)))
   );
 
   // Zu schmal → Formatierungs-Buttons von rechts in ein "…"-Popover.
   const items = [...left.children];
   let overflowed = [];
-  const more = button('dots', 'Weitere Werkzeuge', (e) => {
+  const more = button('dots', t('Weitere Werkzeuge'), (e) => {
     e.stopPropagation();
     if (isDropdownOpenFor(more)) return closeDropdown();
     openDropdown(more, overflowed.map((b) => ({ label: b.title, onClick: () => b.click() })));
@@ -78,8 +79,8 @@ export function setupEditorToolbar({ getView, onFind, onFindInProject, onAddComm
   const visualBtn = document.createElement('button');
   visualBtn.type = 'button';
   visualBtn.className = 'mode-btn';
-  visualBtn.textContent = 'Visual';
-  visualBtn.title = 'Formeln, Abbildungen und Formatierung gerendert anzeigen';
+  visualBtn.textContent = t('Visuell');
+  visualBtn.title = t('Formeln, Abbildungen und Formatierung gerendert anzeigen');
   const setMode = (visual) => {
     onSetVisual(visual);
     codeBtn.classList.toggle('is-active', !visual);
@@ -92,11 +93,11 @@ export function setupEditorToolbar({ getView, onFind, onFindInProject, onAddComm
   mode.append(codeBtn, visualBtn);
 
   right.append(
-    button('undo', 'Rückgängig', withView(undo)),
-    button('redo', 'Wiederholen', withView(redo)),
+    button('undo', t('Rückgängig'), withView(undo)),
+    button('redo', t('Wiederholen'), withView(redo)),
     separator(),
-    button('search', 'In dieser Datei suchen/ersetzen (Strg+F)', () => onFind && onFind()),
-    button('comment', 'Kommentar zur Auswahl', () => onAddComment && onAddComment())
+    button('search', t('In dieser Datei suchen/ersetzen (Strg+F)'), () => onFind && onFind()),
+    button('comment', t('Kommentar zur Auswahl'), () => onAddComment && onAddComment())
   );
 
   return {

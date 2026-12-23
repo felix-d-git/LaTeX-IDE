@@ -4,6 +4,7 @@
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { withPid } from './api.js';
 import { wheelScale } from './pdfZoom.js';
+import { t } from './i18n.js';
 
 // build.js copies pdfjs-dist's worker build to client/dist/pdf.worker.min.mjs
 pdfjsLib.GlobalWorkerOptions.workerSrc = '/dist/pdf.worker.min.mjs';
@@ -242,8 +243,8 @@ export function createPdfViewer(container, toolbar, { onPdfDoubleClick, onChange
   }
 
   function zoomLabelText() {
-    if (zoomMode === 'fit-width') return 'Breite';
-    if (zoomMode === 'fit-page') return 'Seite';
+    if (zoomMode === 'fit-width') return t('Breite');
+    if (zoomMode === 'fit-page') return t('Seite');
     return `${Math.round(scale * 100)}%`;
   }
 

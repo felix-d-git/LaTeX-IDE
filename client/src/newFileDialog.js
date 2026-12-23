@@ -4,11 +4,12 @@ import { api } from './api.js';
 
 import { referencePrefs } from './latexCompletions.js';
 import { showMessage } from './dialogs.js';
+import { t } from './i18n.js';
 
 // Ohne Endung legt der Server die Datei an, der Editor öffnet sie aber nicht (#270).
 export function newFileNameError(name) {
   const base = name.split('/').pop();
-  return /\.[^.]+$/.test(base) || base.toLowerCase() === 'latexmkrc' ? '' : 'Bitte eine Endung angeben, z. B. .tex, .bib oder .txt.';
+  return /\.[^.]+$/.test(base) || base.toLowerCase() === 'latexmkrc' ? '' : t('Bitte eine Endung angeben, z. B. .tex, .bib oder .txt.');
 }
 
 export function setupNewFileDialog({ onCreated, onUpload }) {
@@ -34,7 +35,7 @@ export function setupNewFileDialog({ onCreated, onUpload }) {
   function renderNewTab() {
     const wrap = document.createElement('div');
     const label = document.createElement('label');
-    label.textContent = 'File Name';
+    label.textContent = t('Dateiname');
     const input = document.createElement('input');
     input.value = 'name.tex';
     label.appendChild(input);
@@ -56,11 +57,11 @@ export function setupNewFileDialog({ onCreated, onUpload }) {
     const buttons = document.createElement('div');
     buttons.className = 'dialog-buttons';
     const cancel = document.createElement('button');
-    cancel.textContent = 'Cancel';
+    cancel.textContent = t('Abbrechen');
     cancel.onclick = hide;
     const create = document.createElement('button');
     create.className = 'primary';
-    create.textContent = 'Create';
+    create.textContent = t('Erstellen');
     create.disabled = true;
     input.addEventListener('input', () => {
       create.disabled = !input.value.trim() || input.value === 'name.tex';
@@ -94,7 +95,7 @@ export function setupNewFileDialog({ onCreated, onUpload }) {
     const wrap = document.createElement('div');
     const drop = document.createElement('div');
     drop.id = 'new-file-drop-zone';
-    drop.textContent = 'Drop your files here, or select them below.';
+    drop.textContent = t('Dateien hier ablegen oder unten auswählen.');
     wrap.appendChild(drop);
 
     const input = document.createElement('input');
@@ -104,7 +105,7 @@ export function setupNewFileDialog({ onCreated, onUpload }) {
     wrap.appendChild(input);
 
     const selectBtn = document.createElement('button');
-    selectBtn.textContent = 'Select files';
+    selectBtn.textContent = t('Dateien auswählen');
     selectBtn.className = 'primary';
     selectBtn.onclick = () => input.click();
     wrap.appendChild(selectBtn);
@@ -162,7 +163,7 @@ export function setupNewFileDialog({ onCreated, onUpload }) {
         hide();
         onCreated && onCreated(path);
       } catch (e) {
-        showMessage({ title: 'Fehler', text: e.message });
+        showMessage({ title: t('Fehler'), text: e.message });
       } finally {
         btn.disabled = false;
       }
@@ -177,31 +178,31 @@ export function setupNewFileDialog({ onCreated, onUpload }) {
     const wrap = document.createElement('div');
     const project = document.createElement('select');
     const file = document.createElement('select');
-    const name = input('', 'Dateiname (leer = wie Original)');
-    wrap.append(field('Projekt', project), field('Datei', file), field('Name im Projekt', name));
-    wrap.appendChild(actionButton('Übernehmen', () => api.importProjectFile(project.value, file.value, targetDir, name.value.trim() || undefined)));
+    const name = input('', t('Dateiname (leer = wie Original)'));
+    wrap.append(field(t('Projekt'), project), field(t('Datei'), file), field(t('Name im Projekt'), name));
+    wrap.appendChild(actionButton(t('Übernehmen'), () => api.importProjectFile(project.value, file.value, targetDir, name.value.trim() || undefined)));
     const loadFiles = async () => {
       file.innerHTML = '';
       if (!project.value) return;
       const { files } = await api.importFiles(project.value);
       for (const f of files) file.add(new Option(f, f));
     };
-    project.addEventListener('change', () => loadFiles().catch((e) => showMessage({ title: 'Dateien nicht geladen', text: e.message })));
+    project.addEventListener('change', () => loadFiles().catch((e) => showMessage({ title: t('Dateien nicht geladen'), text: e.message })));
     api.importProjects().then(({ projects }) => {
-      if (!projects.length) wrap.prepend(note('Keine anderen Projekte, auf die du Zugriff hast.'));
+      if (!projects.length) wrap.prepend(note(t('Keine anderen Projekte, auf die du Zugriff hast.')));
       for (const p of projects) project.add(new Option(p.name, p.id));
       return loadFiles();
-    }).catch((e) => showMessage({ title: 'Projekte nicht geladen', text: e.message }));
+    }).catch((e) => showMessage({ title: t('Projekte nicht geladen'), text: e.message }));
     return wrap;
   }
 
   function renderUrlTab() {
     const wrap = document.createElement('div');
     const url = input('', 'https://…');
-    const name = input('', 'Dateiname (leer = aus der URL)');
-    wrap.append(field('URL', url), field('Name im Projekt', name));
-    wrap.appendChild(note('Einmalige Kopie: spätere Änderungen an der Quelle werden nicht nachgeladen.'));
-    wrap.appendChild(actionButton('Laden', () => api.importUrl(url.value.trim(), targetDir, name.value.trim())));
+    const name = input('', t('Dateiname (leer = aus der URL)'));
+    wrap.append(field('URL', url), field(t('Name im Projekt'), name));
+    wrap.appendChild(note(t('Einmalige Kopie: spätere Änderungen an der Quelle werden nicht nachgeladen.')));
+    wrap.appendChild(actionButton(t('Laden'), () => api.importUrl(url.value.trim(), targetDir, name.value.trim())));
     setTimeout(() => url.focus(), 0);
     return wrap;
   }
@@ -215,26 +216,26 @@ export function setupNewFileDialog({ onCreated, onUpload }) {
     };
 
     const zName = input('zotero.bib');
-    wrap.append(h('Zotero'), field('Dateiname', zName));
-    wrap.appendChild(note('Lädt die ganze Bibliothek (Zugang unter Einstellungen ▸ Literatur, Format dort wählbar).'));
-    wrap.appendChild(actionButton('Aus Zotero importieren / aktualisieren (ersetzt die Datei)', () => api.importZotero(targetDir, zName.value.trim(), referencePrefs().format)));
+    wrap.append(h('Zotero'), field(t('Dateiname'), zName));
+    wrap.appendChild(note(t('Lädt die ganze Bibliothek (Zugang unter Einstellungen ▸ Literatur, Format dort wählbar).')));
+    wrap.appendChild(actionButton(t('Aus Zotero importieren / aktualisieren (ersetzt die Datei)'), () => api.importZotero(targetDir, zName.value.trim(), referencePrefs().format)));
 
     const bibUrl = input('', 'https://…/literatur.bib');
-    wrap.append(h('.bib-Datei'), field('URL', bibUrl));
-    wrap.appendChild(actionButton('Von URL laden', () => api.importUrl(bibUrl.value.trim(), targetDir, '')));
+    wrap.append(h(t('.bib-Datei')), field('URL', bibUrl));
+    wrap.appendChild(actionButton(t('Von URL laden'), () => api.importUrl(bibUrl.value.trim(), targetDir, '')));
     const upload = document.createElement('button');
-    upload.textContent = '.bib hochladen';
+    upload.textContent = t('.bib hochladen');
     upload.onclick = () => {
       activeTab = 'upload';
       render();
     };
     wrap.appendChild(upload);
-    wrap.appendChild(note('Mendeley / ReadCube Papers: Bibliothek dort als BibTeX (.bib) exportieren und hier hochladen.'));
+    wrap.appendChild(note(t('Mendeley / ReadCube Papers: Bibliothek dort als BibTeX (.bib) exportieren und hier hochladen.')));
 
     const doi = input('', '10.1000/xyz123');
     const dName = input('references.bib');
-    wrap.append(h('DOI'), field('DOI', doi), field('An Datei anhängen', dName));
-    wrap.appendChild(actionButton('BibTeX holen', () => api.importDoi(doi.value.trim(), targetDir, dName.value.trim())));
+    wrap.append(h('DOI'), field('DOI', doi), field(t('An Datei anhängen'), dName));
+    wrap.appendChild(actionButton(t('BibTeX holen'), () => api.importDoi(doi.value.trim(), targetDir, dName.value.trim())));
     return wrap;
   }
 
@@ -290,7 +291,7 @@ export function setupNewFolderDialog({ onCreated }) {
       hide();
       onCreated && onCreated();
     } catch (e) {
-      showMessage({ title: 'Fehler beim Anlegen', text: e.message });
+      showMessage({ title: t('Fehler beim Anlegen'), text: e.message });
     }
   }
 
