@@ -24,7 +24,7 @@ function buildItem(item, close) {
 
   const row = document.createElement('button');
   row.type = 'button';
-  row.className = 'ui-dropdown-item' + (item.checked ? ' is-selected' : '');
+  row.className = 'ui-dropdown-item' + (item.checked ? ' is-selected' : '') + (item.className ? ` ${item.className}` : '');
 
   const icon = document.createElement('span');
   icon.className = 'item-icon';

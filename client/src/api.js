@@ -134,6 +134,7 @@ export const api = {
   createFolder: (relPath) => req('POST', '/api/tree/folder', { path: relPath }),
   createFile: (relPath) => req('POST', '/api/tree/file', { path: relPath }),
   renamePath: (relPath, newName) => req('POST', '/api/tree/rename', { path: relPath, newName }),
+  copyPath: (relPath, targetDir) => req('POST', '/api/tree/copy', { path: relPath, targetDir }),
   // Distinct from the generic req() helper: a 409 means "name conflict at the
   // destination" (not a real error) - the caller decides whether to ask the
   // user to overwrite, so it's returned as data instead of being thrown.

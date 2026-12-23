@@ -675,6 +675,11 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
 #pdf-empty{ align-self: center; color: var(--ui-text-muted); margin-top: 40px; font-size: var(--ui-fs-sm); }
 .pdf-page{ position: relative; flex: none; margin: 0 auto; background: #fff; box-shadow: var(--ui-page-shadow); }
 .pdf-page canvas{ display: block; }
+#pdf-search{ position: absolute; top: calc(var(--ui-pdf-toolbar-h) + 6px); right: 16px; z-index: 5; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-r-sm); box-shadow: var(--ui-shadow); font-size: var(--ui-fs-sm); }
+#pdf-search-input{ width: 160px; padding: 3px 6px; border: 1px solid var(--ui-border); border-radius: var(--ui-r-sm); background: var(--ui-surface); color: var(--ui-text); font-size: var(--ui-fs-sm); }
+#pdf-search-count{ min-width: 52px; text-align: center; color: var(--ui-text-muted); }
+.pdf-search-hit{ position: absolute; background: rgba(255, 200, 0, .4); pointer-events: none; }
+.pdf-search-hit.current{ background: rgba(255, 110, 0, .5); outline: 1px solid #c65a00; }
 .pdf-sync-marker{
   position: absolute;
   background: rgba(255, 230, 0, .4);
@@ -1368,7 +1373,8 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 body.pdf-native #pdf-container{ overflow: hidden; padding: 0; }
 body.pdf-native #pdf-toolbar .ui-pdf-nav,
 body.pdf-native #pdf-zoom-out, body.pdf-native #pdf-zoom-in, body.pdf-native #pdf-zoom-level,
-body.pdf-native #pdf-prev, body.pdf-native #pdf-next, body.pdf-native #pdf-page-input, body.pdf-native #pdf-page-label{ display: none; }
+body.pdf-native #pdf-prev, body.pdf-native #pdf-next, body.pdf-native #pdf-page-input, body.pdf-native #pdf-page-label,
+body.pdf-native #pdf-search-btn, body.pdf-native #pdf-search{ display: none; }
 
 /* Breadcrumbs über dem Editor */
 #editor-breadcrumbs{
@@ -1479,4 +1485,4 @@ body.pdf-native #pdf-prev, body.pdf-native #pdf-next, body.pdf-native #pdf-page-
 .tree-row.tree-deleted .tree-label{ font-style: italic; color: var(--ui-danger-text); }
 .history-trash-item{ cursor: default; }
 .history-trash-name{ font-size: var(--ui-fs-xs); word-break: break-all; }
-.role-reviewer .trash-action{ display: none; }
+.role-reviewer .trash-action, .role-reviewer .write-action{ display: none; }

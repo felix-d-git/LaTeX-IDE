@@ -39,6 +39,8 @@ import { setupEditorToolbar, visibleView } from './editorToolbar.js';
 import { openDropdown, openDropdownAt, closeDropdown, isDropdownOpenFor } from './dropdown.js';
 import { setupModals } from './modals.js';
 import { askConfirm, askText, once, setMessageFilter, showMessage } from './dialogs.js';
+import { setupPdfSearch } from './pdfSearch.js';
+import { parsePage } from './pdfZoom.js';
 import { offlineBanner } from './offlineBanner.js';
 
 let isDesktop = false; // set once /api/desktop/info answers
@@ -217,8 +219,12 @@ const pdfViewer = createPdfViewer(
     pageLabel: document.getElementById('pdf-page-label'),
     pageInput: document.getElementById('pdf-page-input'),
   },
-  { onPdfDoubleClick: (page, x, y) => syncTex && syncTex.handlePdfDoubleClick(page, x, y) }
+  {
+    onPdfDoubleClick: (page, x, y) => syncTex && syncTex.handlePdfDoubleClick(page, x, y),
+    onChange: () => pdfSearch.refresh(),
+  }
 );
+const pdfSearch = setupPdfSearch(pdfViewer);
 
 // --- PDF-Toolbar (R6) ---------------------------------------------------
 
@@ -230,9 +236,13 @@ document.getElementById('pdf-next').addEventListener('click', () => pdfViewer.go
 const pageInput = document.getElementById('pdf-page-input');
 pageInput.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
-  const n = parseInt(pageInput.value, 10);
-  if (!Number.isNaN(n)) pdfViewer.goToPage(n);
+  const n = parsePage(pageInput.value, pdfViewer.getPageCount());
+  if (n) pdfViewer.goToPage(n);
   pageInput.blur();
+});
+// Ungültiges oder nicht bestätigtes bleibt nicht stehen (#294).
+pageInput.addEventListener('blur', () => {
+  pageInput.value = pdfViewer.getPageCount() ? String(pdfViewer.getCurrentPage()) : '';
 });
 
 const zoomBtn = document.getElementById('pdf-zoom-level');
@@ -617,6 +627,7 @@ function refreshTreeHighlight() {
     onDelete: deleteTreeNode,
     onDeleteMany: deleteTreeNodes,
     onMove: moveTreeNode,
+    onCopy: copyTreeNode,
     onUploadFiles: uploadDroppedFiles,
     onUploadHere: (dir) => newFileDialog.show(dir, 'upload'),
   });
@@ -1083,8 +1094,10 @@ registerAction('toggleAi', () => aiPanel.toggle());
 registerAction('toggleErrors', () => errorPanel.toggle());
 registerAction('toggleSearch', () => searchPanelApi.toggle());
 // Strg+F: Suchen/Ersetzen-Leiste unten im Editor, in beiden Scopes registriert
-// (greift also auch, wenn der Fokus gerade außerhalb des Editors liegt).
-registerAction('searchInFile', () => editorMgr.openSearch());
+// (greift also auch, wenn der Fokus gerade außerhalb des Editors liegt). Fokus im PDF: PDF-Suche (#294).
+registerAction('searchInFile', () => {
+  if (!document.activeElement?.closest('#pdf-pane') || !pdfSearch.open()) editorMgr.openSearch();
+});
 registerAction('searchInFileEditor', () => editorMgr.openSearch());
 registerAction('toggleHistory', () => historyView.toggle());
 registerAction('closeTab', () => closeActiveTab());

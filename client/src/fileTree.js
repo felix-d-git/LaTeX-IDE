@@ -21,10 +21,24 @@ async function deleteSelected(container, ctx) {
   if (selected.size && ctx.onDeleteMany && (await ctx.onDeleteMany(selectedRoots()))) clearSelection(container);
 }
 
-// beim Projektwechsel: gleichnamige Pfade im neuen Projekt dürfen nicht markiert bleiben
+// Zwischenablage des Baums (#294): { path, cut }, gilt nur im selben Projekt.
+let clipboard = null;
+
+// beim Projektwechsel: gleichnamige Pfade im neuen Projekt dürfen nicht markiert oder einfügbar bleiben
 export function resetTreeSelection() {
   selected.clear();
+  clipboard = null;
 }
+
+async function paste(dir, ctx) {
+  const item = clipboard;
+  if (!item) return;
+  if (!item.cut) return ctx.onCopy(item.path, dir);
+  if (dirnameOf(item.path) === dir) return; // liegt schon dort
+  if ((await ctx.onMove(item.path, dir)) && clipboard === item) clipboard = null;
+}
+
+const pasteItem = (dir, ctx) => ({ label: 'Einfügen', className: 'write-action', disabled: !clipboard, onClick: () => paste(dir, ctx) });
 
 function pruneSelection(tree) {
   const live = new Set();
@@ -38,6 +52,14 @@ export function renderTree(container, tree, ctx) {
   container.innerHTML = '';
   container.appendChild(renderNodes(tree, ctx, container));
   setupRootDrop(container, ctx);
+  // Rechtsklick ins Leere: in die Projektwurzel einfügen.
+  container.oncontextmenu = ctx.onCopy
+    ? (e) => {
+      if (!clipboard || document.body.classList.contains('role-reviewer')) return;
+      e.preventDefault();
+      openDropdownAt(e.clientX, e.clientY + 18, [pasteItem('', ctx)], { className: 'context-menu' });
+    }
+    : null;
   if (!ctx.onDeleteMany) return;
   container.tabIndex = -1; // damit die Entf-Taste hier ankommt
   container.onkeydown = (e) => {
@@ -194,6 +216,14 @@ function openNodeMenu(x, y, node, ctx, container) {
       checked: node.path === ctx.mainFile,
       onClick: () => ctx.onSetMain(node.path),
     });
+  }
+  if (ctx.onCopy) {
+    const own = dirnameOf(node.path);
+    items.push({ type: 'divider' });
+    items.push({ label: 'Duplizieren', className: 'write-action', onClick: () => ctx.onCopy(node.path, own) });
+    items.push({ label: 'Ausschneiden', className: 'write-action', onClick: () => { clipboard = { path: node.path, cut: true }; } });
+    items.push({ label: 'Kopieren', className: 'write-action', icon: 'copy', onClick: () => { clipboard = { path: node.path, cut: false }; } });
+    items.push(pasteItem(isDir ? node.path : own, ctx));
   }
   if (ctx.onDelete) {
     items.push({ type: 'divider' });

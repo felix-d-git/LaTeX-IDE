@@ -1975,6 +1975,20 @@ app.post('/api/tree/move', (req, res) => {
   }
 });
 
+// Duplizieren / Kopieren+Einfügen im Dateibaum (#294). Reviewer: über REVIEWER_BLOCKED gesperrt.
+app.post('/api/tree/copy', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  try {
+    saveOpenDocs(root); // die Kopie bekommt den Live-Stand
+    const relPath = treeOps.copyPath(root, req.body.path, req.body.targetDir, (bytes) => checkRootSpace(root, bytes));
+    res.json({ ok: true, path: relPath });
+  } catch (e) {
+    // fs-Fehler nennen Serverpfade
+    res.status(e.status || 400).json({ error: e.code ? 'Kopieren fehlgeschlagen.' : e.message });
+  }
+});
+
 app.delete('/api/tree', (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;

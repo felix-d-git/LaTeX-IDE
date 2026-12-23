@@ -320,12 +320,22 @@
                   <svg class="ui-icon"><use href="#i-zoom-in"></use></svg>
                 </button>
                 <button id="pdf-zoom-level" class="zoom-select" aria-expanded="false" title="Zoomstufe">100%</button>
+                <button id="pdf-search-btn" class="icon-btn" title="Im PDF suchen (Strg+F)" aria-label="Im PDF suchen">
+                  <svg class="ui-icon"><use href="#i-search"></use></svg>
+                </button>
               </div>
             </div>
           </div>
 
           <div id="pdf-stale" class="hidden" role="status">PDF veraltet – Quelldateien wurden seit dem Kompilieren geändert</div>
-          <div id="pdf-container"><div id="pdf-empty">Noch kein PDF kompiliert.</div></div>
+          <div id="pdf-search" class="hidden" role="search">
+            <input id="pdf-search-input" aria-label="Suchbegriff" placeholder="Im PDF suchen" autocomplete="off" />
+            <span id="pdf-search-count" aria-live="polite"></span>
+            <button type="button" id="pdf-search-prev" class="icon-btn" title="Vorheriger Treffer (Umschalt+Enter)" aria-label="Vorheriger Treffer"><svg class="ui-icon"><use href="#i-chevron-up"></use></svg></button>
+            <button type="button" id="pdf-search-next" class="icon-btn" title="Nächster Treffer (Enter)" aria-label="Nächster Treffer"><svg class="ui-icon"><use href="#i-chevron-down"></use></svg></button>
+            <button type="button" id="pdf-search-close" class="icon-btn" title="Suche schließen (Esc)" aria-label="Suche schließen"><svg class="ui-icon"><use href="#i-close"></use></svg></button>
+          </div>
+          <div id="pdf-container" tabindex="-1"><div id="pdf-empty">Noch kein PDF kompiliert.</div></div>
 
           <!-- R1: SyncTeX als schwebende Pille auf dem Editor/PDF-Resizer -->
           <div id="sync-bar">
