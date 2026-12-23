@@ -390,10 +390,24 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
     const createBtn = el('button', 'primary', '+ Neue Einladung erstellen');
     const list = el('div', 'admin-list');
     const empty = note('Noch keine Einladungen erstellt.');
+    // Neuer Link bleibt sichtbar und markierbar, auch wenn das Kopieren nicht geht.
+    const link = Object.assign(el('input'), { type: 'text', readOnly: true });
+    link.setAttribute('aria-label', 'Neuer Einladungslink');
+    link.style.cssText = 'flex:1;min-width:0';
+    link.addEventListener('focus', () => link.select());
+    const copyBtn = Object.assign(el('button', 'btn-secondary', 'Kopieren'), { type: 'button' });
+    copyBtn.addEventListener('click', async () => {
+      const ok = await copyText(link.value);
+      copyBtn.textContent = ok ? 'Kopiert' : 'Markiert – Strg+C drücken';
+      if (!ok) link.focus();
+    });
+    const linkRow = el('div', 'admin-row hidden');
+    linkRow.append(link, copyBtn);
     box.append(
       el('h4', null, 'Einladungen'),
       note('Ein Link ist 7 Tage gültig und einmal verwendbar. Er wird nicht automatisch versendet – selbst an die Person schicken (Mail, Messenger …).'),
       createBtn,
+      linkRow,
       list
     );
     async function refresh() {
@@ -425,11 +439,16 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
       }
     }
     createBtn.addEventListener('click', async () => {
-      const { token, url: serverUrl } = await adminApi.createInvite();
-      const url = serverUrl || `${location.origin}/?invite=${token}`; // #151: server without PUBLIC_URL
-      await navigator.clipboard.writeText(url);
-      alert('Einladungslink wurde in die Zwischenablage kopiert:\n' + url);
-      refresh();
+      try {
+        const { token, url: serverUrl } = await adminApi.createInvite();
+        link.value = serverUrl || `${location.origin}/?invite=${token}`; // #151: server without PUBLIC_URL
+        linkRow.classList.remove('hidden');
+        copyBtn.textContent = 'Kopieren';
+        link.focus();
+        await refresh();
+      } catch (e) {
+        alert(e.message);
+      }
     });
     refresh();
     return box;

@@ -60,3 +60,18 @@ test('Änderung während des Wartens auf die Zwischenablage', async () => {
   await clip.cut();
   assert.strictEqual(view.state.doc.toString(), 'eins zWei drei', 'nicht Kopiertes wird nicht gelöscht');
 });
+
+test('#267: ohne Zwischenablage wird nichts gelöscht, sondern auf die Tastatur verwiesen', async () => {
+  const { editorClipboard } = await load();
+  clipboard(undefined); // http://<server>: navigator.clipboard fehlt
+  const alerts = [];
+  globalThis.alert = (m) => alerts.push(m);
+  globalThis.document = { createElement: () => ({ style: {}, select() {}, remove() {} }), body: { appendChild() {} }, execCommand: () => false };
+  const view = fakeView('eins zwei drei', 5, 9);
+  const clip = editorClipboard(view, () => 'a.tex');
+  await clip.cut();
+  await clip.copy();
+  await clip.paste();
+  assert.strictEqual(view.state.doc.toString(), 'eins zwei drei');
+  assert.deepStrictEqual(alerts.map((a) => a.match(/Strg\+./)[0]), ['Strg+X', 'Strg+C', 'Strg+V']);
+});
