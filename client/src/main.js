@@ -937,7 +937,7 @@ const newFileDialog = setupNewFileDialog({
 
 const newFolderDialog = setupNewFolderDialog({ onCreated: () => loadTree() });
 
-const wordCountDialog = setupWordCountDialog();
+const wordCountDialog = setupWordCountDialog({ getTexts: () => (isDesktop && offlineBanner.isOffline() ? openTexts() : undefined) });
 
 syncTex = setupSyncTex({
   editorMgr,

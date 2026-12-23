@@ -310,22 +310,26 @@ test('LuaLaTeX: Lua kommt nicht aus dem Projekt heraus, TeX-\\openin auch nicht 
   assert.deepStrictEqual(L.files(), before);
   assert.ok(!fs.existsSync(path.join(L.root, 'gestohlen.txt')));
 
+  // Each file in its own project folder, so the runs can go at the same time.
+  const labs = {};
+  const own = (name, body) => (labs[name] = lab()).tex(name, body);
   // TeX: \input of another project / of an absolute path.
-  L.tex('relativ.tex', '\\input{../anderes-projekt/main.tex}');
-  L.tex('absolut.tex', '\\input{\\geheim/auth-data.json}');
+  own('relativ.tex', '\\input{../anderes-projekt/main.tex}');
+  own('absolut.tex', '\\input{\\geheim/auth-data.json}');
   // LuaTeX looks up images and \pdfextension obj file without openin_any: callbacks.
-  L.tex('objekt.tex', '\\immediate\\pdfextension obj stream file {\\geheim/auth-data.json}');
-  L.tex('bild.tex', '\\directlua{img.write(img.scan({ filename = dofile("pfade.lua").geheim .. "/geheim.pdf" }))}');
+  own('objekt.tex', '\\immediate\\pdfextension obj stream file {\\geheim/auth-data.json}');
+  own('bild.tex', '\\directlua{img.write(img.scan({ filename = dofile("pfade.lua").geheim .. "/geheim.pdf" }))}');
   // A map file's first word per line ends up in a warning in the log.
-  L.tex('karte.tex', '\\pdfextension mapfile{\\geheim/zugang.env}');
-  for (const main of ['relativ.tex', 'absolut.tex', 'objekt.tex', 'bild.tex', 'karte.tex']) {
+  own('karte.tex', '\\pdfextension mapfile{\\geheim/zugang.env}');
+  await Promise.all(Object.entries(labs).map(async ([main, L]) => {
+    const before = L.files();
     const res = await compile(L.root, main, { compiler: 'lualatex' }, OUT, 600000);
     assert.doesNotMatch(res.log, /GEHEIM/, main);
     assert.ok(!pdfContains(res.pdfPath && path.join(L.root, res.pdfPath), 'GEHEIM'), main);
     // The font cache works (no luaotfload abort) - the run reached the document.
     assert.doesNotMatch(res.log, /luaotfload.*(FATAL|no writeable cache)/i, main);
-  }
-  assert.deepStrictEqual(L.files(), before);
+    assert.deepStrictEqual(L.files(), before);
+  }));
 });
 
 test('LuaLaTeX ohne Sandbox (Gegenprobe): jede Lua-Probe kommt an ihr Ziel (#119)', { skip: skipTex, timeout: 900000 }, async () => {

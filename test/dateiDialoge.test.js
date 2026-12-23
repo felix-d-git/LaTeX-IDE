@@ -132,7 +132,7 @@ test('Baum-Menü: Duplizieren/Ausschneiden/Kopieren/Einfügen, für Reviewer aus
     .oncontextmenu({ preventDefault() {}, stopPropagation() {}, clientX: 0, clientY: 0 });
   const item = (label) => items.find((i) => i.label === label);
   open('a.tex');
-  for (const l of ['Duplizieren', 'Ausschneiden', 'Kopieren', 'Einfügen']) assert.strictEqual(item(l).className, 'write-action', l);
+  for (const l of ['Duplizieren', 'Ausschneiden', 'Kopieren', 'Einfügen']) assert.strictEqual(item(l).write, true, l);
   assert.strictEqual(item('Einfügen').disabled, true);
   item('Duplizieren').onClick();
   item('Kopieren').onClick();

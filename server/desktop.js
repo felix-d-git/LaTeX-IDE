@@ -764,7 +764,16 @@ app.get('/api/pdf/status', (req, res) => {
   res.json(mine ? pdfStatus(current.dir, mainPdf(current), current.mainFile) : { path: null, stale: false });
 });
 
-// Online zählt der Server (Live-Stand), offline die lokale Kopie.
+// Online zählt der Server (Live-Stand), offline die lokale Kopie samt der offenen Editortexte.
+app.post('/api/wordcount', express.json({ limit: '50mb' }), (req, res) => {
+  const proj = offlineProject(wantedProject(req));
+  if (!proj) return res.status(404).json({ error: 'Datei nicht gefunden oder nicht lesbar.' });
+  try {
+    res.json(wordcount.countWords(proj.dir, proj.mainFile, (req.body && req.body.texts) || {}));
+  } catch {
+    res.status(404).json({ error: 'Datei nicht gefunden oder nicht lesbar.' });
+  }
+});
 app.get('/api/wordcount', (req, res, next) => {
   const proj = !online && offlineProject(wantedProject(req));
   if (!proj) return next();

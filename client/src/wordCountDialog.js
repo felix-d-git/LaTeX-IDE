@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { api } from './api.js';
 
-export function setupWordCountDialog() {
+export function setupWordCountDialog({ getTexts }) {
   const modal = document.getElementById('word-count-dialog');
   const body = document.getElementById('word-count-body');
   const btnClose = document.getElementById('btn-close-word-count');
@@ -11,7 +11,7 @@ export function setupWordCountDialog() {
     modal.classList.remove('hidden');
     body.textContent = 'Loading…';
     try {
-      const stats = await api.getWordCount();
+      const stats = await api.getWordCount(getTexts());
       body.innerHTML = '';
       const rows = [
         ['Total Words', stats.words],

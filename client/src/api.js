@@ -175,7 +175,8 @@ export const api = {
   restoreHistoryFile: (id, file) => req('POST', '/api/history/restore', { id, file }),
   forwardSync: (relPath, line) => req('GET', `/api/synctex/forward?file=${encodeURIComponent(relPath)}&line=${line}`),
   inverseSync: (page, x, y) => req('GET', `/api/synctex/inverse?page=${page}&x=${x}&y=${y}`),
-  getWordCount: () => req('GET', '/api/wordcount'),
+  // texts: only offline in the desktop app, where open edits have not reached any file yet
+  getWordCount: (texts) => (texts ? req('POST', '/api/wordcount', { texts }) : req('GET', '/api/wordcount')),
   getSettings: () => req('GET', '/api/settings'),
   saveSettings: (patch) => req('POST', '/api/settings', patch),
   getHistory: () => req('GET', '/api/history'),

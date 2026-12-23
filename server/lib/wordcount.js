@@ -16,7 +16,7 @@ function stripComments(text) {
 const MAX_INCLUDES = 500;
 const MAX_CHARS = 5_000_000;
 
-function expandInputs(root, text, mainRelPath) {
+function expandInputs(root, text, mainRelPath, read = (abs) => fs.readFileSync(abs, 'utf8')) {
   const active = new Set(mainRelPath ? [safeResolve(root, mainRelPath)] : []); // current include path
   let includes = 0;
   let chars = text.length;
@@ -28,7 +28,7 @@ function expandInputs(root, text, mainRelPath) {
       const abs = safeResolve(root, relPath);
       if (active.has(abs) || includes >= MAX_INCLUDES || chars >= MAX_CHARS || !fs.existsSync(abs)) return '';
       includes += 1;
-      const content = stripComments(fs.readFileSync(abs, 'utf8'));
+      const content = stripComments(read(abs));
       chars += content.length;
       if (chars > MAX_CHARS) return '';
       active.add(abs);
@@ -51,11 +51,14 @@ const MATH_INLINE_RE = /\$(?:[^$\\]|\\.)+\$|\\\((?:[^\\]|\\.)*?\\\)/g;
 // parser): strips comments, expands one level of \input/\include, counts
 // headers/math regions separately, then strips remaining commands/braces
 // before counting words in what's left.
-function countWords(root, mainRelPath) {
+// texts: { path: text } of open files that are newer than the file on disk.
+function countWords(root, mainRelPath, texts = {}) {
+  const open = new Map(Object.entries(texts).map(([rel, text]) => [safeResolve(root, rel), String(text)]));
+  const read = (abs) => open.get(abs) ?? fs.readFileSync(abs, 'utf8');
   const mainAbs = safeResolve(root, mainRelPath);
-  let text = fs.readFileSync(mainAbs, 'utf8');
+  let text = read(mainAbs);
   // Kommentare zuerst: auskommentierte \input-Zeilen dürfen nichts einbinden.
-  text = expandInputs(root, stripComments(text), mainRelPath);
+  text = expandInputs(root, stripComments(text), mainRelPath, read);
 
   const headers = (text.match(HEADER_RE) || []).length;
   const mathDisplay = (text.match(MATH_DISPLAY_RE) || []).length;

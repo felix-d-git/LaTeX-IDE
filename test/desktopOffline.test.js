@@ -180,6 +180,13 @@ test('#49: offline nach Wechsel in ein geteiltes Projekt - Baum, Cache und Kompi
     // The own project still works offline from its copy.
     const own = await d.call('GET', '/api/file?path=main.tex', { pid: 'Thesis' });
     assert.strictEqual(own.json.content, 'THESIS');
+
+    // Word count offline: open edits count, the local copy stays as it is.
+    const count = (texts) => d.call('POST', '/api/wordcount', { pid: 'Thesis', body: { texts } });
+    assert.strictEqual((await count({})).json.words, 1);
+    assert.strictEqual((await count({ 'main.tex': 'eins zwei drei' })).json.words, 3);
+    assert.strictEqual((await count({ '../x.tex': 'a' })).status, 404);
+    assert.strictEqual(fs.readFileSync(path.join(d.local, 'Thesis', 'main.tex'), 'utf8'), 'THESIS');
   } finally {
     await d.stop();
     await remote.close();
