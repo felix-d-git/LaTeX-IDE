@@ -74,7 +74,7 @@ test('einziges, offenes Projekt umbenennen, archivieren, löschen', async () => 
 
   // Speichern scheitert -> nichts wird verschoben
   let peer = await openAndType('UNGESPEICHERT');
-  const block = path.join(root, STATE_DIR, 'main.tex.ystate.tex.tmp');
+  const block = path.join(root, STATE_DIR, '.neu.tmp');
   fs.mkdirSync(block, { recursive: true });
   const failed = await user.call('POST', '/api/projects/trash', { name: 'Einzig' });
   assert.strictEqual(failed.status, 400);

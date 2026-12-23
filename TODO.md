@@ -99,3 +99,7 @@
 - ⬜ #269 768 px: dieselben Punkte für Editor, Dashboard (alle Spalten sichtbar) und Dialoge.
 - ⬜ #269 Ab 800 px: Spalten vor dem Verkleinern verschieben, unter 800 px gehen, wieder verbreitern: Aufteilung wie vorher; kein Umschalter, kein ☰, Zeilenaktionen als Einzelknöpfe.
 - ⬜ Desktop-App, Sprache: Einstellung auf „English“ stellen, dann Fenster schließen bzw. lokalen MCP-Server hinzufügen: die Systemdialoge erscheinen auf Englisch, nach dem Zurückstellen auf Deutsch.
+- ⬜ Handy (unter 800 px): KI-Panel öffnen, auf „PDF“ wechseln, im Fehlerlog „Mit KI erklären“ → die Ansicht wechselt zum KI-Panel. Kommentar-Panel öffnen, auf „Code“ wechseln, kommentierte Stelle antippen → Kommentar wird sichtbar. In „PDF“ Menü Bearbeiten → Suchen → Editor mit Suchleiste erscheint.
+- ⬜ Sprache Englisch: KI-Panel (Modus, Hinweis, Kontextzeile, Antwort der KI auf Englisch), Einstellungen → KI und → MCP ohne deutsche Reste und ohne umbrechende Knöpfe.
+- ⬜ Sprache Englisch: Kommentar anlegen/beantworten/erledigen, Review-Panel mit nachverfolgter Änderung, Verlauf samt Papierkorb, Suche mit einem und mehreren Treffern.
+- ⬜ Sprache Deutsch: Gliederung, Suche und Review wie vorher; neu sind nur „Annehmen“/„Ablehnen“ statt „Accept“/„Reject“ und „Datei“/„Dateien“ in der Trefferzeile.

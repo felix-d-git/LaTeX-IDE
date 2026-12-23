@@ -11,6 +11,9 @@ export function showView(view) {
   for (const b of document.querySelectorAll('#view-switch button')) b.setAttribute('aria-pressed', String(b.dataset.view === view));
 }
 
+// Offen UND in der gerade gezeigten Ansicht. Ein nur verdecktes Panel soll ein Umschalter zeigen, nicht schließen.
+export const isShown = (el) => !el.classList.contains('hidden') && (el.checkVisibility?.({ visibilityProperty: true }) ?? true); // fehlt vor Safari 17.4
+
 export function setupMobileView(rail) {
   for (const b of document.querySelectorAll('#view-switch button')) {
     b.addEventListener('click', () => {

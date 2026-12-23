@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { showMessage } from './dialogs.js';
 import { t, locale } from './i18n.js';
+import { isShown, showView } from './mobileView.js';
 
 function snippetOf(text, max = 80) {
   const clean = text.replace(/\s+/g, ' ').trim();
@@ -81,6 +82,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
   }
 
   function show() {
+    showView('files');
     panel.classList.remove('hidden');
     renderList();
   }
@@ -90,7 +92,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
   }
 
   function toggle() {
-    if (isOpen()) hide();
+    if (isShown(panel)) hide();
     else show();
   }
 
@@ -308,7 +310,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
   }
 
   function highlightComment(id) {
-    if (!isOpen()) show();
+    if (!isShown(panel)) show();
     renderList();
     const node = list.querySelector(`[data-comment-id="${id}"]`);
     if (!node) return;
@@ -377,7 +379,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
   });
 
   function triggerAddComment() {
-    if (!isOpen()) show();
+    if (!isShown(panel)) show();
     openCompose();
   }
 

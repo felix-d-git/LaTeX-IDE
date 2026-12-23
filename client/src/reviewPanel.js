@@ -3,6 +3,7 @@
 import { listChanges, acceptChange, rejectChange, onReviewChanged } from './trackChanges.js';
 import { listConflicts, resolveConflict } from './collab.js';
 import { t } from './i18n.js';
+import { isShown, showView } from './mobileView.js';
 
 function snippetOf(text, max = 80) {
   const clean = text.replace(/\s+/g, ' ').trim();
@@ -22,6 +23,7 @@ export function setupReviewPanel({ editorMgr, getActivePath }) {
   }
 
   function show() {
+    showView('files');
     panel.classList.remove('hidden');
     render();
   }
@@ -31,7 +33,7 @@ export function setupReviewPanel({ editorMgr, getActivePath }) {
   }
 
   function toggle() {
-    if (isOpen()) hide();
+    if (isShown(panel)) hide();
     else show();
   }
 
@@ -127,7 +129,7 @@ export function setupReviewPanel({ editorMgr, getActivePath }) {
   }
 
   function highlight(id) {
-    if (!isOpen()) show();
+    if (!isShown(panel)) show();
     render();
     const node = list.querySelector(`[data-tc-id="${id}"]`);
     if (!node) return;

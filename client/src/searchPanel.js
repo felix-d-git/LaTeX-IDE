@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { api } from './api.js';
 import { t } from './i18n.js';
+import { isShown, showView } from './mobileView.js';
 
 // Rail-Panel „Projektsuche": bewusst NUR Suche über alle Dateien des Projekts.
 // Ersetzen gehört ins Editor-Panel (Strg+F, CodeMirror-Suchleiste unten), das
@@ -21,6 +22,7 @@ export function setupSearchPanel({ onOpenResult }) {
   }
 
   function open() {
+    showView('files');
     panel.classList.remove('hidden');
     queryEl.focus();
   }
@@ -31,7 +33,7 @@ export function setupSearchPanel({ onOpenResult }) {
     return !panel.classList.contains('hidden');
   }
   function toggle() {
-    if (isOpen()) close();
+    if (isShown(panel)) close();
     else open();
   }
 

@@ -11,6 +11,17 @@ const client = path.join(__dirname, '..', 'client');
 const read = (f) => fs.readFileSync(path.join(client, f), 'utf8').replace(/\r\n/g, '\n');
 const html = read('index.html');
 
+test('Umschalter der Panels zeigen ein nur verdecktes Panel, statt es zu schließen', async () => {
+  const { isShown } = await bundle(`export * from './mobileView.js';`);
+  const panel = Object.assign(element(), { checkVisibility: () => false });
+  assert.strictEqual(isShown(panel), false, 'offen, aber andere Ansicht');
+  panel.checkVisibility = (o) => o.visibilityProperty;
+  assert.strictEqual(isShown(panel), true);
+  panel.classList.add('hidden');
+  assert.strictEqual(isShown(panel), false);
+  for (const f of ['aiPanel', 'commentsPanel', 'reviewPanel', 'searchPanel', 'errorPanel']) assert.match(read(`src/${f}.js`), /\(isShown\(panel\)/, f);
+});
+
 // Bündel mit Attrappen für einzelne Importe.
 async function bundle(contents, fakes = {}) {
   const { outputFiles } = await esbuild.build({

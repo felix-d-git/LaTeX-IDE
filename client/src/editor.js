@@ -346,6 +346,7 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
   // Öffnet CodeMirrors Suchen/Ersetzen-Leiste unten im Editor (Strg+F,
   // Menü Edit > Find, Lupe in der Formatierungsleiste).
   function openSearch() {
+    showView('code');
     openSearchPanel(view);
     const input = view.dom.querySelector('.cm-search input[name="search"]');
     if (input) {

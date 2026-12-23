@@ -4,7 +4,7 @@ import { api } from './api.js';
 import { showMessage } from './dialogs.js';
 import { toggleDropdown } from './dropdown.js';
 import { fixHint } from './fixHint.js';
-import { showView } from './mobileView.js';
+import { isShown, showView } from './mobileView.js';
 
 // R1/R6: Die Log-/Fehleransicht ist ein volldeckendes Overlay der PDF-Spalte
 // (z-index 11). Aufbau: Tabs All/Errors/Warnings/Info mit
@@ -42,7 +42,7 @@ export function setupErrorPanel({ onJumpTo, onExplain }) {
   }
 
   function toggle() {
-    if (isOpen()) hide();
+    if (isShown(panel)) hide();
     else show();
   }
 
