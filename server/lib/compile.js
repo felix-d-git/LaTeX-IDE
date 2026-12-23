@@ -290,12 +290,10 @@ async function compile(root, mainRelPath, settings = {}, outRel = OUT_DIR, timeo
     }, timeoutMs);
 
     proc.on('error', (err) => {
-      finish({
-        success: false,
-        log: `Konnte "${cmd}" nicht starten: ${err.message}\nIst ${cmd === 'tectonic' ? 'Tectonic' : 'TeX Live/MiKTeX'} im PATH installiert?`,
-        errors: [],
-        pdfPath: null,
-      });
+      // Ohne err.message: die nennt ggf. Serverpfade (#261)
+      const prog = cmd === 'tectonic' ? 'Tectonic' : 'TeX Live/MiKTeX';
+      const msg = `"${cmd}" konnte nicht gestartet werden (${err.code}). Ist ${prog} installiert und im PATH?`;
+      finish({ ...failed(msg), log: log + msg });
     });
 
     proc.on('close', (code) => {
