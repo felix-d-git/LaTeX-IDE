@@ -15,7 +15,7 @@ el.className = 'hidden';
 el.setAttribute('role', 'status');
 el.innerHTML = '<span class="offline-banner-text"></span><button class="offline-banner-close">×</button>';
 const closeBtn = el.querySelector('.offline-banner-close');
-closeBtn.title = t('Verkleinern');
+closeBtn.title = t('Hinweis verkleinern');
 closeBtn.setAttribute('aria-label', t('Hinweis verkleinern'));
 (document.getElementById?.('banners') || document.body).appendChild(el);
 

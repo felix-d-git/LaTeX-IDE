@@ -105,3 +105,6 @@
 - ⬜ Sprache Deutsch: Gliederung, Suche und Review wie vorher; neu sind nur „Annehmen“/„Ablehnen“ statt „Accept“/„Reject“ und „Datei“/„Dateien“ in der Trefferzeile.
 - ⬜ Sprache Englisch: Anmeldung, Registrierung, Profil und Server-Verwaltung (alle Tabs), Einstellungen (alle Tabs), Freigeben-Dialog, Hilfe (alle Reiter), „Wörter zählen“ und Offline-Balken: keine deutschen Reste, kein Umbruch in Knöpfen und Feldern.
 - ⬜ Einstellungen → Darstellung → „Sprache / Language“ umstellen: Seite lädt neu, Auswahl bleibt nach Neustart des Browsers erhalten; ohne Auswahl gilt die Browsersprache (Deutsch → Deutsch, sonst Englisch).
+- ⬜ Englisch: Startseite, Dateibaum samt Kontextmenü, Menüs mit Untermenüs, Toolbar, Tastenkürzel, Suchleiste (Strg+F), „New file“/„Upload“ und eine Fehlerkarte nach fehlerhaftem Kompilieren: keine deutschen Reste, nichts abgeschnitten.
+- ⬜ Deutsch: vorher englische Beschriftungen in Menüs, Toolbar, Einstellungen, Suchleiste (Strg+F) und Dateibaum sind deutsch und passen ins Layout; eigene Tastenkürzel sind noch da.
+- ⬜ Englisch, Server stoppen: nur der Offline-Balken, keine Fehlerdialoge; eine nie geöffnete Datei meldet sich trotzdem.

@@ -17,6 +17,9 @@ const KEEP = {
   'ai.js': /^(<Adresse der IDE>|Ungültige Argumente|Werkzeug \{0\} ist|Schreibgrenze dieses|Vom Nutzer abgelehnt)/,
   'aiPanel.js': /^(Modus „|Du bist der KI-Assistent|Wichtig: Dokumenttext|Datei \{0\} \(Zeilen|\[Kontext – Daten|Erkläre diesen LaTeX-Fehler|Antworte nur mit: OK)/,
   'authView.js': /^Bestätigungsmail an $/,
+  'languageTool.js': /^Das ist ein Tset\.$/,
+  'latexCompletions.js': /^\\frac/,
+  'latexLint.js': /^(`\{` wird nicht geschlossen|`\}` ohne öffnende `\{`|kein end)$/, // self test
   'mcpTab.js': /^Richte den MCP-Server/,
 };
 

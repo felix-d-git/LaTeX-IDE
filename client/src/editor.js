@@ -38,6 +38,35 @@ import { t, tServer } from './i18n.js';
 
 bindModalUndo(yUndo, yRedo);
 
+// CodeMirror's own texts (search bar, folding, screen reader messages), English in the library
+const CM_PHRASES = {
+  Find: t('Suchen'),
+  Replace: t('Ersetzen'),
+  next: t('weiter'),
+  previous: t('zurück'),
+  all: t('alle'),
+  'match case': t('Groß-/Kleinschreibung'),
+  regexp: t('Regex'),
+  'by word': t('ganze Wörter'),
+  replace: t('ersetzen'),
+  'replace all': t('alle ersetzen'),
+  close: t('schließen'),
+  'current match': t('aktueller Treffer'),
+  'on line': t('in Zeile'),
+  'replaced match on line $': t('Treffer in Zeile $ ersetzt'),
+  'replaced $ matches': t('$ Treffer ersetzt'),
+  'Control character': t('Steuerzeichen'),
+  Completions: t('Vorschläge'),
+  'Folded lines': t('Eingeklappte Zeilen'),
+  'Unfolded lines': t('Ausgeklappte Zeilen'),
+  to: t('bis'),
+  'folded code': t('eingeklappter Code'),
+  unfold: t('ausklappen'),
+  'Fold line': t('Zeile einklappen'),
+  'Unfold line': t('Zeile ausklappen'),
+  'Selection deleted': t('Auswahl gelöscht'),
+};
+
 const addFlash = StateEffect.define();
 const clearFlash = StateEffect.define();
 
@@ -177,6 +206,7 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
         // auf der gerade offenen Datei - die Projektsuche in der Rail sucht
         // dagegen dateiübergreifend und kann nicht ersetzen.
         search({ top: false }),
+        EditorState.phrases.of(CM_PHRASES),
         // basicSetup's bundled completionKeymap only binds Enter to accept a
         // suggestion, not Tab - so this adds Tab-to-accept plus tab-stop
         // cycling through synced snippet fields (e.g. \begin{name}/\end{name}).
