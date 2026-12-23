@@ -182,13 +182,8 @@ function getDoc(root, rel) {
     schedulePersist(entry, origin);
   });
 
-  awareness.on('update', ({ added, updated, removed }, origin) => {
+  awareness.on('update', ({ added, updated, removed }) => {
     const changed = added.concat(updated, removed);
-    const ids = origin && entry.conns.get(origin);
-    if (ids) {
-      added.forEach((id) => ids.add(id));
-      removed.forEach((id) => ids.delete(id));
-    }
     const enc = encoding.createEncoder();
     encoding.writeVarUint(enc, MSG_AWARENESS);
     encoding.writeVarUint8Array(enc, awarenessProtocol.encodeAwarenessUpdate(awareness, changed));
@@ -323,6 +318,33 @@ function readSyncReadOnly(dec, enc, ydoc, ws, ownsAnchor) {
   ws.close(4403, 'read only');
 }
 
+// Presence: a connection speaks for one Yjs client id only (its first; y-websocket sends its own state
+// on open) and under its session's name. Everything else (echoes of others, forgeries) is dropped.
+// The same user may take the id over from a socket that is not closed yet (reconnect).
+function ownAwareness(entry, ws, update) {
+  const dec = decoding.createDecoder(update);
+  for (let n = decoding.readVarUint(dec); n > 0; n--) {
+    const id = decoding.readVarUint(dec);
+    const clock = decoding.readVarUint(dec);
+    const state = JSON.parse(decoding.readVarString(dec));
+    if (ws.awarenessId === undefined) {
+      const owner = [...entry.conns].find(([other, ids]) => other !== ws && ids.has(id));
+      if (owner && owner[0].userId !== ws.userId) continue;
+      if (owner) owner[1].delete(id);
+      ws.awarenessId = id;
+    }
+    if (id !== ws.awarenessId) continue;
+    if (state && state.user) state.user = { ...state.user, id: ws.userId, name: ws.userName };
+    entry.conns.get(ws)?.add(id);
+    const enc = encoding.createEncoder();
+    encoding.writeVarUint(enc, 1);
+    encoding.writeVarUint(enc, id);
+    encoding.writeVarUint(enc, clock);
+    encoding.writeVarString(enc, JSON.stringify(state));
+    awarenessProtocol.applyAwarenessUpdate(entry.awareness, encoding.toUint8Array(enc), ws);
+  }
+}
+
 // readOnly: boolean, or a function re-checked on every message (rights can change while
 // the socket is open: share revoked, demoted to reviewer, account deleted). null = no access.
 function handleConnection(ws, root, rel, epoch, readOnly = false, ownsAnchor) {
@@ -365,7 +387,7 @@ function handleConnection(ws, root, rel, epoch, readOnly = false, ownsAnchor) {
         else syncProtocol.readSyncMessage(dec, enc, entry.ydoc, ws);
         if (encoding.length(enc) > 1) send(entry, ws, encoding.toUint8Array(enc));
       } else if (type === MSG_AWARENESS) {
-        awarenessProtocol.applyAwarenessUpdate(entry.awareness, decoding.readVarUint8Array(dec), ws);
+        ownAwareness(entry, ws, decoding.readVarUint8Array(dec));
       }
     } catch (e) {
       console.warn('[collab] Ungültige Nachricht verworfen:', e.message);
@@ -501,7 +523,7 @@ function editTracked(root, rel, pick, user) {
       if (ins) ytext.insert(i, ins);
       const review = ydoc.getMap('review');
       const at = Date.now();
-      if (old) review.set(id(), { type: 'delete', f: relOf(i), text: old, user, at });
+      if (old) review.set(id(), { type: 'delete', f: relOf(i, -1), text: old, user, at });
       if (ins) review.set(id(), { type: 'insert', f: relOf(i), t: relOf(i + ins.length, -1), user, at });
     }, 'ai');
     if (entry.timer) persist(entry);

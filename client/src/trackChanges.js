@@ -32,6 +32,23 @@ const absOf = (ydoc, j) => {
   return a ? a.index : null;
 };
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+// Yjs client ids the proposer typed an insertion with; old marks without `c`: from the anchored first/last character.
+const ownClients = (m) => new Set([...(m.c || []), m.f?.item?.client, m.t?.item?.client].filter((x) => x !== undefined));
+
+// Deletes only the proposer's characters in [from, to); what others typed into the suggestion stays.
+// ponytail: text someone else deleted and undid carries their id and stays too.
+function deleteOwnText(ytext, from, to, clients) {
+  const runs = [];
+  let i = 0;
+  for (let it = ytext._start; it && i < to; it = it.right) {
+    if (it.deleted || !it.countable) continue;
+    const a = Math.max(i, from);
+    const b = Math.min(i + it.length, to);
+    if (a < b && clients.has(it.id.client)) runs.push([a, b - a]);
+    i += it.length;
+  }
+  for (let k = runs.length - 1; k >= 0; k--) ytext.delete(...runs[k]);
+}
 
 class DeletionWidget extends WidgetType {
   constructor(id, text, color) {
@@ -79,16 +96,27 @@ export function acceptChange(path, id) {
   s.undoManager.stopCapturing();
 }
 
-// Reject: remove the suggested insertion / restore the deleted text.
+// Reject: remove the proposer's inserted text / restore the deleted text.
 export function rejectChange(path, id) {
   const s = getSession(path);
-  const item = s && listChanges(path).find((c) => c.id === id);
+  const all = s ? listChanges(path) : [];
+  const item = all.find((c) => c.id === id);
   if (!item) return;
   s.undoManager.stopCapturing();
   s.ydoc.transact(() => {
-    if (item.type === 'insert') s.ytext.delete(item.from, item.to - item.from);
-    else s.ytext.insert(item.from, item.text);
-    s.ydoc.getMap('review').delete(id);
+    const review = s.ydoc.getMap('review');
+    if (item.type === 'insert') deleteOwnText(s.ytext, item.from, item.to, ownClients(item));
+    else {
+      s.ytext.insert(item.from, item.text);
+      // Deleted later behind the same character = stood after this text: move it behind the restored one.
+      const anchor = JSON.stringify(item.f);
+      for (const o of all) {
+        if (item.f.assoc < 0 && o.id !== id && o.type === 'delete' && o.at > item.at && JSON.stringify(o.f) === anchor) {
+          review.set(o.id, { ...review.get(o.id), f: relOf(s.ytext, item.from + item.text.length, -1) });
+        }
+      }
+    }
+    review.delete(id);
   });
   s.undoManager.stopCapturing();
 }
@@ -121,6 +149,7 @@ export function trackChanges(path) {
         const me = getMe();
         const { ytext, ydoc } = this.session;
         const mine = this.items.filter((c) => c.user && c.user.id === me.id);
+        const withMe = (c) => [...ownClients(this.raw(c)).add(ydoc.clientID)];
         ydoc.transact(() => {
           u.changes.iterChanges((fromA, toA, fromB, toB) => {
             if (toA > fromA) {
@@ -129,19 +158,19 @@ export function trackChanges(path) {
               if (!mine.some((c) => c.type === 'insert' && c.from <= fromA && toA <= c.to)) {
                 const back = mine.find((c) => c.type === 'delete' && c.from === toA); // Backspace burst
                 const fwd = mine.find((c) => c.type === 'delete' && c.from === fromA); // Delete burst
-                if (back) this.map.set(back.id, { ...this.raw(back), text: deleted + back.text, f: relOf(ytext, fromB) });
+                if (back) this.map.set(back.id, { ...this.raw(back), text: deleted + back.text, f: relOf(ytext, fromB, -1) });
                 else if (fwd) this.map.set(fwd.id, { ...this.raw(fwd), text: fwd.text + deleted });
-                else this.map.set(newId(), { type: 'delete', f: relOf(ytext, fromB), text: deleted, user: me, at: Date.now() });
+                else this.map.set(newId(), { type: 'delete', f: relOf(ytext, fromB, -1), text: deleted, user: me, at: Date.now() });
               }
             }
             if (toB > fromB) {
-              const inside = mine.some((c) => c.type === 'insert' && c.from < fromA && fromA < c.to);
+              const inside = mine.find((c) => c.type === 'insert' && c.from < fromA && fromA < c.to);
               const after = mine.find((c) => c.type === 'insert' && c.to === fromA);
               const before = mine.find((c) => c.type === 'insert' && c.from === toA);
-              if (inside) return;
-              if (after) this.map.set(after.id, { ...this.raw(after), t: relOf(ytext, toB, -1) });
-              else if (before) this.map.set(before.id, { ...this.raw(before), f: relOf(ytext, fromB) });
-              else this.map.set(newId(), { type: 'insert', f: relOf(ytext, fromB), t: relOf(ytext, toB, -1), user: me, at: Date.now() });
+              if (inside) this.map.set(inside.id, { ...this.raw(inside), c: withMe(inside) });
+              else if (after) this.map.set(after.id, { ...this.raw(after), c: withMe(after), t: relOf(ytext, toB, -1) });
+              else if (before) this.map.set(before.id, { ...this.raw(before), c: withMe(before), f: relOf(ytext, fromB) });
+              else this.map.set(newId(), { type: 'insert', f: relOf(ytext, fromB), t: relOf(ytext, toB, -1), c: [ydoc.clientID], user: me, at: Date.now() });
             }
           });
         });

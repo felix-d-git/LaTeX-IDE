@@ -133,6 +133,36 @@ export function createCommentsManager() {
     if (s) s.ydoc.getMap('anchors').delete(id);
   }
 
+  // Vorschlag uebernehmen. Den Zuschlag vergibt der Server nur einmal (zwei Bearbeiter gleichzeitig);
+  // Datei und Stelle werden nach dem Warten neu geprueft, erst nach dem Schreiben geht der Kommentar.
+  async function acceptSuggestion(relPath, id) {
+    const place = () => {
+      const s = getSession(relPath);
+      const c = getForFile(relPath).find((x) => x.id === id);
+      if (!s || !c?.suggestion || s.ytext.toString().slice(c.from, c.to) !== c.suggestion.oldText) {
+        throw new Error('Die Textstelle wurde inzwischen geändert - Vorschlag kann nicht mehr angewendet werden.');
+      }
+      return { s, c };
+    };
+    place();
+    await api.claimComment(relPath, id);
+    let target;
+    try {
+      target = place();
+    } catch (e) {
+      await api.claimComment(relPath, id, true).catch(() => {});
+      throw e;
+    }
+    const { s, c } = target;
+    s.undoManager.stopCapturing();
+    s.ydoc.transact(() => {
+      s.ytext.delete(c.from, c.to - c.from);
+      s.ytext.insert(c.from, c.suggestion.newText);
+    });
+    s.undoManager.stopCapturing();
+    await removeComment(relPath, id);
+  }
+
   // Server liefert den ganzen aktualisierten Kommentar (inkl. Antworten) zurueck.
   async function change(relPath, call) {
     const { comment } = await call;
@@ -144,5 +174,5 @@ export function createCommentsManager() {
   const editReply = (relPath, id, rid, text) => change(relPath, api.editReply(relPath, id, rid, text));
   const removeReply = (relPath, id, rid) => change(relPath, api.deleteReply(relPath, id, rid));
 
-  return { loadAll, getForFile, captureRange, resolveRange, addComment, removeComment, editComment, addReply, editReply, removeReply };
+  return { loadAll, getForFile, captureRange, resolveRange, addComment, removeComment, acceptSuggestion, editComment, addReply, editReply, removeReply };
 }
