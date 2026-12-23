@@ -235,10 +235,13 @@ async function checkGithubUpdate() {
   const started = await installUpdate({
     save,
     showError: (t) => dialog.showErrorBox('LaTeX-IDE', t),
-    run: async () => {
+    download: async () => {
       const buf = await githubDownload(rel, 'windows', fetch);
       const exe = path.join(os.tmpdir(), `LatexIDE-Setup-${rel.version}.exe`);
       fs.writeFileSync(exe, buf);
+      return exe;
+    },
+    launch: async (exe) => {
       const child = spawn(exe, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], { detached: true, stdio: 'ignore' });
       await new Promise((res, rej) => child.once('spawn', res).once('error', rej));
       child.unref();

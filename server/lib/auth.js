@@ -197,6 +197,7 @@ async function resetInitialPassword(user, password) {
     const before = d.apiTokens.length + d.mcpTokens.length;
     d.apiTokens = d.apiTokens.filter((t) => t.userId !== user.id);
     d.mcpTokens = d.mcpTokens.filter((t) => t.userId !== user.id);
+    d.resetTokens = d.resetTokens.filter((t) => t.userId !== user.id); // #286
     return before - d.apiTokens.length - d.mcpTokens.length;
   });
 }

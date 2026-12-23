@@ -55,15 +55,15 @@ test('server/index.js stellt flushAll bereit, main.js nutzt es auch beim Update 
   assert.match(read('desktop/main.js'), /installUpdate\(\{\s*save,/);
 });
 
-test('Update: erst speichern; Fehler nach der Bestätigung werden gemeldet (#277)', async () => {
+test('Update: laden, speichern, starten; Fehler nach der Bestätigung werden gemeldet (#277)', async () => {
   const log = [];
   const showError = (t) => log.push(t);
-  assert.strictEqual(await installUpdate({ save: async () => (log.push('save'), true), run: async () => log.push('run'), showError }), true);
-  assert.deepStrictEqual(log, ['save', 'run']);
+  assert.strictEqual(await installUpdate({ download: async () => (log.push('download'), 'x.exe'), save: async () => (log.push('save'), true), launch: async (f) => log.push(`launch ${f}`), showError }), true);
+  assert.deepStrictEqual(log, ['download', 'save', 'launch x.exe']);
   log.length = 0;
-  assert.strictEqual(await installUpdate({ save: null, run: async () => { throw new Error('Prüfsumme falsch'); }, showError }), false);
+  assert.strictEqual(await installUpdate({ save: () => assert.fail('Download schlug fehl'), download: async () => { throw new Error('Prüfsumme falsch'); }, showError }), false);
   assert.match(log[0], /Prüfsumme falsch/);
-  assert.strictEqual(await installUpdate({ save: async () => false, run: () => assert.fail('nicht starten'), showError }), false);
+  assert.strictEqual(await installUpdate({ download: async () => 'x.exe', save: async () => false, launch: () => assert.fail('nicht starten'), showError }), false);
   assert.match(read('desktop/main.js'), /dialog\.showErrorBox\('LaTeX-IDE', t\)/);
 });
 
