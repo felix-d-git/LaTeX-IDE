@@ -39,7 +39,9 @@ import { setupEditorToolbar, visibleView } from './editorToolbar.js';
 import { storedReviewMode, storeReviewMode } from './editorCommands.js';
 import { openDropdown, openDropdownAt, closeDropdown, isDropdownOpenFor } from './dropdown.js';
 import { setupModals } from './modals.js';
-import { askText } from './dialogs.js';
+import { askConfirm, askText, once, setMessageFilter, showMessage } from './dialogs.js';
+import { setupPdfSearch } from './pdfSearch.js';
+import { parsePage } from './pdfZoom.js';
 import { offlineBanner } from './offlineBanner.js';
 
 let isDesktop = false; // set once /api/desktop/info answers
@@ -194,7 +196,7 @@ async function insertDroppedImages(files, pos) {
       );
     }
   } catch (e) {
-    alert('Fehler beim Hochladen: ' + e.message);
+    notify('Fehler beim Hochladen: ' + e.message);
   }
   await loadTree();
   if (!blocks.length || editorMgr.getActivePath() !== path) return;
@@ -208,6 +210,8 @@ async function insertDroppedImages(files, pos) {
   view.focus();
 }
 
+const notify = (text, title = 'Fehler') => showMessage({ title, text });
+
 const previewMgr = createPreviewManager(els.previewContainer);
 
 const pdfViewer = createPdfViewer(
@@ -217,8 +221,12 @@ const pdfViewer = createPdfViewer(
     pageLabel: document.getElementById('pdf-page-label'),
     pageInput: document.getElementById('pdf-page-input'),
   },
-  { onPdfDoubleClick: (page, x, y) => syncTex && syncTex.handlePdfDoubleClick(page, x, y) }
+  {
+    onPdfDoubleClick: (page, x, y) => syncTex && syncTex.handlePdfDoubleClick(page, x, y),
+    onChange: () => pdfSearch.refresh(),
+  }
 );
+const pdfSearch = setupPdfSearch(pdfViewer);
 
 // --- PDF-Toolbar (R6) ---------------------------------------------------
 
@@ -230,9 +238,13 @@ document.getElementById('pdf-next').addEventListener('click', () => pdfViewer.go
 const pageInput = document.getElementById('pdf-page-input');
 pageInput.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
-  const n = parseInt(pageInput.value, 10);
-  if (!Number.isNaN(n)) pdfViewer.goToPage(n);
+  const n = parsePage(pageInput.value, pdfViewer.getPageCount());
+  if (n) pdfViewer.goToPage(n);
   pageInput.blur();
+});
+// Ungültiges oder nicht bestätigtes bleibt nicht stehen (#294).
+pageInput.addEventListener('blur', () => {
+  pageInput.value = pdfViewer.getPageCount() ? String(pdfViewer.getCurrentPage()) : '';
 });
 
 const zoomBtn = document.getElementById('pdf-zoom-level');
@@ -393,9 +405,9 @@ async function openFile(path, line) {
     } catch (e) {
       if (pid !== currentProjectId) return; // Projekt gewechselt: Fehler gehört zum alten
       if (e.status === 415) return openLegacyFile(path, e.data && e.data.error);
-      alert(`Datei kann nicht geöffnet werden: ${path}\n${e.message}`);
       openOrder = openOrder.filter((p) => p !== path);
       renderTabbar();
+      notify(`Datei kann nicht geöffnet werden: ${path}\n${e.message}`);
       return;
     }
     if (my !== openSeq || !openOrder.includes(path)) return; // superseded or tab closed meanwhile
@@ -422,9 +434,9 @@ async function openLegacyFile(path, message) {
   try {
     file = await api.getFile(path);
   } catch (e) {
-    alert(`Datei kann nicht geöffnet werden: ${path}\n${e.message}`);
     openOrder = openOrder.filter((p) => p !== path);
     renderTabbar();
+    notify(`Datei kann nicht geöffnet werden: ${path}\n${e.message}`);
     return;
   }
   editorMgr.closeTab(path);
@@ -435,7 +447,7 @@ async function openLegacyFile(path, message) {
       try {
         await api.convertUtf8(path);
       } catch (e) {
-        alert(`Umwandeln fehlgeschlagen: ${e.message}`);
+        notify(`Umwandeln fehlgeschlagen: ${e.message}`);
         return;
       }
       previewMgr.closeTab(path);
@@ -468,45 +480,53 @@ function createTreeFile(parentPath) {
   newFileDialog.show(parentPath);
 }
 
+// Nach jeder Rückfrage: Gehört sie noch zu diesem Projekt? Sonst träfe die Aktion gleichnamige Pfade im neuen.
 async function renameTreeNode(relPath, isDir, currentName) {
+  const pid = currentProjectId;
   const newName = await askText({ title: 'Umbenennen', label: 'Neuer Name:', value: currentName, okText: 'Umbenennen' });
-  if (!newName || newName === currentName) return;
+  if (!newName || newName === currentName || pid !== currentProjectId) return;
   try {
     await api.renamePath(relPath, newName);
     await loadTree();
     closeTabsUnder(relPath, (relPath.includes('/') ? relPath.slice(0, relPath.lastIndexOf('/') + 1) : '') + newName);
   } catch (e) {
-    alert('Fehler beim Umbenennen: ' + e.message);
+    notify('Fehler beim Umbenennen: ' + e.message);
   }
 }
 
-async function deleteTreeNode(relPath, isDir) {
-  const label = isDir ? 'den Ordner (inkl. Inhalt)' : 'die Datei';
-  if (!confirm(`${label.charAt(0).toUpperCase() + label.slice(1)} "${relPath}" wirklich löschen?`)) return;
+const deleteTreeNode = once(async (relPath, isDir) => {
+  const pid = currentProjectId;
+  const label = isDir ? 'Den Ordner (inkl. Inhalt)' : 'Die Datei';
+  const ok = await askConfirm({ title: 'Löschen', text: `${label} "${relPath}" wirklich löschen?`, okText: 'Löschen', danger: true });
+  if (!ok || pid !== currentProjectId) return;
   try {
     await api.deletePath(relPath);
     closeTabsUnder(relPath);
     await loadTree();
   } catch (e) {
-    alert('Fehler beim Löschen: ' + e.message);
+    notify('Fehler beim Löschen: ' + e.message);
   }
-}
+});
 
-async function deleteTreeNodes(paths) {
-  if (!confirm(`${paths.length} Einträge (Ordner inkl. Inhalt) wirklich löschen?\n\n${paths.join('\n')}`)) return false;
+const deleteTreeNodes = once(async (paths) => {
+  const pid = currentProjectId;
+  const names = paths.length > 15 ? [...paths.slice(0, 15), `… und ${paths.length - 15} weitere`] : paths;
+  const ok = await askConfirm({ title: 'Löschen', text: `${paths.length} Einträge (Ordner inkl. Inhalt) wirklich löschen?\n\n${names.join('\n')}`, okText: 'Löschen', danger: true });
+  if (!ok || pid !== currentProjectId) return false;
   try {
     for (const p of paths) {
       await api.deletePath(p);
       closeTabsUnder(p);
     }
   } catch (e) {
-    alert('Fehler beim Löschen: ' + e.message);
+    notify('Fehler beim Löschen: ' + e.message);
   }
   await loadTree();
   return true;
-}
+});
 
-async function moveTreeNode(sourcePath, targetDir) {
+const moveTreeNode = once(async (sourcePath, targetDir) => {
+  const pid = currentProjectId;
   try {
     let result = await api.movePath(sourcePath, targetDir, false);
     if (result.conflict) {
@@ -514,15 +534,27 @@ async function moveTreeNode(sourcePath, targetDir) {
       const question = result.isDir
         ? `Der Ordner "${name}" existiert bereits im Zielordner und wird vollständig ersetzt. Sein bisheriger Inhalt bleibt 30 Tage im Papierkorb des Projekts auf dem Server. Ersetzen?`
         : `"${name}" existiert bereits im Zielordner. Überschreiben?`;
-      if (!confirm(question)) return;
+      const ok = await askConfirm({ title: 'Ersetzen', text: question, okText: result.isDir ? 'Ersetzen' : 'Überschreiben', danger: true });
+      if (!ok || pid !== currentProjectId) return false;
       result = await api.movePath(sourcePath, targetDir, true);
     }
     await loadTree();
     closeTabsUnder(sourcePath, (targetDir ? targetDir.replace(/\/$/, '') + '/' : '') + sourcePath.split('/').pop());
+    return true;
   } catch (e) {
-    alert('Fehler beim Verschieben: ' + e.message);
+    notify('Fehler beim Verschieben: ' + e.message);
+    return false;
   }
-}
+});
+
+const copyTreeNode = once(async (sourcePath, targetDir) => {
+  try {
+    await api.copyPath(sourcePath, targetDir);
+    await loadTree();
+  } catch (e) {
+    notify('Fehler beim Kopieren: ' + e.message);
+  }
+});
 
 function readFileAsBase64(file) {
   return new Promise((resolve, reject) => {
@@ -580,7 +612,7 @@ async function uploadDroppedFiles(targetDir, entries) {
     }
     await loadTree();
   } catch (e) {
-    alert('Fehler beim Hochladen: ' + e.message);
+    notify('Fehler beim Hochladen: ' + e.message);
   }
 }
 
@@ -597,6 +629,7 @@ function refreshTreeHighlight() {
     onDelete: deleteTreeNode,
     onDeleteMany: deleteTreeNodes,
     onMove: moveTreeNode,
+    onCopy: copyTreeNode,
     onUploadFiles: uploadDroppedFiles,
     onUploadHere: (dir) => newFileDialog.show(dir, 'upload'),
   });
@@ -606,7 +639,7 @@ async function setMainFile(path) {
   try {
     await api.setMainFile(path);
   } catch (e) {
-    alert(`Hauptdatei nicht geändert: ${e.message}`);
+    notify(`Hauptdatei nicht geändert: ${e.message}`);
     return;
   }
   mainFile = path;
@@ -767,7 +800,7 @@ async function openProjectById(projectId) {
     await loadProject(result.projectName, result.projectId);
     if (result.startFile) await openFile(result.startFile);
   } catch (e) {
-    alert('Fehler beim Öffnen: ' + e.message);
+    notify('Fehler beim Öffnen: ' + e.message);
   }
 }
 
@@ -794,7 +827,7 @@ els.compileOptionsBtn.addEventListener('click', async (e) => {
       {
         label: 'Automatisch kompilieren (beim Speichern)',
         checked: autoCompile,
-        onClick: () => api.saveSettings({ autocompile: !autoCompile }).catch((err) => alert('Einstellung konnte nicht gespeichert werden: ' + err.message)),
+        onClick: () => api.saveSettings({ autocompile: !autoCompile }).catch((err) => notify('Einstellung konnte nicht gespeichert werden: ' + err.message)),
       },
       { label: 'Logs anzeigen', icon: 'bug', onClick: () => errorPanel.show() },
     ],
@@ -802,13 +835,15 @@ els.compileOptionsBtn.addEventListener('click', async (e) => {
   );
 });
 
-els.downloadPdfBtn.addEventListener('click', async () => {
+els.downloadPdfBtn.addEventListener('click', once(async () => {
   const p = pdfViewer.getCurrentPath();
-  if (!p) return alert('Noch kein PDF vorhanden - zuerst kompilieren.');
-  if ((await refreshPdfStatus())?.stale && !confirm('Das PDF ist veraltet: Quelldateien wurden seit dem letzten Kompilieren geändert. Trotzdem herunterladen?')) return;
+  if (!p) return notify('Noch kein PDF vorhanden - zuerst kompilieren.', 'Hinweis');
+  const pid = currentProjectId;
+  if ((await refreshPdfStatus())?.stale && !(await askConfirm({ title: 'PDF veraltet', text: 'Das PDF ist veraltet: Quelldateien wurden seit dem letzten Kompilieren geändert. Trotzdem herunterladen?', okText: 'Herunterladen' }))) return;
+  if (pid !== currentProjectId) return;
   const projectName = activeProjectRoot.split(/[\\/]/).pop() || 'dokument';
   const res = await fetch(withPid(`/api/pdf?path=${encodeURIComponent(p)}`));
-  if (!res.ok) return alert('PDF konnte nicht heruntergeladen werden.');
+  if (!res.ok) return notify('PDF konnte nicht heruntergeladen werden.');
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -819,7 +854,7 @@ els.downloadPdfBtn.addEventListener('click', async () => {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
-});
+}));
 
 let lastCompileResult = null; // für den Kontext des KI-Chats
 els.compileBtn.addEventListener('click', async () => {
@@ -998,9 +1033,9 @@ const menuCtx = {
     try {
       const own = (await api.listProjects()).localProjects.find((p) => p.id === getProjectId());
       if (own) projectsView.showCopyDialogFor(own.name);
-      else alert('Nur eigene Projekte können kopiert werden.');
+      else notify('Nur eigene Projekte können kopiert werden.', 'Hinweis');
     } catch (e) {
-      alert('Fehler: ' + e.message);
+      notify('Fehler: ' + e.message);
     }
   },
 };
@@ -1065,8 +1100,10 @@ registerAction('toggleAi', () => aiPanel.toggle());
 registerAction('toggleErrors', () => errorPanel.toggle());
 registerAction('toggleSearch', () => searchPanelApi.toggle());
 // Strg+F: Suchen/Ersetzen-Leiste unten im Editor, in beiden Scopes registriert
-// (greift also auch, wenn der Fokus gerade außerhalb des Editors liegt).
-registerAction('searchInFile', () => editorMgr.openSearch());
+// (greift also auch, wenn der Fokus gerade außerhalb des Editors liegt). Fokus im PDF: PDF-Suche (#294).
+registerAction('searchInFile', () => {
+  if (!document.activeElement?.closest('#pdf-pane') || !pdfSearch.open()) editorMgr.openSearch();
+});
 registerAction('searchInFileEditor', () => editorMgr.openSearch());
 registerAction('toggleHistory', () => historyView.toggle());
 registerAction('closeTab', () => closeActiveTab());
@@ -1103,15 +1140,17 @@ configureCollab({
     // Vom Dashboard aus selbst umbenannt/gelöscht: kein Dialog.
     if (projectsView.isVisible()) return projectLost();
     projectsView.show();
-    alert('Das Projekt wurde vom Eigentümer umbenannt, archiviert oder gelöscht. Deine Änderungen sind gespeichert.');
+    notify('Das Projekt wurde vom Eigentümer umbenannt, archiviert oder gelöscht. Deine Änderungen sind gespeichert.', 'Hinweis');
   },
 });
 let projectGoneNotice = null;
 // Offline = the banner, nothing else: alerts that only say "server unreachable" are dropped.
+const offlineNoise = (msg) =>
+  offlineBanner.isOffline() && /offline|nicht erreichbar|Failed to fetch/i.test(String(msg)) && !/noch nie geöffnet|offline-konflikt/.test(String(msg)); // those two must reach the user
+setMessageFilter(offlineNoise);
 const nativeAlert = window.alert.bind(window);
 window.alert = (msg) => {
-  if (offlineBanner.isOffline() && /offline|nicht erreichbar|Failed to fetch/i.test(String(msg)) && !/noch nie geöffnet|offline-konflikt/.test(String(msg))) return; // those two must reach the user
-  nativeAlert(msg);
+  if (!offlineNoise(msg)) nativeAlert(msg);
 };
 
 // Desktop app: the local proxy pings the server every 2 s; we ask it every 2 s (cheap, localhost)
@@ -1154,7 +1193,7 @@ async function openFromUrl() {
   u.searchParams.delete('open');
   history.replaceState(null, '', u.pathname + u.search + u.hash);
   const hit = await fetch('/api/desktop/resolve-open?path=' + encodeURIComponent(file)).then((r) => r.json()).catch(() => ({}));
-  if (!hit.projectId) return alert('Datei liegt nicht in einem LaTeX-IDE-Projekt: ' + file.split(/[\\/]/).pop());
+  if (!hit.projectId) return notify('Datei liegt nicht in einem LaTeX-IDE-Projekt: ' + file.split(/[\\/]/).pop(), 'Hinweis');
   await openProjectById(hit.projectId);
   await openFile(hit.rel);
 }
@@ -1255,7 +1294,7 @@ async function checkServerUpdate() {
         btn.disabled = true;
         try {
           await adminApi.requestUpdate();
-        } catch (e) { btn.disabled = false; return alert(e.message); }
+        } catch (e) { btn.disabled = false; return notify(e.message); }
         btn.remove();
         log.hidden = true;
         text.textContent = `Update auf ${target} angefordert, startet innerhalb einer Minute …`;
@@ -1303,12 +1342,12 @@ function showSecurityWarning(text) {
 async function checkDesktopUpdate() {
   const u = await fetch('/api/desktop/update').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!u || !u.available) return;
-  if (!confirm(`Update verfügbar – Version ${u.version} (installiert: ${u.current}).\n\nJetzt installieren? Die App wird dafür beendet.`)) return;
+  if (!(await askConfirm({ title: 'Update verfügbar', text: `Version ${u.version} (installiert: ${u.current}).\n\nJetzt installieren? Die App wird dafür beendet.`, okText: 'Installieren' }))) return;
   const csrf = document.cookie.match(/(?:^|; )csrfToken=([^;]*)/);
   const r = await fetch('/api/desktop/update/install', { method: 'POST', headers: csrf ? { 'X-CSRF-Token': decodeURIComponent(csrf[1]) } : {} }).catch(() => null);
   if (r?.ok) return;
   const msg = r && (await r.json().catch(() => null))?.error;
-  alert(msg || 'Update konnte nicht geladen werden. Später erneut versuchen.');
+  notify(msg || 'Update konnte nicht geladen werden. Später erneut versuchen.');
 }
 
 // Events of another project (this user's active project was switched in another window) are dropped.
@@ -1352,7 +1391,7 @@ connectWs(forThisProject({
     const readOnlyNow = msg.role === 'reviewer';
     if (msg.role === myRole) return;
     applyRole(msg.role); // applies synchronously when the role is given
-    alert(readOnlyNow ? 'Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt nur noch kommentieren.' : 'Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt bearbeiten.');
+    notify(readOnlyNow ? 'Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt nur noch kommentieren.' : 'Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt bearbeiten.', 'Hinweis');
   },
   saveFailed: (msg) => {
     showToast(
@@ -1393,7 +1432,7 @@ connectWs(forThisProject({
       const { projectId } = await shareApi.join(join);
       return openProjectById(projectId);
     } catch (e) {
-      alert(e.message);
+      notify(e.message);
     }
   }
   // Start und Login landen immer in der Projektübersicht, nicht im zuletzt aktiven Projekt.

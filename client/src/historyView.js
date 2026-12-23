@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
-import { api } from './api.js';
-import { askConfirm, askText } from './dialogs.js';
+import { api, getProjectId } from './api.js';
+import { askConfirm, askText, once, showMessage } from './dialogs.js';
 import { renderTree } from './fileTree.js';
 
 const TRIGGER_LABEL = { autosave: 'Autosave', compile: 'Kompilieren', autocompile: 'Auto-Kompilieren', restore: 'Wiederhergestellt', ai: 'KI-Assistent' };
@@ -42,6 +42,8 @@ function formatDateHeader(iso) {
 function formatTime(iso) {
   return new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
 }
+
+const notify = (text) => showMessage({ title: 'Fehler', text });
 
 export function setupHistoryView() {
   const view = document.getElementById('history-view');
@@ -185,7 +187,7 @@ export function setupHistoryView() {
           await api.addHistoryLabel(entry.id, name.trim());
           await refresh();
         } catch (err) {
-          alert('Label konnte nicht gesetzt werden: ' + err.message);
+          notify('Label konnte nicht gesetzt werden: ' + err.message);
         }
       });
       item.appendChild(labelBtn);
@@ -202,6 +204,18 @@ export function setupHistoryView() {
     return btn;
   }
 
+  const emptyTrash = once(async () => {
+    const pid = getProjectId();
+    const ok = await askConfirm({ title: 'Papierkorb leeren', text: 'Alle Dateien im Papierkorb werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.', okText: 'Endgültig löschen', danger: true });
+    if (!ok || pid !== getProjectId()) return;
+    try {
+      await api.emptyTrash();
+    } catch (e) {
+      notify('Papierkorb leeren fehlgeschlagen: ' + e.message);
+    }
+    await refresh();
+  });
+
   function renderTrash() {
     if (!trash.length) {
       const empty = document.createElement('div');
@@ -210,16 +224,7 @@ export function setupHistoryView() {
       listEl.appendChild(empty);
       return;
     }
-    listEl.appendChild(trashButton('Papierkorb leeren', 'danger', async () => {
-      const ok = await askConfirm({ title: 'Papierkorb leeren', text: 'Alle Dateien im Papierkorb werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.', okText: 'Endgültig löschen', danger: true });
-      if (!ok) return;
-      try {
-        await api.emptyTrash();
-      } catch (e) {
-        alert('Papierkorb leeren fehlgeschlagen: ' + e.message);
-      }
-      await refresh();
-    }));
+    listEl.appendChild(trashButton('Papierkorb leeren', 'danger', emptyTrash));
     for (const item of trash) {
       const row = document.createElement('div');
       row.className = 'history-item history-trash-item';
@@ -239,7 +244,7 @@ export function setupHistoryView() {
         try {
           await api.restoreTrash(item.id);
         } catch (e) {
-          alert('Wiederherstellen fehlgeschlagen: ' + e.message);
+          notify('Wiederherstellen fehlgeschlagen: ' + e.message);
         }
         await refresh();
       });
@@ -294,19 +299,29 @@ export function setupHistoryView() {
     }
   }
 
-  btnRestore.addEventListener('click', async () => {
+  btnRestore.addEventListener('click', once(async () => {
     if (!selectedFile || !selectedSnapshotId) return;
-    const question = hasPath(currentTree, selectedFile)
-      ? `"${selectedFile}" auf die gewählte Version zurücksetzen? Der aktuelle Stand bleibt im Verlauf erhalten.`
-      : `Gelöschte Datei "${selectedFile}" aus der gewählten Version wiederherstellen?`;
-    if (!confirm(question)) return;
+    const [file, id, pid] = [selectedFile, selectedSnapshotId, getProjectId()];
+    const question = hasPath(currentTree, file)
+      ? `"${file}" auf die gewählte Version zurücksetzen? Der aktuelle Stand bleibt im Verlauf erhalten.`
+      : `Gelöschte Datei "${file}" aus der gewählten Version wiederherstellen?`;
+    const ok = await askConfirm({ title: 'Version wiederherstellen', text: question, okText: 'Wiederherstellen', danger: true });
+    if (!ok || pid !== getProjectId()) return;
     try {
-      await api.restoreHistoryFile(selectedSnapshotId, selectedFile);
+      await api.restoreHistoryFile(id, file);
       await refresh();
       await loadDiff();
     } catch (e) {
-      alert('Wiederherstellen fehlgeschlagen: ' + e.message);
+      notify('Wiederherstellen fehlgeschlagen: ' + e.message);
     }
+  }));
+
+  // Esc wie bei den anderen Ansichten (#271): nur unverbraucht und ohne Dialog darüber.
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.defaultPrevented || !isVisible()) return;
+    if ([...document.querySelectorAll('.modal-backdrop')].some((b) => b.getClientRects().length)) return;
+    e.preventDefault();
+    hide();
   });
 
   btnOpen.addEventListener('click', show);

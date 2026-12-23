@@ -106,6 +106,62 @@ function movePath(root, relPath, targetDir, overwrite) {
   return toRel(root, dest);
 }
 
+// Copy within the project (#294), same guards as movePath; never follows links, never overwrites (uniqueDest),
+// internal/ignored names stay behind. checkSpace(bytes) throws before anything is written.
+// ponytail: synchronous on the main thread, as dirSize; go async if huge folders ever stall the server.
+function copyPath(root, relPath, targetDir, checkSpace = () => {}) {
+  const abs = resolveEntry(root, relPath);
+  assertUserPath(root, relPath);
+  if (!noLinks(root, abs)) throw new Error('Verknüpfungen werden nicht kopiert.');
+  const st = fs.lstatSync(abs, { throwIfNoEntry: false });
+  if (!st) throw new Error('Nicht gefunden.');
+  const destDirAbs = assertUserPath(root, targetDir || '', { allowRoot: true });
+  if (!noLinks(root, destDirAbs) || !fs.lstatSync(destDirAbs, { throwIfNoEntry: false })?.isDirectory()) {
+    throw new Error('Zielordner nicht gefunden.');
+  }
+  // sameEntry: also the folder spelled in another case on Windows/macOS
+  for (let d = destDirAbs; d.length > path.resolve(root).length; d = path.dirname(d)) {
+    if (sameEntry(d, abs)) throw new Error('Ein Ordner kann nicht in sich selbst oder einen eigenen Unterordner kopiert werden.');
+  }
+
+  // Read the whole source first: size for the quota, and the copy can't pick up itself.
+  const dirs = [];
+  const files = [];
+  let bytes = st.isFile() ? st.size : 0;
+  const walk = (rel) => {
+    for (const e of fs.readdirSync(path.join(abs, rel), { withFileTypes: true })) {
+      if (isIgnored(e.name) || e.name.toLowerCase().startsWith('.latex-ide')) continue;
+      const child = path.join(rel, e.name);
+      if (e.isDirectory()) {
+        dirs.push(child);
+        walk(child);
+      } else if (e.isFile()) {
+        files.push(child);
+        bytes += fs.statSync(path.join(abs, child)).size;
+      }
+    }
+  };
+  if (st.isDirectory()) walk('');
+
+  const dest = uniqueDest(destDirAbs, path.basename(abs));
+  assertUserPath(root, path.relative(root, dest));
+  assertNewNames(root, dest);
+  checkSpace(bytes);
+  if (!st.isDirectory()) {
+    fs.copyFileSync(abs, dest, fs.constants.COPYFILE_EXCL);
+    return toRel(root, dest);
+  }
+  fs.mkdirSync(dest); // throws if taken, so the cleanup below only ever removes our own folder
+  try {
+    for (const rel of dirs) fs.mkdirSync(path.join(dest, rel));
+    for (const rel of files) fs.copyFileSync(path.join(abs, rel), path.join(dest, rel), fs.constants.COPYFILE_EXCL);
+  } catch (e) {
+    fs.rmSync(dest, { recursive: true, force: true });
+    throw e;
+  }
+  return toRel(root, dest);
+}
+
 // trashPath for the UI: fs errors carry server paths, never pass them on.
 function toTrash(root, abs) {
   try {
@@ -251,4 +307,4 @@ function uploadFile(root, relDir, name, contentBase64, overwrite = false) {
   return toRel(root, dest);
 }
 
-module.exports = { createFolder, createFile, renamePath, movePath, deletePath, trashPath, purgeTrash, listTrash, restoreTrash, emptyTrash, noLinks, uploadFile };
+module.exports = { createFolder, createFile, renamePath, movePath, copyPath, deletePath, trashPath, purgeTrash, listTrash, restoreTrash, emptyTrash, noLinks, uploadFile };

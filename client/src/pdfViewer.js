@@ -10,7 +10,7 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = '/dist/pdf.worker.min.mjs';
 
 // R6: helle PDF-Spalte (#f4f5f6), weiße Seiten mit 12px Abstand, Toolbar mit
 // Seitennavigation, Seiten-Eingabefeld und Zoomstufen-Dropdown.
-export function createPdfViewer(container, toolbar, { onPdfDoubleClick } = {}) {
+export function createPdfViewer(container, toolbar, { onPdfDoubleClick, onChange } = {}) {
   let pdfDoc = null;
   let scale = 1.2;
   let zoomMode = 'fixed'; // 'fixed' | 'fit-width' | 'fit-page'
@@ -44,6 +44,7 @@ export function createPdfViewer(container, toolbar, { onPdfDoubleClick } = {}) {
     renderToken++; // laufendes renderAll auf dem zerstörten Dokument beendet sich still
     rendering = false;
     lastStable = null;
+    onChange?.();
     if (currentPath) load(currentPath);
   }
 
@@ -228,6 +229,7 @@ export function createPdfViewer(container, toolbar, { onPdfDoubleClick } = {}) {
     rendering = false;
     lastStable = captureScroll();
     updateLabels();
+    onChange?.(); // neue Seiten: Suchtreffer neu einzeichnen
   }
 
   function updateLabels() {
@@ -353,6 +355,7 @@ export function createPdfViewer(container, toolbar, { onPdfDoubleClick } = {}) {
     pageWrappers.clear();
     if (emptyEl && !emptyEl.parentNode) container.appendChild(emptyEl);
     updateLabels();
+    onChange?.();
   }
 
   // Fit modes follow the column width (window/splitter resize, column shown again).
@@ -410,5 +413,9 @@ export function createPdfViewer(container, toolbar, { onPdfDoubleClick } = {}) {
     goToPage,
     getPageCount,
     getCurrentPage,
+    getDocument: () => pdfDoc,
+    getPageElement: (n) => pageWrappers.get(n),
+    getScale: () => scale,
+    isNative: () => native,
   };
 }

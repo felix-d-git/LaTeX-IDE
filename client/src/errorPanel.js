@@ -146,7 +146,7 @@ export function setupErrorPanel({ onJumpTo, onExplain }) {
     try {
       await api.clearCache();
     } catch (e) {
-      alert('Cache leeren fehlgeschlagen: ' + e.message);
+      showMessage({ title: 'Fehler', text: 'Cache leeren fehlgeschlagen: ' + e.message });
     } finally {
       btnClearCache.disabled = false;
     }

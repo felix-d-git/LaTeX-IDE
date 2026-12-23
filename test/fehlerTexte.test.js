@@ -33,7 +33,6 @@ test('keine Fehlermeldung enthält den Datenpfad, root fehlt im Servermodus', as
     ['POST', '/api/tree/folder', { path: long }],
     ['POST', '/api/file/convert-utf8', { path: 'nix.tex' }],
     ['POST', '/api/history/restore', { id: 'x', file: 'a\u0000.tex' }],
-    ['GET', '/api/wordcount'],
   ]) {
     const r = await admin.call(method, url, body, pid);
     assert.ok(r.status >= 400, `${url}: ${r.status} ${r.text}`);
@@ -43,7 +42,10 @@ test('keine Fehlermeldung enthält den Datenpfad, root fehlt im Servermodus', as
   }
   assert.strictEqual(answers[0], 'Datei nicht gefunden.');
   assert.strictEqual(answers[4], 'Pfad liegt außerhalb des Projekts.');
-  assert.strictEqual(answers.at(-1), 'Datei nicht gefunden oder nicht lesbar.');
+  // Wortzahl braucht kein Kompilat mehr (#271); ohne Quelle bleibt die Meldung pfadfrei.
+  fs.rmSync(path.join(srv.dataDir, 'projects', created.projectId, 'main.tex'));
+  const count = await admin.call('GET', '/api/wordcount', undefined, pid);
+  assert.ok(count.status === 404 && !count.text.includes('main.tex'), count.text);
 
   // alte Clients: absoluter root beim Öffnen geht weiter
   const open = await admin.call('POST', '/api/projects/open', { root: path.join(srv.dataDir, 'projects', created.projectId) });
