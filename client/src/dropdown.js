@@ -115,6 +115,18 @@ function onKey(e) {
     e.stopPropagation();
     closeDropdown();
   }
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && current.menu.contains(document.activeElement)) {
+    e.preventDefault();
+    const items = [...document.activeElement.closest('.ui-dropdown').querySelectorAll(':scope > .ui-dropdown-item, :scope > .ui-dropend > .ui-dropdown-item')];
+    const step = e.key === 'ArrowDown' ? 1 : -1;
+    const from = items.indexOf(document.activeElement);
+    // ausgeblendete und deaktivierte Einträge nehmen keinen Fokus an → weiter
+    for (let n = 1; n < items.length; n++) {
+      const item = items[(from + step * n + items.length) % items.length];
+      item.focus();
+      if (document.activeElement === item) break;
+    }
+  }
 }
 
 export function closeDropdown() {

@@ -4,7 +4,7 @@ import { clearPdfThumbs } from './visualEditor.js';
 import { api, authApi, adminApi, shareApi, setProjectId, getProjectId, withPid } from './api.js';
 import { setupAuthView } from './authView.js';
 import { connectWs, wsSubscribe } from './wsClient.js';
-import { renderTree, resetTreeSelection } from './fileTree.js';
+import { renderTree, resetTreeSelection, treeRenamed } from './fileTree.js';
 import { createEditorManager } from './editor.js';
 import {
   configureCollab, setCollabUser, setCollabProject, openSession, closeAllSessions, openTexts, listConflicts, prewarm, trackPosition, unsavedTexts, reconnectSessions,
@@ -359,7 +359,7 @@ function closeTabs(paths) {
   renderTabbar();
   if (!active || !paths.includes(active)) return;
   const next = openOrder[Math.min(idx, openOrder.length - 1)];
-  if (next) openFile(next);
+  if (next) openFile(next, undefined, true);
   else {
     refreshTreeHighlight();
     if (outline) outline.render();
@@ -393,7 +393,8 @@ function scheduleOutlineRefresh() {
 }
 
 let openSeq = 0;
-async function openFile(path, line) {
+// keepTreeFocus: automatisch nachgeöffnet (Löschen/Umbenennen) → Tastaturfokus bleibt im Dateibaum
+async function openFile(path, line, keepTreeFocus) {
   const my = ++openSeq; // a slow earlier open must not override a later one
   const kind = fileKind(path);
   if (!openOrder.includes(path)) openOrder.push(path);
@@ -411,7 +412,9 @@ async function openFile(path, line) {
       return;
     }
     if (my !== openSeq || !openOrder.includes(path)) return; // superseded or tab closed meanwhile
+    const treeRow = keepTreeFocus && els.fileTree.contains(document.activeElement) ? document.activeElement : null;
     editorMgr.openFile(path);
+    treeRow?.focus();
     showPane('text');
   } else {
     previewMgr.openFile(path, kind);
@@ -469,7 +472,7 @@ function closeTabsUnder(relPath, to) {
   for (const p of affected) closeAnyTab(p);
   openOrder = openOrder.map((p) => (affected.includes(p) ? remap(p) : p));
   renderTabbar();
-  if (active && affected.includes(active)) openFile(remap(active));
+  if (active && affected.includes(active)) openFile(remap(active), undefined, true);
 }
 
 function createTreeFolder(parentPath) {
@@ -487,8 +490,10 @@ async function renameTreeNode(relPath, isDir, currentName) {
   if (!newName || newName === currentName || pid !== currentProjectId) return;
   try {
     await api.renamePath(relPath, newName);
+    const to = (relPath.includes('/') ? relPath.slice(0, relPath.lastIndexOf('/') + 1) : '') + newName;
+    treeRenamed(els.fileTree, relPath, to);
     await loadTree();
-    closeTabsUnder(relPath, (relPath.includes('/') ? relPath.slice(0, relPath.lastIndexOf('/') + 1) : '') + newName);
+    closeTabsUnder(relPath, to);
   } catch (e) {
     notify('Fehler beim Umbenennen: ' + e.message);
   }

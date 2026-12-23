@@ -38,7 +38,7 @@ function element() {
     fire(type, e = {}) { return Promise.all((listeners[type] || []).map((fn) => fn(e))); },
     appendChild(c) { this.children.push(c); return c; },
     append(...c) { this.children.push(...c); },
-    setAttribute() {}, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], focus() {},
+    setAttribute() {}, removeAttribute() {}, querySelector: () => null, querySelectorAll: () => [], focus() {}, contains: () => false,
     set innerHTML(v) { this.children.length = 0; },
   };
 }
@@ -120,7 +120,7 @@ test('Verlauf: Esc schließt nur ohne Dialog darüber; Abbruch der Rückfrage ä
 test('Baum-Menü: Duplizieren/Ausschneiden/Kopieren/Einfügen, für Reviewer ausgeblendet, je Projekt', async () => {
   let items;
   global.__menu = (i) => { items = i; };
-  const tree = await load('fileTree.js', { './dropdown.js': 'export const openDropdownAt = (x, y, items) => globalThis.__menu(items);' });
+  const tree = await load('fileTree.js', { './dropdown.js': 'export const openDropdownAt = (x, y, items) => (globalThis.__menu(items), { addEventListener() {} });' });
   const rows = [];
   global.document = { createElement: () => { const e = element(); rows.push(e); return e; }, createElementNS: () => element(), body: element() };
   const container = element();

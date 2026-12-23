@@ -114,30 +114,30 @@
       <!-- R4: Icon-Rail, 40px fest -->
       <nav id="rail">
         <div id="rail-tabs">
-          <button id="btn-rail-files" class="rail-tab is-active" data-pane="pane-files" data-tip="Dateibaum">
+          <button id="btn-rail-files" class="rail-tab is-active" data-pane="pane-files" data-tip="Dateibaum" aria-label="Dateibaum">
             <svg class="ui-icon"><use href="#i-file"></use></svg>
           </button>
-          <button id="btn-search" class="rail-tab" data-pane="search-panel" data-tip="Projektsuche">
+          <button id="btn-search" class="rail-tab" data-pane="search-panel" data-tip="Projektsuche" aria-label="Projektsuche">
             <svg class="ui-icon"><use href="#i-search"></use></svg>
           </button>
-          <button id="btn-review" class="rail-tab" data-pane="review-panel" data-tip="Review">
+          <button id="btn-review" class="rail-tab" data-pane="review-panel" data-tip="Review" aria-label="Review">
             <svg class="ui-icon"><use href="#i-review"></use></svg>
           </button>
-          <button id="btn-comments" class="rail-tab" data-pane="comments-panel" data-tip="Kommentare">
+          <button id="btn-comments" class="rail-tab" data-pane="comments-panel" data-tip="Kommentare" aria-label="Kommentare">
             <svg class="ui-icon"><use href="#i-comment"></use></svg>
           </button>
-          <button id="btn-ai" class="rail-tab" data-pane="ai-panel" data-tip="KI-Assistent (Strg+Alt+I)">
+          <button id="btn-ai" class="rail-tab" data-pane="ai-panel" data-tip="KI-Assistent (Strg+Alt+I)" aria-label="KI-Assistent (Strg+Alt+I)">
             <svg class="ui-icon"><use href="#i-robot"></use></svg>
           </button>
         </div>
         <div id="rail-footer">
-          <button id="btn-help" class="rail-tab" data-tip="Hilfe & Einführung">
+          <button id="btn-help" class="rail-tab" data-tip="Hilfe & Einführung" aria-label="Hilfe & Einführung">
             <svg class="ui-icon"><use href="#i-help"></use></svg>
           </button>
-          <button id="btn-settings" class="rail-tab" data-tip="Einstellungen">
+          <button id="btn-settings" class="rail-tab" data-tip="Einstellungen" aria-label="Einstellungen">
             <svg class="ui-icon"><use href="#i-settings"></use></svg>
           </button>
-          <button id="btn-profile" class="rail-tab" data-tip="Profil">
+          <button id="btn-profile" class="rail-tab" data-tip="Profil" aria-label="Profil">
             <svg class="ui-icon"><use href="#i-user"></use></svg>
           </button>
         </div>
@@ -153,16 +153,16 @@
               <h4 class="title">File tree</h4>
             </button>
             <div id="file-tree-actions">
-              <button id="btn-tree-new-file" title="Neue Datei" class="write-action">
+              <button id="btn-tree-new-file" title="Neue Datei" aria-label="Neue Datei" class="write-action">
                 <svg class="ui-icon"><use href="#i-note-add"></use></svg>
               </button>
-              <button id="btn-tree-new-folder" title="Neuer Ordner" class="write-action">
+              <button id="btn-tree-new-folder" title="Neuer Ordner" aria-label="Neuer Ordner" class="write-action">
                 <svg class="ui-icon"><use href="#i-folder-add"></use></svg>
               </button>
-              <button id="btn-tree-upload" title="Datei hochladen" class="write-action">
+              <button id="btn-tree-upload" title="Datei hochladen" aria-label="Datei hochladen" class="write-action">
                 <svg class="ui-icon"><use href="#i-upload"></use></svg>
               </button>
-              <button id="btn-tree-close" title="Panel schließen">
+              <button id="btn-tree-close" title="Panel schließen" aria-label="Panel schließen">
                 <svg class="ui-icon"><use href="#i-close"></use></svg>
               </button>
             </div>
@@ -183,7 +183,7 @@
         <div id="search-panel" class="rail-pane hidden">
           <div class="rail-panel-header">
             <strong>Projektsuche</strong>
-            <button id="btn-close-search" class="panel-close" title="Schließen">
+            <button id="btn-close-search" class="panel-close" title="Schließen" aria-label="Schließen">
               <svg class="ui-icon"><use href="#i-close"></use></svg>
             </button>
           </div>
@@ -206,7 +206,7 @@
         <div id="review-panel" class="rail-pane hidden">
           <div class="rail-panel-header">
             <strong>Review <span id="review-file-label"></span></strong>
-            <button id="btn-close-review" class="panel-close" title="Schließen">
+            <button id="btn-close-review" class="panel-close" title="Schließen" aria-label="Schließen">
               <svg class="ui-icon"><use href="#i-close"></use></svg>
             </button>
           </div>
@@ -223,7 +223,7 @@
         <div id="comments-panel" class="rail-pane hidden">
           <div class="rail-panel-header">
             <strong>Kommentare <span id="comments-file-label"></span></strong>
-            <button id="btn-close-comments" class="panel-close" title="Schließen">
+            <button id="btn-close-comments" class="panel-close" title="Schließen" aria-label="Schließen">
               <svg class="ui-icon"><use href="#i-close"></use></svg>
             </button>
           </div>
@@ -238,8 +238,8 @@
           <div class="rail-panel-header">
             <strong>KI-Assistent</strong>
             <select id="ai-mode" autocomplete="off" title="Fragen: nur lesen · Vorschlagen: Vorschläge zum Annehmen · Agent: ändert selbst (nachverfolgt)"></select>
-            <button id="ai-new" class="panel-close" title="Neuer Chat">+</button>
-            <button id="btn-close-ai" class="panel-close" title="Schließen">
+            <button id="ai-new" class="panel-close" title="Neuer Chat" aria-label="Neuer Chat">+</button>
+            <button id="btn-close-ai" class="panel-close" title="Schließen" aria-label="Schließen">
               <svg class="ui-icon"><use href="#i-close"></use></svg>
             </button>
           </div>
@@ -299,25 +299,25 @@
                 <svg class="ui-icon"><use href="#i-bug"></use></svg>
                 <span id="error-badge" class="badge hidden">0</span>
               </button>
-              <button id="btn-download-pdf" title="Kompiliertes PDF herunterladen">
+              <button id="btn-download-pdf" title="Kompiliertes PDF herunterladen" aria-label="Kompiliertes PDF herunterladen">
                 <svg class="ui-icon"><use href="#i-download"></use></svg>
               </button>
               <button id="btn-close-errors" class="back-to-pdf hidden">Back to PDF</button>
             </div>
             <div class="toolbar-pdf-right">
               <div id="toolbar-pdf-controls">
-                <button id="pdf-prev" class="icon-btn" title="Vorherige Seite">
+                <button id="pdf-prev" class="icon-btn" title="Vorherige Seite" aria-label="Vorherige Seite">
                   <svg class="ui-icon"><use href="#i-chevron-left"></use></svg>
                 </button>
-                <button id="pdf-next" class="icon-btn" title="Nächste Seite">
+                <button id="pdf-next" class="icon-btn" title="Nächste Seite" aria-label="Nächste Seite">
                   <svg class="ui-icon"><use href="#i-chevron-right"></use></svg>
                 </button>
                 <input id="pdf-page-input" class="page-input" value="1" aria-label="Seite" />
                 <span id="pdf-page-label">–/–</span>
-                <button id="pdf-zoom-out" class="icon-btn" title="Verkleinern">
+                <button id="pdf-zoom-out" class="icon-btn" title="Verkleinern" aria-label="Verkleinern">
                   <svg class="ui-icon"><use href="#i-zoom-out"></use></svg>
                 </button>
-                <button id="pdf-zoom-in" class="icon-btn" title="Vergrößern">
+                <button id="pdf-zoom-in" class="icon-btn" title="Vergrößern" aria-label="Vergrößern">
                   <svg class="ui-icon"><use href="#i-zoom-in"></use></svg>
                 </button>
                 <button id="pdf-zoom-level" class="zoom-select" aria-expanded="false" title="Zoomstufe">100%</button>
@@ -340,10 +340,10 @@
 
           <!-- R1: SyncTeX als schwebende Pille auf dem Editor/PDF-Resizer -->
           <div id="sync-bar">
-            <button id="btn-sync-to-pdf" title="Cursor-Position im PDF anzeigen (Code → PDF)">
+            <button id="btn-sync-to-pdf" title="Cursor-Position im PDF anzeigen (Code → PDF)" aria-label="Cursor-Position im PDF anzeigen (Code → PDF)">
               <svg class="ui-icon"><use href="#i-sync-right"></use></svg>
             </button>
-            <button id="btn-sync-to-code" title="Zuletzt im PDF angeklickte Stelle im Code anzeigen (PDF → Code)">
+            <button id="btn-sync-to-code" title="Zuletzt im PDF angeklickte Stelle im Code anzeigen (PDF → Code)" aria-label="Zuletzt im PDF angeklickte Stelle im Code anzeigen (PDF → Code)">
               <svg class="ui-icon"><use href="#i-sync-left"></use></svg>
             </button>
           </div>
@@ -444,9 +444,9 @@
               <thead>
                 <tr>
                   <th class="c-select"><input type="checkbox" id="projects-select-all" aria-label="Alle auswählen" /></th>
-                  <th data-sort="name" class="sortable">Titel<span class="sort-arrow"></span></th>
+                  <th data-sort="name" class="sortable" aria-sort="none"><button type="button">Titel<span class="sort-arrow" aria-hidden="true"></span></button></th>
                   <th>Eigentümer</th>
-                  <th data-sort="lastModified" class="sortable">Zuletzt geändert<span class="sort-arrow"></span></th>
+                  <th data-sort="lastModified" class="sortable" aria-sort="descending"><button type="button">Zuletzt geändert<span class="sort-arrow" aria-hidden="true"></span></button></th>
                   <th>Aktionen</th>
                 </tr>
               </thead>
@@ -466,7 +466,7 @@
       <div class="dialog-box" style="max-width:500px">
         <div class="dialog-header">
           <h3>Kommentar hinzufügen</h3>
-          <button id="btn-cancel-comment" class="dialog-close" title="Schließen">
+          <button id="btn-cancel-comment" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -486,7 +486,7 @@
       <div class="dialog-box" style="max-width:760px">
         <div class="dialog-header">
           <h3>Tastenkürzel</h3>
-          <button id="btn-close-hotkeys" class="dialog-close" title="Schließen">
+          <button id="btn-close-hotkeys" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -510,7 +510,7 @@
       <div class="dialog-box modal-lg">
         <div class="dialog-header">
           <h3>Hotkeys</h3>
-          <button id="btn-close-shortcuts" class="dialog-close" title="Schließen">
+          <button id="btn-close-shortcuts" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -523,7 +523,7 @@
       <div class="dialog-box" style="max-width:560px">
         <div class="dialog-header">
           <h3>Projekt öffnen</h3>
-          <button id="btn-cancel-open" class="dialog-close" title="Schließen">
+          <button id="btn-cancel-open" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -543,7 +543,7 @@
       <div class="dialog-box" style="max-width:560px">
         <div class="dialog-header">
           <h3>Freigabe</h3>
-          <button id="btn-close-share" class="dialog-close" title="Schließen">
+          <button id="btn-close-share" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -571,7 +571,7 @@
       <div class="dialog-box modal-lg">
         <div class="dialog-header">
           <h3>Settings</h3>
-          <button id="btn-close-settings" class="dialog-close" title="Schließen">
+          <button id="btn-close-settings" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -596,7 +596,7 @@
       <div class="dialog-box" style="max-width:860px">
         <div class="dialog-header">
           <h3>Server-Verwaltung</h3>
-          <button id="btn-close-admin" class="dialog-close" title="Schließen">
+          <button id="btn-close-admin" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -618,7 +618,7 @@
       <div class="dialog-box" style="max-width:640px">
         <div class="dialog-header">
           <h3>Profil</h3>
-          <button id="btn-close-profile" class="dialog-close" title="Schließen">
+          <button id="btn-close-profile" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -631,7 +631,7 @@
       <div class="dialog-box modal-lg">
         <div class="dialog-header">
           <h3>Hilfe &amp; Einführung</h3>
-          <button id="btn-close-help" class="dialog-close" title="Schließen">
+          <button id="btn-close-help" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -668,7 +668,7 @@
       <div class="dialog-box" style="max-width:700px">
         <div class="dialog-header">
           <h3>Add files</h3>
-          <button id="btn-close-new-file" class="dialog-close" title="Schließen">
+          <button id="btn-close-new-file" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -690,7 +690,7 @@
       <div class="dialog-box" style="max-width:500px">
         <div class="dialog-header">
           <h3>New folder</h3>
-          <button id="btn-close-new-folder" class="dialog-close" title="Schließen">
+          <button id="btn-close-new-folder" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -709,7 +709,7 @@
       <div class="dialog-box" style="max-width:500px">
         <div class="dialog-header">
           <h3>Copy project</h3>
-          <button id="btn-close-copy-project" class="dialog-close" title="Schließen">
+          <button id="btn-close-copy-project" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -728,7 +728,7 @@
       <div class="dialog-box" style="max-width:440px">
         <div class="dialog-header">
           <h3>Word count</h3>
-          <button id="btn-close-word-count" class="dialog-close" title="Schließen">
+          <button id="btn-close-word-count" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -743,7 +743,7 @@
       <div class="dialog-box" style="max-width:500px">
         <div class="dialog-header">
           <h3>Datei existiert bereits</h3>
-          <button id="btn-upload-conflict-close" class="dialog-close" title="Schließen">
+          <button id="btn-upload-conflict-close" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -765,7 +765,7 @@
     <div class="dialog-box">
       <div class="dialog-header">
         <h3 id="app-dialog-title"></h3>
-        <button type="button" id="app-dialog-close" class="dialog-close" title="Schließen">
+        <button type="button" id="app-dialog-close" class="dialog-close" title="Schließen" aria-label="Schließen">
           <svg class="ui-icon"><use href="#i-close"></use></svg>
         </button>
       </div>

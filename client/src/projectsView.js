@@ -150,6 +150,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
     sortHeaders.forEach((th) => {
       const arrow = th.querySelector('.sort-arrow');
       arrow.textContent = th.dataset.sort === sortKey ? (sortDir === 1 ? ' ▲' : ' ▼') : '';
+      th.setAttribute('aria-sort', th.dataset.sort !== sortKey ? 'none' : sortDir === 1 ? 'ascending' : 'descending');
     });
   }
 
