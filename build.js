@@ -30,7 +30,20 @@ function copyFromNodeModules() {
   }
 }
 
+// codemirror-emacs registriert seine Befehle (yank, killLine …) in einem als @__PURE__ markierten
+// Aufruf; esbuild strich ihn, im Bundle taten die Emacs-Tasten dann nichts.
+const keepEmacsCommands = {
+  name: 'keep-emacs-commands',
+  setup(build) {
+    build.onLoad({ filter: /codemirror-emacs[\\/]dist[\\/]index\.js$/ }, async ({ path: file }) => ({
+      contents: (await fs.promises.readFile(file, 'utf8')).replaceAll('/*@__PURE__*/EmacsHandler.', 'EmacsHandler.'),
+      loader: 'js',
+    }));
+  },
+};
+
 const options = {
+  plugins: [keepEmacsCommands],
   entryPoints: [path.join(__dirname, 'client', 'src', 'main.js')],
   bundle: true,
   outfile: path.join(outDir, 'bundle.js'),
