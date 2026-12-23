@@ -19,9 +19,9 @@ register(
 );
 const SRC = path.join(__dirname, '..', 'client', 'src');
 const load = (file) => import(pathToFileURL(path.join(SRC, file)).href);
-// Gebündelt laden; `extra` exportiert zusätzlich eine modulinterne Funktion.
-async function bundle(file, extra = '') {
-  const r = await esbuild.build({ stdin: { contents: fs.readFileSync(path.join(SRC, file), 'utf8') + extra, resolveDir: SRC }, bundle: true, format: 'esm', write: false, logLevel: 'silent' });
+// Gebündelt laden (Module mit npm-Importen).
+async function bundle(file) {
+  const r = await esbuild.build({ stdin: { contents: fs.readFileSync(path.join(SRC, file), 'utf8'), resolveDir: SRC }, bundle: true, format: 'esm', write: false, logLevel: 'silent' });
   return import('data:text/javascript,' + encodeURIComponent(r.outputFiles[0].text));
 }
 
@@ -41,7 +41,7 @@ test('fileKind: Vorschauart nach Endung', async () => {
 });
 
 test('Gliederung: Ebenen, Zeilen, verschachtelte Titel, keine Kommentare', async () => {
-  const { parseOutline } = await bundle('outline.js', '\nexport { parseOutline };');
+  const { parseOutline } = await load('outline.js');
   const doc = ['\\chapter{Eins}', '% \\section{aus}', '  \\section*[kurz]{Ein \\emph{wichtiger} Teil}', '\\subsection{}', 'Text \\section{mitten}'].join('\n');
   assert.deepStrictEqual(parseOutline(doc), [
     { level: 1, title: 'Eins', line: 1 },
