@@ -12,6 +12,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { fileArg } = require('./lib/args');
 const mcpStdio = require('./lib/mcpStdio');
+const { createSaver, guardQuit } = require('./lib/quit');
 const { WEB_PREFERENCES, isOwnOrigin, externalTarget } = require('./lib/security');
 
 const ROOT = path.join(__dirname, '..');
@@ -30,6 +31,7 @@ const REMOTE = String(process.env.REMOTE_URL || readServerJson().remoteUrl || ''
 
 let win = null;
 let server = null; // exports of server/desktop.js (nur mit Server)
+let save = null; // nur ohne Server: offene Eingaben auf die Platte, false = Nutzer will nicht beenden
 let quitting = false;
 let pendingFile = fileArg(process.argv.slice(1), process.cwd());
 
@@ -93,10 +95,21 @@ async function startServer() {
   } else {
     process.env.LOCAL_MODE = '1';
     process.env.DATA_DIR = DATA;
-    require(path.join(ROOT, 'server', 'index.js'));
+    const { flushAll } = require(path.join(ROOT, 'server', 'index.js'));
+    save = createSaver({ flush: flushAll, confirm: confirmUnsaved });
+    guardQuit(app, save, () => !quitting);
   }
   await waitFor(portOpen);
   return waitFor(() => launchKey.read(DATA));
+}
+
+async function confirmUnsaved(failed) {
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['Nicht beenden', 'Trotzdem beenden'], defaultId: 0, cancelId: 0, noLink: true,
+    message: 'Nicht alle Änderungen konnten gespeichert werden.',
+    detail: `${failed.join('\n')}\n\nBeim Beenden gehen diese Änderungen verloren.`,
+  });
+  return response === 1;
 }
 
 // Lokale MCP-Server (stdio, #126): Konfiguration nur in DATA, Zugriff nur über feste Operationen aus dem eigenen Fenster.
@@ -157,7 +170,15 @@ async function start() {
 // Fenster schließen: erst alle lokalen Änderungen zum Server, dann komplett beenden (kein Tray, kein Hintergrundprozess).
 // Offline/Fehler: Änderungen bleiben lokal und werden beim nächsten Start abgeglichen, nichts geht verloren.
 async function onClose(e) {
-  if (quitting || !server) return;
+  if (quitting) return;
+  if (!server) {
+    // Lokalmodus: über before-quit speichern, solange das Fenster noch da ist (#279).
+    if (save) {
+      e.preventDefault();
+      app.quit();
+    }
+    return;
+  }
   e.preventDefault();
   quitting = true;
   const prog = new BrowserWindow({ width: 420, height: 160, parent: win, modal: true, frame: false, resizable: false, show: false, webPreferences: { ...WEB_PREFERENCES, preload: undefined } });
@@ -192,6 +213,7 @@ async function checkGithubUpdate() {
   if (!newer || !rel.windows) return;
   const { response } = await dialog.showMessageBox(win, { type: 'question', buttons: ['Jetzt aktualisieren', 'Später'], message: `Version ${rel.version} ist verfügbar.` });
   if (response !== 0) return;
+  if (save && !(await save())) return;
   const buf = await githubDownload(rel, 'windows', fetch);
   const exe = path.join(os.tmpdir(), `LatexIDE-Setup-${rel.version}.exe`);
   fs.writeFileSync(exe, buf);
