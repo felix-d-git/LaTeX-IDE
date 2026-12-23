@@ -172,7 +172,7 @@ test('Dashboard: ⋮-Menü bietet genau die Aktionen der Zeile, geteilte Projekt
     row.children[4].children.at(-1).click();
     return global.menus.at(-1);
   };
-  assert.deepStrictEqual(menuOf('Eigen').map((i) => i.label), ['Öffnen', 'Umbenennen', 'Kopieren', 'Download .zip', 'Download PDF', 'Archivieren', 'In Papierkorb', 'Labels']);
+  assert.deepStrictEqual(menuOf('Eigen').map((i) => i.label), ['Öffnen', 'Umbenennen', 'Kopieren', 'Als .zip herunterladen', 'PDF herunterladen', 'Archivieren', 'In Papierkorb', 'Labels']);
   for (const name of ['Lesen', 'Kommentar']) assert.deepStrictEqual(menuOf(name).map((i) => i.label), ['Öffnen', 'Labels'], name);
   menuOf('Lesen')[0].onClick();
   assert.deepStrictEqual(global.opened, ['p2']);

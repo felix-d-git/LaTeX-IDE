@@ -45,6 +45,7 @@ import { askConfirm, askText, once, setMessageFilter, showMessage } from './dial
 import { setupPdfSearch } from './pdfSearch.js';
 import { parsePage } from './pdfZoom.js';
 import { offlineBanner } from './offlineBanner.js';
+import { isOfflineNoise } from './offlineNoise.js';
 
 let isDesktop = false; // set once /api/desktop/info answers
 
@@ -198,7 +199,7 @@ async function insertDroppedImages(files, pos) {
       );
     }
   } catch (e) {
-    notify('Fehler beim Hochladen: ' + e.message);
+    notify(t`Fehler beim Hochladen: ${e.message}`);
   }
   await loadTree();
   if (!blocks.length || editorMgr.getActivePath() !== path) return;
@@ -212,7 +213,7 @@ async function insertDroppedImages(files, pos) {
   view.focus();
 }
 
-const notify = (text, title = 'Fehler') => showMessage({ title, text });
+const notify = (text, title = t('Fehler')) => showMessage({ title, text });
 
 const previewMgr = createPreviewManager(els.previewContainer);
 
@@ -256,8 +257,8 @@ zoomBtn.addEventListener('click', (e) => {
   if (isDropdownOpenFor(zoomBtn)) return closeDropdown();
   const mode = pdfViewer.getZoomMode();
   const items = [
-    { label: 'An Breite anpassen', checked: mode === 'fit-width', onClick: () => pdfViewer.setZoom('fit-width') },
-    { label: 'Ganze Seite', checked: mode === 'fit-page', onClick: () => pdfViewer.setZoom('fit-page') },
+    { label: t('An Breite anpassen'), checked: mode === 'fit-width', onClick: () => pdfViewer.setZoom('fit-width') },
+    { label: t('Ganze Seite'), checked: mode === 'fit-page', onClick: () => pdfViewer.setZoom('fit-page') },
     { type: 'divider' },
     ...ZOOM_LEVELS.map((z) => ({
       label: `${Math.round(z * 100)}%`,
@@ -333,7 +334,7 @@ function renderTabbar() {
     const close = document.createElement('button');
     close.type = 'button';
     close.className = 'tab-close';
-    close.title = 'Tab schließen';
+    close.title = t('Tab schließen');
     close.innerHTML = '<svg class="ui-icon"><use href="#i-close"></use></svg>';
     close.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -412,7 +413,7 @@ async function openFile(path, line, { keepView = false } = {}) {
       if (e.status === 415) return openLegacyFile(path, e.data && e.data.error);
       openOrder = openOrder.filter((p) => p !== path);
       renderTabbar();
-      notify(`Datei kann nicht geöffnet werden: ${path}\n${e.message}`);
+      notify(t`Datei kann nicht geöffnet werden: ${path}\n${e.message}`);
       return;
     }
     if (my !== openSeq || !openOrder.includes(path)) return; // superseded or tab closed meanwhile
@@ -443,18 +444,18 @@ async function openLegacyFile(path, message) {
   } catch (e) {
     openOrder = openOrder.filter((p) => p !== path);
     renderTabbar();
-    notify(`Datei kann nicht geöffnet werden: ${path}\n${e.message}`);
+    notify(t`Datei kann nicht geöffnet werden: ${path}\n${e.message}`);
     return;
   }
   editorMgr.closeTab(path);
   previewMgr.openFile(path, 'legacy', {
-    message: message || 'Datei ist nicht UTF-8-kodiert.',
+    message: message ? tServer(message) : t('Datei ist nicht UTF-8-kodiert.'),
     content: file.content,
     onConvert: async () => {
       try {
         await api.convertUtf8(path);
       } catch (e) {
-        notify(`Umwandeln fehlgeschlagen: ${e.message}`);
+        notify(t`Umwandeln fehlgeschlagen: ${e.message}`);
         return;
       }
       previewMgr.closeTab(path);
@@ -490,7 +491,7 @@ function createTreeFile(parentPath) {
 // Nach jeder Rückfrage: Gehört sie noch zu diesem Projekt? Sonst träfe die Aktion gleichnamige Pfade im neuen.
 async function renameTreeNode(relPath, isDir, currentName) {
   const pid = currentProjectId;
-  const newName = await askText({ title: 'Umbenennen', label: 'Neuer Name:', value: currentName, okText: 'Umbenennen' });
+  const newName = await askText({ title: t('Umbenennen'), label: t('Neuer Name:'), value: currentName, okText: t('Umbenennen') });
   if (!newName || newName === currentName || pid !== currentProjectId) return;
   try {
     await api.renamePath(relPath, newName);
@@ -499,28 +500,28 @@ async function renameTreeNode(relPath, isDir, currentName) {
     await loadTree();
     closeTabsUnder(relPath, to);
   } catch (e) {
-    notify('Fehler beim Umbenennen: ' + e.message);
+    notify(t`Fehler beim Umbenennen: ${e.message}`);
   }
 }
 
 const deleteTreeNode = once(async (relPath, isDir) => {
   const pid = currentProjectId;
-  const label = isDir ? 'Den Ordner (inkl. Inhalt)' : 'Die Datei';
-  const ok = await askConfirm({ title: 'Löschen', text: `${label} "${relPath}" wirklich löschen?`, okText: 'Löschen', danger: true });
+  const text = isDir ? t`Den Ordner (inkl. Inhalt) "${relPath}" wirklich löschen?` : t`Die Datei "${relPath}" wirklich löschen?`;
+  const ok = await askConfirm({ title: t('Löschen'), text, okText: t('Löschen'), danger: true });
   if (!ok || pid !== currentProjectId) return;
   try {
     await api.deletePath(relPath);
     closeTabsUnder(relPath);
     await loadTree();
   } catch (e) {
-    notify('Fehler beim Löschen: ' + e.message);
+    notify(t`Fehler beim Löschen: ${e.message}`);
   }
 });
 
 const deleteTreeNodes = once(async (paths) => {
   const pid = currentProjectId;
-  const names = paths.length > 15 ? [...paths.slice(0, 15), `… und ${paths.length - 15} weitere`] : paths;
-  const ok = await askConfirm({ title: 'Löschen', text: `${paths.length} Einträge (Ordner inkl. Inhalt) wirklich löschen?\n\n${names.join('\n')}`, okText: 'Löschen', danger: true });
+  const names = paths.length > 15 ? [...paths.slice(0, 15), t`… und ${paths.length - 15} weitere`] : paths;
+  const ok = await askConfirm({ title: t('Löschen'), text: t`${paths.length} Einträge (Ordner inkl. Inhalt) wirklich löschen?\n\n${names.join('\n')}`, okText: t('Löschen'), danger: true });
   if (!ok || pid !== currentProjectId) return false;
   try {
     for (const p of paths) {
@@ -528,7 +529,7 @@ const deleteTreeNodes = once(async (paths) => {
       closeTabsUnder(p);
     }
   } catch (e) {
-    notify('Fehler beim Löschen: ' + e.message);
+    notify(t`Fehler beim Löschen: ${e.message}`);
   }
   await loadTree();
   return true;
@@ -541,9 +542,9 @@ const moveTreeNode = once(async (sourcePath, targetDir) => {
     if (result.conflict) {
       const name = sourcePath.split('/').pop();
       const question = result.isDir
-        ? `Der Ordner "${name}" existiert bereits im Zielordner und wird vollständig ersetzt. Sein bisheriger Inhalt bleibt 30 Tage im Papierkorb des Projekts auf dem Server. Ersetzen?`
-        : `"${name}" existiert bereits im Zielordner. Überschreiben?`;
-      const ok = await askConfirm({ title: 'Ersetzen', text: question, okText: result.isDir ? 'Ersetzen' : 'Überschreiben', danger: true });
+        ? t`Der Ordner "${name}" existiert bereits im Zielordner und wird vollständig ersetzt. Sein bisheriger Inhalt bleibt 30 Tage im Papierkorb des Projekts auf dem Server. Ersetzen?`
+        : t`"${name}" existiert bereits im Zielordner. Überschreiben?`;
+      const ok = await askConfirm({ title: t('Ersetzen'), text: question, okText: result.isDir ? t('Ersetzen') : t('Überschreiben'), danger: true });
       if (!ok || pid !== currentProjectId) return false;
       result = await api.movePath(sourcePath, targetDir, true);
     }
@@ -551,7 +552,7 @@ const moveTreeNode = once(async (sourcePath, targetDir) => {
     closeTabsUnder(sourcePath, (targetDir ? targetDir.replace(/\/$/, '') + '/' : '') + sourcePath.split('/').pop());
     return true;
   } catch (e) {
-    notify('Fehler beim Verschieben: ' + e.message);
+    notify(t`Fehler beim Verschieben: ${e.message}`);
     return false;
   }
 });
@@ -561,7 +562,7 @@ const copyTreeNode = once(async (sourcePath, targetDir) => {
     await api.copyPath(sourcePath, targetDir);
     await loadTree();
   } catch (e) {
-    notify('Fehler beim Kopieren: ' + e.message);
+    notify(t`Fehler beim Kopieren: ${e.message}`);
   }
 });
 
@@ -621,7 +622,7 @@ async function uploadDroppedFiles(targetDir, entries) {
     }
     await loadTree();
   } catch (e) {
-    notify('Fehler beim Hochladen: ' + e.message);
+    notify(t`Fehler beim Hochladen: ${e.message}`);
   }
 }
 
@@ -648,7 +649,7 @@ async function setMainFile(path) {
   try {
     await api.setMainFile(path);
   } catch (e) {
-    notify(`Hauptdatei nicht geändert: ${e.message}`);
+    notify(t`Hauptdatei nicht geändert: ${e.message}`);
     return;
   }
   mainFile = path;
@@ -744,8 +745,8 @@ function showProjectGone() {
   const bar = document.createElement('div');
   bar.id = 'project-switched';
   bar.setAttribute('role', 'alert');
-  bar.appendChild(Object.assign(document.createElement('span'), { textContent: 'Dieses Projekt ist nicht mehr verfügbar (verschoben, archiviert, gelöscht oder Zugriff entzogen).' }));
-  const home = Object.assign(document.createElement('button'), { textContent: 'Zur Übersicht' });
+  bar.appendChild(Object.assign(document.createElement('span'), { textContent: t('Dieses Projekt ist nicht mehr verfügbar (verschoben, archiviert, gelöscht oder Zugriff entzogen).') }));
+  const home = Object.assign(document.createElement('button'), { textContent: t('Zur Übersicht') });
   home.addEventListener('click', () => {
     bar.remove();
     projectsView.show();
@@ -775,7 +776,7 @@ function dropProject() {
 // Access revoked or project gone: offer what may not be saved, then drop it.
 function projectLost() {
   if (!currentProjectId) return;
-  for (const { path, text } of unsavedTexts()) offerText(`"${path}" ist nicht mehr verfügbar. Dein möglicherweise nicht gespeicherter Stand zum Kopieren:`, text);
+  for (const { path, text } of unsavedTexts()) offerText(t`"${path}" ist nicht mehr verfügbar. Dein möglicherweise nicht gespeicherter Stand zum Kopieren:`, text);
   if (!projectsView.isVisible()) showProjectGone();
   dropProject();
 }
@@ -798,7 +799,7 @@ async function applyRole(known) {
   const reviewMode = storedReviewMode(getProjectId(), role);
   document.getElementById('review-mode-select').value = reviewMode;
   setReviewingMode(reviewMode === 'reviewing');
-  els.activeProjectLabel.title = { reviewer: 'Nur kommentieren', viewer: 'Nur lesen' }[role] || '';
+  els.activeProjectLabel.title = { reviewer: t('Nur kommentieren'), viewer: t('Nur lesen') }[role] || '';
   if (promoted) reconnectSessions();
   if (reviewPanel && reviewPanel.isOpen()) reviewPanel.render();
   if (commentsPanel && commentsPanel.isOpen()) commentsPanel.renderList();
@@ -811,7 +812,7 @@ async function openProjectById(projectId) {
     await loadProject(result.projectName, result.projectId);
     if (result.startFile) await openFile(result.startFile);
   } catch (e) {
-    notify('Fehler beim Öffnen: ' + e.message);
+    notify(t`Fehler beim Öffnen: ${e.message}`);
   }
 }
 
@@ -833,14 +834,14 @@ els.compileOptionsBtn.addEventListener('click', async (e) => {
   openDropdown(
     els.compileOptionsBtn,
     [
-      { label: 'Jetzt kompilieren', icon: 'play', onClick: () => els.compileBtn.click() },
+      { label: t('Jetzt kompilieren'), icon: 'play', onClick: () => els.compileBtn.click() },
       { type: 'divider' },
       {
-        label: 'Automatisch kompilieren (beim Speichern)',
+        label: t('Automatisch kompilieren (beim Speichern)'),
         checked: autoCompile,
-        onClick: () => api.saveSettings({ autocompile: !autoCompile }).catch((err) => notify('Einstellung konnte nicht gespeichert werden: ' + err.message)),
+        onClick: () => api.saveSettings({ autocompile: !autoCompile }).catch((err) => notify(t`Einstellung konnte nicht gespeichert werden: ${err.message}`)),
       },
-      { label: 'Logs anzeigen', icon: 'bug', onClick: () => errorPanel.show() },
+      { label: t('Logs anzeigen'), icon: 'bug', onClick: () => errorPanel.show() },
     ],
     { align: 'left' }
   );
@@ -848,13 +849,13 @@ els.compileOptionsBtn.addEventListener('click', async (e) => {
 
 els.downloadPdfBtn.addEventListener('click', once(async () => {
   const p = pdfViewer.getCurrentPath();
-  if (!p) return notify('Noch kein PDF vorhanden - zuerst kompilieren.', 'Hinweis');
+  if (!p) return notify(t('Noch kein PDF vorhanden - zuerst kompilieren.'), t('Hinweis'));
   const pid = currentProjectId;
-  if ((await refreshPdfStatus())?.stale && !(await askConfirm({ title: 'PDF veraltet', text: 'Das PDF ist veraltet: Quelldateien wurden seit dem letzten Kompilieren geändert. Trotzdem herunterladen?', okText: 'Herunterladen' }))) return;
+  if ((await refreshPdfStatus())?.stale && !(await askConfirm({ title: t('PDF veraltet'), text: t('Das PDF ist veraltet: Quelldateien wurden seit dem letzten Kompilieren geändert. Trotzdem herunterladen?'), okText: t('Herunterladen') }))) return;
   if (pid !== currentProjectId) return;
   const projectName = activeProjectRoot.split(/[\\/]/).pop() || 'dokument';
   const res = await fetch(withPid(`/api/pdf?path=${encodeURIComponent(p)}`));
-  if (!res.ok) return notify('PDF konnte nicht heruntergeladen werden.');
+  if (!res.ok) return notify(t('PDF konnte nicht heruntergeladen werden.'));
   const blob = await res.blob();
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
@@ -871,7 +872,7 @@ let lastCompileResult = null; // für den Kontext des KI-Chats
 els.compileBtn.addEventListener('click', async () => {
   showView('pdf');
   els.compileBtn.disabled = true;
-  els.compileBtn.textContent = 'Kompiliere…';
+  els.compileBtn.textContent = t('Kompiliere…');
   try {
     // Desktop app compiles locally and may be offline: hand it the live texts.
     const result = await api.compile(isDesktop ? openTexts() : undefined);
@@ -892,7 +893,7 @@ els.compileBtn.addEventListener('click', async () => {
     errorPanel.show();
   } finally {
     els.compileBtn.disabled = false;
-    els.compileBtn.textContent = 'Kompilieren';
+    els.compileBtn.textContent = t('Kompilieren');
     refreshPdfStatus();
   }
 });
@@ -1045,9 +1046,9 @@ const menuCtx = {
     try {
       const own = (await api.listProjects()).localProjects.find((p) => p.id === getProjectId());
       if (own) projectsView.showCopyDialogFor(own.name);
-      else notify('Nur eigene Projekte können kopiert werden.', 'Hinweis');
+      else notify(t('Nur eigene Projekte können kopiert werden.'), t('Hinweis'));
     } catch (e) {
-      notify('Fehler: ' + e.message);
+      notify(t`Fehler: ${e.message}`);
     }
   },
 };
@@ -1066,12 +1067,12 @@ editorMgr.view.dom.addEventListener('contextmenu', (e) => {
   const lt = pos == null ? [] : editorMgr.ltActionsAt(pos).map((a) => ({ label: a.name, onClick: () => { a.apply(v); v.focus(); } }));
   openDropdownAt(e.clientX, e.clientY, [
     ...(lt.length ? [...lt, { type: 'divider' }] : []),
-    { label: 'Cut', shortcut: 'Ctrl X', disabled: !text || ro, onClick: clip.cut },
-    { label: 'Copy', shortcut: 'Ctrl C', disabled: !text, onClick: clip.copy },
-    { label: 'Paste', shortcut: 'Ctrl V', disabled: ro, onClick: clip.paste },
+    { label: t('Ausschneiden'), shortcut: 'Ctrl X', disabled: !text || ro, onClick: clip.cut },
+    { label: t('Kopieren'), shortcut: 'Ctrl C', disabled: !text, onClick: clip.copy },
+    { label: t('Hier einfügen'), shortcut: 'Ctrl V', disabled: ro, onClick: clip.paste },
     { type: 'divider' },
-    { label: 'Add comment', icon: 'comment', disabled: !text || myRole === 'viewer', onClick: () => commentsPanel.triggerAddComment() },
-    { label: 'Jump to location in PDF', onClick: () => syncTex.syncToPdf() },
+    { label: t('Kommentar hinzufügen'), icon: 'comment', disabled: !text || myRole === 'viewer', onClick: () => commentsPanel.triggerAddComment() },
+    { label: t('Zur Stelle im PDF springen'), onClick: () => syncTex.syncToPdf() },
   ], { className: 'context-menu' });
 });
 setupModals();
@@ -1152,13 +1153,12 @@ configureCollab({
     // Vom Dashboard aus selbst umbenannt/gelöscht: kein Dialog.
     if (projectsView.isVisible()) return projectLost();
     projectsView.show();
-    notify('Das Projekt wurde vom Eigentümer umbenannt, archiviert oder gelöscht. Deine Änderungen sind gespeichert.', 'Hinweis');
+    notify(t('Das Projekt wurde vom Eigentümer umbenannt, archiviert oder gelöscht. Deine Änderungen sind gespeichert.'), t('Hinweis'));
   },
 });
 let projectGoneNotice = null;
 // Offline = the banner, nothing else: alerts that only say "server unreachable" are dropped.
-const offlineNoise = (msg) =>
-  offlineBanner.isOffline() && /offline|nicht erreichbar|Failed to fetch/i.test(String(msg)) && !/noch nie geöffnet|offline-konflikt/.test(String(msg)); // those two must reach the user
+const offlineNoise = (msg) => offlineBanner.isOffline() && isOfflineNoise(msg);
 setMessageFilter(offlineNoise);
 const nativeAlert = window.alert.bind(window);
 window.alert = (msg) => {
@@ -1187,14 +1187,14 @@ function showSyncWarnings(list) {
   let bar = document.getElementById('sync-warning');
   if (!bar) {
     bar = Object.assign(document.createElement('div'), { id: 'sync-warning', role: 'alert' });
-    const close = Object.assign(document.createElement('button'), { className: 'update-banner-close', textContent: '×', title: 'Ausblenden' });
+    const close = Object.assign(document.createElement('button'), { className: 'update-banner-close', textContent: '×', title: t('Ausblenden') });
     close.addEventListener('click', () => bar.remove());
     bar.appendChild(close);
     bannerArea().appendChild(bar);
   }
   for (const w of fresh) {
     seenSyncWarnings.add(w);
-    bar.appendChild(Object.assign(document.createElement('div'), { textContent: `Lokale Kopie – ${w}` }));
+    bar.appendChild(Object.assign(document.createElement('div'), { textContent: t`Lokale Kopie – ${tServer(w)}` }));
   }
 }
 // "Öffnen mit" (#212): Desktop-Shell lädt /?open=<Dateipfad>; nur der lokale Proxy ordnet ihn einem Projekt zu.
@@ -1205,7 +1205,7 @@ async function openFromUrl() {
   u.searchParams.delete('open');
   history.replaceState(null, '', u.pathname + u.search + u.hash);
   const hit = await fetch('/api/desktop/resolve-open?path=' + encodeURIComponent(file)).then((r) => r.json()).catch(() => ({}));
-  if (!hit.projectId) return notify('Datei liegt nicht in einem LaTeX-IDE-Projekt: ' + file.split(/[\\/]/).pop(), 'Hinweis');
+  if (!hit.projectId) return notify(t`Datei liegt nicht in einem LaTeX-IDE-Projekt: ${file.split(/[\\/]/).pop()}`, t('Hinweis'));
   await openProjectById(hit.projectId);
   await openFile(hit.rel);
 }
@@ -1243,12 +1243,12 @@ async function checkServerUpdate() {
   bar.appendChild(text);
   const log = document.createElement('details');
   log.hidden = true;
-  log.append(Object.assign(document.createElement('summary'), { textContent: 'Protokoll' }), document.createElement('pre'));
+  log.append(Object.assign(document.createElement('summary'), { textContent: t('Protokoll') }), document.createElement('pre'));
   bar.appendChild(log);
   const win = u.installKind === 'windows';
-  if (win && u.setupUrl && u.available) bar.appendChild(Object.assign(document.createElement('a'), { href: u.setupUrl, rel: 'noopener', textContent: 'LatexIDE-Setup.exe herunterladen' }));
-  if (u.url) bar.appendChild(Object.assign(document.createElement('a'), { href: u.url, target: '_blank', rel: 'noopener', textContent: 'Release-Notizen' }));
-  const close = Object.assign(document.createElement('button'), { className: 'update-banner-close', textContent: '×', title: 'Ausblenden' });
+  if (win && u.setupUrl && u.available) bar.appendChild(Object.assign(document.createElement('a'), { href: u.setupUrl, rel: 'noopener', textContent: t('LatexIDE-Setup.exe herunterladen') }));
+  if (u.url) bar.appendChild(Object.assign(document.createElement('a'), { href: u.url, target: '_blank', rel: 'noopener', textContent: t('Release-Notizen') }));
+  const close = Object.assign(document.createElement('button'), { className: 'update-banner-close', textContent: '×', title: t('Ausblenden') });
   let timer = null;
   close.addEventListener('click', () => { clearTimeout(timer); bar.remove(); });
 
@@ -1257,7 +1257,7 @@ async function checkServerUpdate() {
   const from = u.current;
   const target = u.version;
   const failed = (s) => {
-    text.textContent = `Update auf ${ver(s.to) || target} fehlgeschlagen (${new Date(s.at).toLocaleString()}). Details im Protokoll bzw. in latex-update.log auf dem Server.`;
+    text.textContent = t`Update auf ${ver(s.to) || target} fehlgeschlagen (${new Date(s.at).toLocaleString(locale)}). Details im Protokoll bzw. in latex-update.log auf dem Server.`;
     log.querySelector('pre').textContent = s.log || '';
     log.hidden = !s.log;
   };
@@ -1267,12 +1267,12 @@ async function checkServerUpdate() {
   const follow = () => {
     timer = setTimeout(async () => {
       if (!bar.isConnected) return;
-      if (++polls > 180) { text.textContent = `Update auf ${target}: nach 30 Minuten noch nicht fertig. Bitte auf dem Server prüfen (latex-update.log).`; return; }
+      if (++polls > 180) { text.textContent = t`Update auf ${target}: nach 30 Minuten noch nicht fertig. Bitte auf dem Server prüfen (latex-update.log).`; return; }
       const v = await adminApi.updateStatus().catch(() => null);
-      if (!v) { text.textContent = `Update auf ${target}: Server startet neu …`; return follow(); }
+      if (!v) { text.textContent = t`Update auf ${target}: Server startet neu …`; return follow(); }
       if (v.current !== from) {
-        text.textContent = `Version ${v.current} installiert. `;
-        const reload = Object.assign(document.createElement('button'), { textContent: 'Neu laden' });
+        text.textContent = t`Version ${v.current} installiert. `;
+        const reload = Object.assign(document.createElement('button'), { textContent: t('Neu laden') });
         reload.addEventListener('click', () => location.reload());
         text.after(reload);
         return;
@@ -1281,27 +1281,27 @@ async function checkServerUpdate() {
       const fresh = s && s.at !== seenAt; // new status line since we started watching (no clock comparison)
       if (fresh && s.state === 'failed' && (!s.from || ver(s.from) === from)) return failed(s);
       // Script finished but this server still reports the old version (e.g. .release already on the new tag).
-      if (fresh && s.state === 'done') { text.textContent = `Update-Skript meldet ${ver(s.to)} als installiert, der Server läuft aber noch mit ${from}. Bitte auf dem Server prüfen (latex-update.log).`; return; }
+      if (fresh && s.state === 'done') { text.textContent = t`Update-Skript meldet ${ver(s.to)} als installiert, der Server läuft aber noch mit ${from}. Bitte auf dem Server prüfen (latex-update.log).`; return; }
       text.textContent = s && s.state === 'running'
-        ? `Update auf ${ver(s.to) || target} läuft (Backup, Download, Neubau – dauert einige Minuten) …`
-        : `Update auf ${target} angefordert, startet innerhalb einer Minute …`;
+        ? t`Update auf ${ver(s.to) || target} läuft (Backup, Download, Neubau – dauert einige Minuten) …`
+        : t`Update auf ${target} angefordert, startet innerhalb einer Minute …`;
       follow();
     }, 10000);
   };
   const seenAt = st ? st.at : null;
 
   if (running) {
-    text.textContent = `Update auf ${ver(st.to) || target} läuft (Backup, Download, Neubau – dauert einige Minuten) …`;
+    text.textContent = t`Update auf ${ver(st.to) || target} läuft (Backup, Download, Neubau – dauert einige Minuten) …`;
     follow();
   } else if (u.requested) {
-    text.textContent = `Update auf ${target} angefordert, startet innerhalb einer Minute …`;
+    text.textContent = t`Update auf ${target} angefordert, startet innerhalb einer Minute …`;
     follow();
   } else {
-    text.textContent = `Server-Update verfügbar: Version ${target} (installiert: ${from}). ` +
-      (u.installKind === 'windows' ? 'Neues Setup herunterladen und ausführen (Daten und Einstellungen bleiben erhalten).' : u.mode === 'auto' ? 'Wird nachts automatisch installiert (mit Backup).' : u.mode === 'button' ? '' : 'Installation auf dem Server per scripts/server-update.sh.');
+    text.textContent = t`Server-Update verfügbar: Version ${target} (installiert: ${from}). ` +
+      (u.installKind === 'windows' ? t('Neues Setup herunterladen und ausführen (Daten und Einstellungen bleiben erhalten).') : u.mode === 'auto' ? t('Wird nachts automatisch installiert (mit Backup).') : u.mode === 'button' ? '' : t('Installation auf dem Server per scripts/server-update.sh.'));
     if (st && st.state === 'failed' && (!st.from || ver(st.from) === from)) failed(st);
     if (u.mode === 'button' && !win) {
-      const btn = Object.assign(document.createElement('button'), { textContent: st && st.state === 'failed' ? 'Erneut versuchen' : 'Jetzt aktualisieren' });
+      const btn = Object.assign(document.createElement('button'), { textContent: st && st.state === 'failed' ? t('Erneut versuchen') : t('Jetzt aktualisieren') });
       btn.addEventListener('click', async () => {
         btn.disabled = true;
         try {
@@ -1309,7 +1309,7 @@ async function checkServerUpdate() {
         } catch (e) { btn.disabled = false; return notify(e.message); }
         btn.remove();
         log.hidden = true;
-        text.textContent = `Update auf ${target} angefordert, startet innerhalb einer Minute …`;
+        text.textContent = t`Update auf ${target} angefordert, startet innerhalb einer Minute …`;
         follow();
       });
       text.after(btn);
@@ -1331,8 +1331,8 @@ function showSourceWarning(text) {
   document.getElementById('source-warning')?.remove();
   if (!text) return;
   const bar = Object.assign(document.createElement('div'), { id: 'source-warning', role: 'alert' });
-  bar.appendChild(Object.assign(document.createElement('div'), { textContent: `Quellcode-Hinweis: ${text}` }));
-  const close = Object.assign(document.createElement('button'), { className: 'update-banner-close', textContent: '×', title: 'Ausblenden' });
+  bar.appendChild(Object.assign(document.createElement('div'), { textContent: t`Quellcode-Hinweis: ${tServer(text)}` }));
+  const close = Object.assign(document.createElement('button'), { className: 'update-banner-close', textContent: '×', title: t('Ausblenden') });
   close.addEventListener('click', () => bar.remove());
   bar.appendChild(close);
   bannerArea().prepend(bar); // above the update banner
@@ -1343,8 +1343,8 @@ function showSecurityWarning(text) {
   document.getElementById('security-warning')?.remove();
   if (!text) return;
   const bar = Object.assign(document.createElement('div'), { id: 'security-warning', role: 'alert' });
-  bar.appendChild(Object.assign(document.createElement('div'), { textContent: `Sicherheitswarnung: ${text} – Admin-Menü → Sicherheitsereignisse` }));
-  const close = Object.assign(document.createElement('button'), { className: 'update-banner-close', textContent: '×', title: 'Ausblenden' });
+  bar.appendChild(Object.assign(document.createElement('div'), { textContent: t`Sicherheitswarnung: ${tServer(text)} – Admin-Menü → Sicherheitsereignisse` }));
+  const close = Object.assign(document.createElement('button'), { className: 'update-banner-close', textContent: '×', title: t('Ausblenden') });
   close.addEventListener('click', () => bar.remove());
   bar.appendChild(close);
   bannerArea().prepend(bar);
@@ -1354,12 +1354,12 @@ function showSecurityWarning(text) {
 async function checkDesktopUpdate() {
   const u = await fetch('/api/desktop/update').then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!u || !u.available) return;
-  if (!(await askConfirm({ title: 'Update verfügbar', text: `Version ${u.version} (installiert: ${u.current}).\n\nJetzt installieren? Die App wird dafür beendet.`, okText: 'Installieren' }))) return;
+  if (!(await askConfirm({ title: t('Update verfügbar'), text: t`Version ${u.version} (installiert: ${u.current}).\n\nJetzt installieren? Die App wird dafür beendet.`, okText: t('Installieren') }))) return;
   const csrf = document.cookie.match(/(?:^|; )csrfToken=([^;]*)/);
   const r = await fetch('/api/desktop/update/install', { method: 'POST', headers: csrf ? { 'X-CSRF-Token': decodeURIComponent(csrf[1]) } : {} }).catch(() => null);
   if (r?.ok) return;
   const msg = r && (await r.json().catch(() => null))?.error;
-  notify(msg || 'Update konnte nicht geladen werden. Später erneut versuchen.');
+  notify(msg ? tServer(msg) : t('Update konnte nicht geladen werden. Später erneut versuchen.'));
 }
 
 // Events of another project (this user's active project was switched in another window) are dropped.
@@ -1384,12 +1384,12 @@ connectWs(forThisProject({
   },
   compileStatus: (msg) => {
     if (msg.status === 'running') {
-      els.compileBtn.textContent = 'Kompiliere…';
+      els.compileBtn.textContent = t('Kompiliere…');
       return;
     }
     // Final state (also for runs started in another window / by autocompile): never stay on "Kompiliere…".
     els.compileBtn.disabled = false;
-    els.compileBtn.textContent = 'Kompilieren';
+    els.compileBtn.textContent = t('Kompilieren');
     refreshPdfStatus();
     if (typeof msg.log === 'string') els.pdfLogView.textContent = msg.log;
     // Auto-compiles and runs of other users: show their error list too.
@@ -1402,18 +1402,21 @@ connectWs(forThisProject({
   roleChanged: (msg) => {
     if (msg.role === myRole) return;
     applyRole(msg.role); // applies synchronously when the role is given
-    const can = { reviewer: 'nur kommentieren', viewer: 'nur lesen' }[msg.role] || 'bearbeiten';
-    notify(`Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt ${can}.`, 'Hinweis');
+    const text = {
+      reviewer: t('Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt nur kommentieren.'),
+      viewer: t('Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt nur lesen.'),
+    }[msg.role] || t('Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt bearbeiten.');
+    notify(text, t('Hinweis'));
   },
   saveFailed: (msg) => {
     showToast(
       msg.failed
-        ? `Speichern von ${msg.path} auf dem Server fehlgeschlagen – der Server versucht es erneut. Tab nicht schließen.`
-        : `${msg.path} wurde wieder gespeichert.`,
+        ? t`Speichern von ${msg.path} auf dem Server fehlgeschlagen – der Server versucht es erneut. Tab nicht schließen.`
+        : t`${msg.path} wurde wieder gespeichert.`,
       msg.failed,
     );
   },
-  quotaExceeded: (msg) => showToast(msg.message, true),
+  quotaExceeded: (msg) => showToast(tServer(msg.message), true),
   commentsChanged: async (msg) => {
     await commentsManager.loadAll();
     editorMgr.refreshCommentsForPath(msg.path, commentsManager.getForFile(msg.path));

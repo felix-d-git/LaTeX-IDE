@@ -14,6 +14,11 @@ const { startServer, client, adminAndUser, rootOf } = require('./_server');
 register(
   'data:text/javascript,' +
     encodeURIComponent(`export async function load(url, c, next) {
+      // lang/en.json (über i18n.js) als Modul mit Standardexport
+      if (url.endsWith('.json') && url.includes('/client/src/')) {
+        const r = await next(url, { ...c, format: 'module' });
+        return { ...r, source: 'export default ' + r.source };
+      }
       if (url.includes('/client/src/')) return next(url, { ...c, format: 'module' });
       return next(url, c);
     }`)
@@ -275,8 +280,8 @@ test('Rolle „Kommentieren“: schreibende Dateiaktionen tragen write-action', 
   const menu = read('src/menuBar.js');
   for (const label of ['New file…', 'New folder…', 'Upload file…']) assert.ok(menu.includes(`{ write: true, label: '${label}'`), label);
   const tree = read('src/fileTree.js');
-  for (const label of ["'Rename'", "'Set as main document'", "'Delete'", "'New file'", "'New folder'", "'Upload'"]) {
-    assert.match(tree, new RegExp(`write: true,\\s+label: ${label}`), label);
+  for (const label of ['Umbenennen', 'Als Hauptdatei setzen', 'Löschen', 'Neue Datei', 'Neuer Ordner', 'Hochladen']) {
+    assert.match(tree, new RegExp(`write: true,\\s+label: t\\('${label}'\\)`), label);
   }
   assert.match(read('src/dropdown.js'), /item\.write \? ' write-action'/);
 });

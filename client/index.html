@@ -105,7 +105,7 @@
         </div>
         <div class="toolbar-button-container">
           <button id="btn-share" class="primary" title="Projekt freigeben">
-            <span class="button-content"><svg class="ui-icon"><use href="#i-share"></use></svg>Share</span>
+            <span class="button-content"><svg class="ui-icon"><use href="#i-share"></use></svg>Freigeben</span>
           </button>
         </div>
       </div>
@@ -158,7 +158,7 @@
           <div id="file-tree-header">
             <button class="file-tree-expand-collapse" aria-label="Dateibaum ein-/ausklappen">
               <svg class="ui-icon"><use href="#i-chevron-down"></use></svg>
-              <h4 class="title">File tree</h4>
+              <h4 class="title">Dateibaum</h4>
             </button>
             <div id="file-tree-actions">
               <button id="btn-tree-new-file" title="Neue Datei" aria-label="Neue Datei" class="write-action">
@@ -181,7 +181,7 @@
             <div class="outline-header">
               <button class="outline-toggle" aria-label="Gliederung ein-/ausklappen">
                 <svg class="ui-icon"><use href="#i-chevron-down"></use></svg>
-                <span>File outline</span>
+                <span>Gliederung</span>
               </button>
             </div>
             <div class="outline-body" id="outline-body"></div>
@@ -219,9 +219,9 @@
             </button>
           </div>
           <div id="review-panel-body">
-            <select id="review-mode-select" autocomplete="off" title="Editing vs. Reviewing (Tracked Changes)">
-              <option value="editing">Editing</option>
-              <option value="reviewing">Reviewing</option>
+            <select id="review-mode-select" autocomplete="off" title="Bearbeiten oder überprüfen (Änderungen verfolgen)">
+              <option value="editing">Bearbeitungsmodus</option>
+              <option value="reviewing">Überprüfungsmodus</option>
             </select>
             <div id="review-empty">Keine nachverfolgten Änderungen in dieser Datei.</div>
             <div id="review-list"></div>
@@ -257,7 +257,7 @@
               <label><input type="checkbox" data-ai-ctx="excerpt" checked> Ausschnitt</label>
               <label><input type="checkbox" data-ai-ctx="whole"> Ganze Datei</label>
               <label><input type="checkbox" data-ai-ctx="selection" checked> Auswahl</label>
-              <label><input type="checkbox" data-ai-ctx="errors" checked> Fehler</label>
+              <label><input type="checkbox" data-ai-ctx="errors" checked> Fehlermeldungen</label>
               <label><input type="checkbox" data-ai-ctx="files"> Dateiliste</label>
             </div>
             <div id="ai-budget"></div>
@@ -310,7 +310,7 @@
               <button id="btn-download-pdf" title="Kompiliertes PDF herunterladen" aria-label="Kompiliertes PDF herunterladen">
                 <svg class="ui-icon"><use href="#i-download"></use></svg>
               </button>
-              <button id="btn-close-errors" class="back-to-pdf hidden">Back to PDF</button>
+              <button id="btn-close-errors" class="back-to-pdf hidden">Zurück zum PDF</button>
             </div>
             <div class="toolbar-pdf-right">
               <div id="toolbar-pdf-controls">
@@ -360,9 +360,9 @@
           <div id="log-panel" class="hidden">
             <div id="log-panel-header">
               <div id="log-tabs" role="tablist">
-                <button class="log-tab active" role="tab" data-level="all">All logs <span class="log-count"></span></button>
-                <button class="log-tab" role="tab" data-level="error">Errors <span class="log-count"></span></button>
-                <button class="log-tab" role="tab" data-level="warning">Warnings <span class="log-count"></span></button>
+                <button class="log-tab active" role="tab" data-level="all">Alle Meldungen <span class="log-count"></span></button>
+                <button class="log-tab" role="tab" data-level="error">Fehlermeldungen <span class="log-count"></span></button>
+                <button class="log-tab" role="tab" data-level="warning">Warnungen <span class="log-count"></span></button>
                 <button class="log-tab" role="tab" data-level="info">Info <span class="log-count"></span></button>
               </div>
             </div>
@@ -372,8 +372,8 @@
               <pre id="pdf-log-view" class="hidden"></pre>
             </div>
             <div id="log-panel-footer">
-              <button id="btn-clear-cache">Clear cached files</button>
-              <button id="btn-other-logs" aria-expanded="false">Other logs and files ▴</button>
+              <button id="btn-clear-cache">Zwischengespeicherte Dateien löschen</button>
+              <button id="btn-other-logs" aria-expanded="false">Weitere Logs und Dateien ▴</button>
             </div>
           </div>
         </section>
@@ -518,7 +518,7 @@
       <div class="modal-backdrop"></div>
       <div class="dialog-box modal-lg">
         <div class="dialog-header">
-          <h3>Hotkeys</h3>
+          <h3>Tastenkürzel</h3>
           <button id="btn-close-shortcuts" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
@@ -579,7 +579,7 @@
       <div class="modal-backdrop"></div>
       <div class="dialog-box modal-lg">
         <div class="dialog-header">
-          <h3>Settings</h3>
+          <h3>Einstellungen</h3>
           <button id="btn-close-settings" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
@@ -587,10 +587,10 @@
         <div class="dialog-body">
           <div id="settings-tabs">
             <button class="tab-btn active" data-settings-tab="editor">Editor</button>
-            <button class="tab-btn" data-settings-tab="spelling">Spelling and language</button>
+            <button class="tab-btn" data-settings-tab="spelling">Rechtschreibung und Sprache</button>
             <button class="tab-btn" data-settings-tab="compiler">Compiler</button>
-            <button class="tab-btn" data-settings-tab="references">References</button>
-            <button class="tab-btn" data-settings-tab="appearance">Appearance</button>
+            <button class="tab-btn" data-settings-tab="references">Literatur</button>
+            <button class="tab-btn" data-settings-tab="appearance">Darstellung</button>
             <button class="tab-btn" data-settings-tab="ki">KI</button>
             <button class="tab-btn" data-settings-tab="mcp">MCP</button>
             <button class="tab-btn" data-settings-link="account">Konto ↗</button>
@@ -655,7 +655,7 @@
       <div id="history-view-header">
         <h1>Verlauf</h1>
         <div id="history-tabs">
-          <button id="history-tab-all" class="tab-btn active">All history</button>
+          <button id="history-tab-all" class="tab-btn active">Gesamter Verlauf</button>
           <button id="history-tab-labels" class="tab-btn">Labels</button>
           <button id="history-tab-trash" class="tab-btn">Papierkorb</button>
         </div>
@@ -676,18 +676,18 @@
       <div class="modal-backdrop"></div>
       <div class="dialog-box" style="max-width:700px">
         <div class="dialog-header">
-          <h3>Add files</h3>
+          <h3>Dateien hinzufügen</h3>
           <button id="btn-close-new-file" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
         <div class="dialog-body">
           <div id="new-file-tabs">
-            <button class="tab-btn active" data-nf-tab="new">New file</button>
-            <button class="tab-btn" data-nf-tab="upload">Upload</button>
-            <button class="tab-btn" data-nf-tab="other-project">From another project</button>
-            <button class="tab-btn" data-nf-tab="external-url">From external URL</button>
-            <button class="tab-btn" data-nf-tab="references">References (Zotero, .bib, DOI)</button>
+            <button class="tab-btn active" data-nf-tab="new">Neue Datei</button>
+            <button class="tab-btn" data-nf-tab="upload">Hochladen</button>
+            <button class="tab-btn" data-nf-tab="other-project">Aus anderem Projekt</button>
+            <button class="tab-btn" data-nf-tab="external-url">Von externer URL</button>
+            <button class="tab-btn" data-nf-tab="references">Literatur (Zotero, .bib, DOI)</button>
           </div>
           <div id="new-file-tab-body"></div>
         </div>
@@ -698,16 +698,16 @@
       <div class="modal-backdrop"></div>
       <div class="dialog-box" style="max-width:500px">
         <div class="dialog-header">
-          <h3>New folder</h3>
+          <h3>Neuer Ordner</h3>
           <button id="btn-close-new-folder" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
         <div class="dialog-body-pad">
-          <input id="new-folder-name-input" placeholder="Folder name" />
+          <input id="new-folder-name-input" placeholder="Ordnername" />
           <div class="dialog-buttons">
-            <button id="btn-cancel-new-folder" class="btn-secondary">Cancel</button>
-            <button id="btn-confirm-new-folder" class="primary">Create</button>
+            <button id="btn-cancel-new-folder" class="btn-secondary">Abbrechen</button>
+            <button id="btn-confirm-new-folder" class="primary">Anlegen</button>
           </div>
         </div>
       </div>
@@ -717,16 +717,16 @@
       <div class="modal-backdrop"></div>
       <div class="dialog-box" style="max-width:500px">
         <div class="dialog-header">
-          <h3>Copy project</h3>
+          <h3>Projekt kopieren</h3>
           <button id="btn-close-copy-project" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
         <div class="dialog-body-pad">
-          <label>New name<input id="copy-project-name-input" maxlength="100" /></label>
+          <label>Neuer Name<input id="copy-project-name-input" maxlength="100" /></label>
           <div class="dialog-buttons">
-            <button id="btn-cancel-copy-project" class="btn-secondary">Cancel</button>
-            <button id="btn-confirm-copy-project" class="primary">Copy</button>
+            <button id="btn-cancel-copy-project" class="btn-secondary">Abbrechen</button>
+            <button id="btn-confirm-copy-project" class="primary">Kopieren</button>
           </div>
         </div>
       </div>
@@ -736,13 +736,13 @@
       <div class="modal-backdrop"></div>
       <div class="dialog-box" style="max-width:440px">
         <div class="dialog-header">
-          <h3>Word count</h3>
+          <h3>Wörter zählen</h3>
           <button id="btn-close-word-count" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
         <div class="dialog-body-pad">
-          <div id="word-count-body">Loading…</div>
+          <div id="word-count-body">Lädt…</div>
         </div>
       </div>
     </div>
@@ -757,7 +757,7 @@
           </button>
         </div>
         <div class="dialog-body-pad">
-          <p>„<span id="upload-conflict-name"></span>" gibt es in diesem Ordner schon. Hochgeladene Datei überschreiben oder überspringen?</p>
+          <p>Die Datei „<span id="upload-conflict-name"></span>" gibt es in diesem Ordner schon. Hochgeladene Datei überschreiben oder überspringen?</p>
           <label id="upload-conflict-all-row"><input type="checkbox" id="upload-conflict-all" /> Für alle weiteren Konflikte übernehmen</label>
           <div class="dialog-buttons">
             <button class="btn-secondary" id="btn-upload-skip">Überspringen</button>
