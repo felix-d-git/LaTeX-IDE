@@ -147,7 +147,10 @@ async function rescueOffline(path, text) {
   const i = path.lastIndexOf('/');
   const base = path.slice(i + 1);
   const dot = base.lastIndexOf('.');
-  const name = (dot > 0 ? base.slice(0, dot) : base) + '.offline-konflikt' + (dot > 0 ? base.slice(dot) : '');
+  // Altbestand mit Namen, die der Server nicht neu anlegt (#270): für die Kopie entschärfen.
+  const name = ((dot > 0 ? base.slice(0, dot) : base) + '.offline-konflikt' + (dot > 0 ? base.slice(dot) : ''))
+    .replace(/[<>:"|?*\x00-\x1f]/g, '_')
+    .replace(/^(?=(con|prn|aux|nul|com[1-9]|lpt[1-9])\s*\.)/i, '_');
   try {
     const saved = await api.uploadFile(path.slice(0, Math.max(i, 0)), name, btoa(unescape(encodeURIComponent(text))), false);
     alert(`Offline-Änderungen an "${path}" konnten nicht mehr zusammengeführt werden und wurden als "${saved.path.split(/[\\/]/).pop()}" gesichert.`);

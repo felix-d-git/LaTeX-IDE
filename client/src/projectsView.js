@@ -221,6 +221,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
     const s = document.createElement('span');
     s.className = 'label-chip';
     s.textContent = l.name;
+    s.title = l.name;
     s.style.background = l.color;
     return s;
   }
@@ -311,7 +312,8 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
     const r = anchor.getBoundingClientRect();
     const pr = labelMenu.offsetParent.getBoundingClientRect();
     labelMenu.style.top = `${r.bottom - pr.top + labelMenu.offsetParent.scrollTop}px`;
-    labelMenu.style.left = `${Math.max(0, Math.min(r.left - pr.left, pr.width - 220))}px`;
+    labelMenu.style.left = '0px'; // erst die volle Breite messen, dann ins Fenster schieben
+    labelMenu.style.left = `${Math.max(0, Math.min(r.left - pr.left, pr.width - labelMenu.offsetWidth - 8))}px`;
   }
 
   document.addEventListener('click', (e) => {
