@@ -473,11 +473,22 @@ function merge3(base, ours, theirs) {
   return merged.concat(old.slice(prev ? prev.to : 0)).join('');
 }
 
+// File systems allow 255 bytes per name; a failing copy would block saving forever.
+function shorten(name, bytes) {
+  let out = '';
+  for (const ch of name) {
+    if (Buffer.byteLength(out + ch) > bytes) break;
+    out += ch;
+  }
+  return out;
+}
+
 // The version that doesn't fit into the file goes next to it (visible in the tree).
 function saveCopy(entry, text, label) {
   const { dir, name, ext } = path.parse(safeResolve(entry.root, entry.rel));
   const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '-');
-  const file = path.join(dir, `${name} (${label} ${stamp} ${crypto.randomBytes(2).toString('hex')})${ext}`);
+  const tail = ` (${label} ${stamp} ${crypto.randomBytes(2).toString('hex')})${shorten(ext, 100)}`;
+  const file = path.join(dir, shorten(name, 255 - Buffer.byteLength(tail)) + tail);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(file, text, { encoding: 'utf8', flag: 'wx' });
   console.warn(`[collab] Konflikt in ${entry.rel}: zweite Fassung gespeichert als ${path.basename(file)}`);

@@ -15,5 +15,6 @@ module.exports = function pipeZip(archive, res) {
     res.removeHeader('Content-Type');
     res.status(500).json({ error: 'Das ZIP konnte nicht erstellt werden.' });
   });
+  res.on('close', () => { if (!res.writableFinished) archive.abort(); }); // download cancelled: release buffers and files
   archive.pipe(res);
 };

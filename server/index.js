@@ -2924,13 +2924,13 @@ function restoreWatchers() {
 
 // Sync-Papierkorb (.trash im Projekt) aller Projekte unter PROJECTS_DIR nach 30 Tagen leeren.
 // Fremde, per Pfad geöffnete Ordner bleiben unberührt; geparkte Projekte laufen erst nach dem Zurückholen ab.
-function purgeAllTrash() {
+function purgeAllTrash({ atStart = false } = {}) {
   const subdirs = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : [])
     .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
     .map((e) => path.join(d, e.name));
   const usersDir = path.join(PROJECTS_DIR, 'users');
   for (const base of [PROJECTS_DIR, ...subdirs(usersDir)]) {
-    projects.removeStaleCopies(base); // runs at start before listen(), no copy is under way
+    if (atStart) projects.removeStaleCopies(base); // only before listen(): later a copy may be under way
     for (const root of subdirs(base)) {
       if (root === usersDir) continue;
       try {
@@ -2982,8 +2982,8 @@ bootstrapAdmin()
   .then(() => {
     removeEnvAdminPassword();
     restoreWatchers();
-    purgeAllTrash();
-    setInterval(purgeAllTrash, 86400000).unref();
+    purgeAllTrash({ atStart: true });
+    setInterval(() => purgeAllTrash(), 86400000).unref();
     if (authMw.LOCAL_MODE) {
       // Zweiter Start, während schon einer läuft: nur den Browser öffnen.
       server.on('error', (e) => {

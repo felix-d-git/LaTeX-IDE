@@ -13,6 +13,7 @@ const fakeEl = () => ({
   classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
   set innerHTML(v) { this.children = []; },
   get innerHTML() { return ''; },
+  get options() { return this.children; },
   append(...c) { this.children.push(...c); },
   appendChild(c) { this.children.push(c); },
   replaceChildren(...c) { this.children = c; },

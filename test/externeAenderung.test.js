@@ -118,3 +118,15 @@ test('extern nicht mehr UTF-8: Datei bleibt, Getipptes als zweite Datei', () => 
   assert.deepStrictEqual(fs.readFileSync(file('l.tex')), Buffer.from([0xe4]));
   assert.strictEqual(read(copies('l')[0]), BASE.replace('eins', 'EINS getippt'));
 });
+
+test('sehr langer Dateiname: die zweite Fassung wird gekürzt benannt, statt das Speichern zu blockieren', () => {
+  const name = `${'ä'.repeat(120)}.tex`; // 244 bytes
+  const c = client(name);
+  c.type('drei', 'DREI getippt');
+  external(name, BASE.replace('drei', 'DREI extern'), true);
+  c.end();
+  assert.match(read(name), /DREI getippt/);
+  const [copy] = fs.readdirSync(root).filter((f) => f.includes('extern geändert') && f.startsWith('ää'));
+  assert.ok(Buffer.byteLength(copy) <= 255 && copy.endsWith('.tex'), copy);
+  assert.match(read(copy), /DREI extern/);
+});
