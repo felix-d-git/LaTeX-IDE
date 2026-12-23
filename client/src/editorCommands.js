@@ -48,11 +48,18 @@ export function wrapSelection(view, before, after) {
   view.focus();
 }
 
+const HEADING = /\\(part|chapter|(?:sub){0,2}section|(?:sub)?paragraph)(?=\*?\s*[[{])/;
+
 // prefix endet auf "{}" (z. B. section{}): nicht leere Zeile wird umschlossen, leere bekommt den Cursor in die Klammern.
+// Steht schon eine Gliederung in der Zeile, wird nur ihr Name getauscht (*, [Kurztitel] und Titel bleiben).
 export function insertAtLineStart(view, prefix) {
   if (view.state.readOnly) return;
   const line = view.state.doc.lineAt(view.state.selection.main.head);
-  if (!line.text.trim()) {
+  const old = HEADING.exec(line.text.replace(/(?<!\\)%.*/, ''));
+  if (old) {
+    const from = line.from + old.index;
+    view.dispatch({ changes: { from, to: from + old[0].length, insert: prefix.slice(0, -2) } });
+  } else if (!line.text.trim()) {
     view.dispatch({
       changes: { from: line.from, to: line.to, insert: prefix },
       selection: { anchor: line.from + prefix.length - 1 },
@@ -71,6 +78,7 @@ export function insertAtLineStart(view, prefix) {
 }
 
 export const SNIPPETS = {
+  math: '$$\n${|}\n$$\n',
   figure:
     '\\begin{figure}[h]\n  \\centering\n  \\includegraphics[width=0.8\\textwidth]{${|}}\n  \\caption{}\n  \\label{fig:}\n\\end{figure}\n',
   table:

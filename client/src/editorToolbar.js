@@ -49,7 +49,7 @@ export function setupEditorToolbar({ getView, onFind, onFindInProject, onAddComm
       const label = prompt('Anzeigetext:', url) || url;
       insertAtCursor(v, `\\href{${url}}{${label}}`);
     }),
-    button('math', 'Formel einfügen', withView((v) => insertAtCursor(v, '$$\n\n$$', { selectInner: 3 }))),
+    button('math', 'Formel einfügen', withView((v) => insertAtCursor(v, SNIPPETS.math))),
     button('image', 'Abbildung einfügen', withView((v) => insertAtCursor(v, SNIPPETS.figure))),
     button('table', 'Tabelle einfügen', withView((v) => insertAtCursor(v, SNIPPETS.table)))
   );

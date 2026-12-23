@@ -97,7 +97,7 @@ export function setupMenuBar(ctx) {
     {
       label: 'Insert',
       items: () => [
-        { label: 'Math', icon: 'math', onClick: withView((v) => insertAtCursor(v, '$$\n\n$$', { selectInner: 3 })) },
+        { label: 'Math', icon: 'math', onClick: withView((v) => insertAtCursor(v, SNIPPETS.math)) },
         {
           label: 'Symbol',
           submenu: SYMBOLS.map((s) => ({ label: s, onClick: withView((v) => insertAtCursor(v, s)) })),
