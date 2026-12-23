@@ -26,6 +26,9 @@ export function copyName(name, existing) {
   }
 }
 
+const VIEW_TITLES = { projects: 'Alle Projekte', shared: 'Geteilt mit mir', archive: 'Archiviert', trash: 'Papierkorb' };
+export const dashTitle = (mode, label) => (label ? `${VIEW_TITLES[mode]} – ${label}` : VIEW_TITLES[mode]);
+
 // Text der leeren Liste; create = Knopf zum Anlegen. hasOther: es gibt Archiviertes oder Gelöschtes.
 export function emptyState(mode, filtering, hasOther) {
   if (filtering) return { text: 'Keine Projekte gefunden.', create: false };
@@ -68,6 +71,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
   const tbody = document.getElementById('projects-table-body');
   const emptyEl = document.getElementById('projects-empty');
   const emptyNew = document.getElementById('projects-empty-new');
+  const titleEl = document.getElementById('dash-title');
   const btnAllProjects = document.getElementById('btn-all-projects');
   const btnNewProject = document.getElementById('btn-new-project');
   const sortHeaders = document.querySelectorAll('#projects-table th.sortable');
@@ -165,6 +169,8 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
     const empty = emptyState(mode, !!(q || labelFilter), !!(cache.archivedProjects.length || cache.trashedProjects.length));
     document.getElementById('projects-empty-text').textContent = empty.text;
     emptyNew.classList.toggle('hidden', !empty.create);
+    const activeLabel = cache.labels.labels.find((l) => l.id === labelFilter);
+    titleEl.textContent = dashTitle(mode, activeLabel && activeLabel.name);
 
     visibleKeys = filtered.map(keyOf);
     const existing = new Set([...cache.localProjects, ...(cache.sharedProjects || []), ...cache.trashedProjects, ...(cache.archivedProjects || [])].map(keyOf));

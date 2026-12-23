@@ -526,6 +526,12 @@ function sendVerifyMail(req, user) {
   });
 }
 
+// Nur gültig/ungültig, damit die Anmeldeseite bei verbrauchten Links kein Formular zeigt (#294).
+app.post('/api/auth/invite-check', notLocal, limitToken, (req, res) => {
+  if (!auth.getValidInvite(String(req.body.token || ''))) return res.status(400).json({ error: 'Der Einladungslink ist ungültig, abgelaufen oder bereits verwendet.' });
+  res.json({ ok: true });
+});
+
 // Registration stays invite-gated: without a valid admin token nobody gets an account.
 app.post('/api/auth/register', limitRegister, ah(async (req, res) => {
   const { token, username, email, password } = req.body;
@@ -1088,7 +1094,7 @@ app.post('/api/auth/mcp-token', (req, res) => {
   try {
     const token = auth.createMcpToken(req.user.id, { name: req.body.name, ...newMcpScope(req) });
     audit('mcp_token_created', req, { name: clip(req.body.name, 64) });
-    res.json({ token });
+    res.json({ token, id: auth.listMcpTokens(req.user.id).at(-1).id });
   } catch (e) {
     res.status(e.status || 400).json({ error: e.message });
   }

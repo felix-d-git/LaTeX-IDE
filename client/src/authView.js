@@ -158,8 +158,23 @@ export function setupAuthView({ onAuthenticated }) {
     login.focus();
   }
 
+  // Verbrauchte oder ungültige Links zeigen kein Formular (#294). Andere Fehler (Limit, Netz): Formular,
+  // die Registrierung prüft ohnehin selbst.
   function renderRegister() {
     title.textContent = 'Konto erstellen (per Einladungslink)';
+    const wait = note('Einladungslink wird geprüft …');
+    body.append(wait);
+    authApi.checkInvite(inviteToken).then(() => true, (e) => e.status !== 400).then((usable) => {
+      if (!wait.isConnected) return; // inzwischen andere Ansicht
+      body.innerHTML = '';
+      if (usable) return renderRegisterForm();
+      clearQueryParams();
+      title.textContent = 'Einladung ungültig';
+      body.append(note('Der Einladungslink ist ungültig, abgelaufen oder bereits verwendet. Bitte einen neuen Link anfordern.'), linkRow('Zur Anmeldung', () => go('login')));
+    });
+  }
+
+  function renderRegisterForm() {
     const username = input('text', 'Benutzername (3–32 Zeichen)', 'username');
     const email = input('email', 'E-Mail');
     const password = input('password', 'Passwort (mind. 8 Zeichen)', 'new-password');

@@ -141,6 +141,7 @@ export function renderMcpTab() {
   wrap.appendChild(el('p')).appendChild(link);
 
   const created = el('div');
+  let createdId = null; // Token, dessen Klartext gerade unter „created“ steht
   const list = el('div');
   const name = el('input', 'settings-pw-input');
   name.placeholder = 'Name (z. B. Claude Code)';
@@ -183,6 +184,7 @@ export function renderMcpTab() {
           } catch (e) {
             return showMessage({ title: 'Nicht widerrufen', text: e.message });
           }
+          if (t.id === createdId) created.innerHTML = '';
           refresh();
         });
         box.append(el('strong', null, t.name), note(`erstellt ${formatDate(t.createdAt)}${t.lastUsedAt ? `, zuletzt benutzt ${formatDate(t.lastUsedAt)}` : ''}`), ed, save, revoke, state);
@@ -197,7 +199,8 @@ export function renderMcpTab() {
     msg.textContent = '';
     try {
       const { perms, projects } = editor.get();
-      const { token } = await authApi.createMcpToken(name.value, perms, projects);
+      const { token, id } = await authApi.createMcpToken(name.value, perms, projects);
+      createdId = id;
       name.value = '';
       created.innerHTML = '';
       created.append(

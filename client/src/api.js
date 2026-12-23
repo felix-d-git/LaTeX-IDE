@@ -44,6 +44,7 @@ async function req(method, url, body, pid) {
 
 export const authApi = {
   me: () => req('GET', '/api/auth/me'),
+  checkInvite: (token) => req('POST', '/api/auth/invite-check', { token }),
   register: (token, username, email, password) => req('POST', '/api/auth/register', { token, username, email, password }),
   login: (login, password, rememberMe) => req('POST', '/api/auth/login', { login, password, rememberMe }),
   logout: () => req('POST', '/api/auth/logout'),
