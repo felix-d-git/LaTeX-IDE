@@ -145,7 +145,7 @@ export const api = {
     });
     const data = await res.json().catch(() => ({}));
     goneCheck(data);
-    if (res.status === 409 && data.conflict) return { conflict: true };
+    if (res.status === 409 && data.conflict) return { conflict: true, isDir: data.isDir };
     if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
     return data;
   },

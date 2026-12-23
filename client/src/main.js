@@ -498,7 +498,10 @@ async function moveTreeNode(sourcePath, targetDir) {
     let result = await api.movePath(sourcePath, targetDir, false);
     if (result.conflict) {
       const name = sourcePath.split('/').pop();
-      if (!confirm(`"${name}" existiert bereits im Zielordner. Überschreiben?`)) return;
+      const question = result.isDir
+        ? `Der Ordner "${name}" existiert bereits im Zielordner und wird vollständig ersetzt. Sein bisheriger Inhalt bleibt 30 Tage im Papierkorb des Projekts auf dem Server. Ersetzen?`
+        : `"${name}" existiert bereits im Zielordner. Überschreiben?`;
+      if (!confirm(question)) return;
       result = await api.movePath(sourcePath, targetDir, true);
     }
     await loadTree();

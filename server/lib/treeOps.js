@@ -73,7 +73,8 @@ function movePath(root, relPath, targetDir, overwrite) {
     throw new Error('Zielordner nicht gefunden.');
   }
   const dest = path.join(destDirAbs, path.basename(abs));
-  if (path.dirname(abs) === destDirAbs) return toRel(root, abs); // already there - no-op
+  // already there - no-op (sameEntry: the same folder spelled in another case on Windows/macOS)
+  if (path.dirname(abs) === destDirAbs || sameEntry(abs, dest)) return toRel(root, abs);
   if (fs.statSync(abs).isDirectory()) {
     const absWithSep = abs + path.sep;
     if (destDirAbs === abs || destDirAbs.startsWith(absWithSep)) {
@@ -84,18 +85,37 @@ function movePath(root, relPath, targetDir, overwrite) {
     if (!overwrite) {
       const err = new Error('Am Ziel existiert bereits eine Datei/ein Ordner mit diesem Namen.');
       err.conflict = true;
+      err.isDir = fs.statSync(dest).isDirectory();
       throw err;
     }
-    fs.rmSync(dest, { recursive: true, force: true });
+    if (abs.startsWith(dest + path.sep)) throw new Error('Das Ziel enthält die Quelle und kann nicht ersetzt werden.');
+    // Erst sichern, dann ersetzen (#251): der bisherige Inhalt geht in den Papierkorb.
+    const backup = toTrash(root, dest);
+    try {
+      fs.renameSync(abs, dest);
+    } catch {
+      fs.renameSync(backup, dest);
+      throw new Error('Verschieben fehlgeschlagen, es wurde nichts geändert.');
+    }
+    return toRel(root, dest);
   }
   fs.renameSync(abs, dest);
   return toRel(root, dest);
 }
 
+// trashPath for the UI: fs errors carry server paths, never pass them on.
+function toTrash(root, abs) {
+  try {
+    return trashPath(root, toRel(root, abs));
+  } catch {
+    throw new Error('Sichern in den Papierkorb fehlgeschlagen, es wurde nichts geändert.');
+  }
+}
+
 function deletePath(root, relPath) {
   const abs = assertUserPath(root, relPath);
   if (!fs.existsSync(abs)) throw new Error('Nicht gefunden.');
-  fs.rmSync(abs, { recursive: true, force: true });
+  toTrash(root, abs);
 }
 
 // Desktop sync deletes land in the project's .trash (hidden, not synced/compiled via isIgnored):
@@ -106,9 +126,18 @@ const trashDay = (now) => `deleted-${new Date(now).toISOString().slice(0, 10)}`;
 function trashPath(root, relPath, now = Date.now()) {
   const abs = safeResolve(root, relPath);
   if (!fs.existsSync(abs) || abs === path.resolve(root)) throw new Error('Nicht gefunden.');
-  const dir = path.dirname(safeResolve(path.join(root, '.trash', trashDay(now)), toRel(root, abs)));
-  fs.mkdirSync(dir, { recursive: true });
-  fs.renameSync(abs, uniqueDest(dir, path.basename(abs)));
+  const bucket = path.join(root, '.trash', trashDay(now));
+  let dir = path.dirname(safeResolve(bucket, toRel(root, abs)));
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch {
+    // Im Papierkorb liegt schon eine Datei, wo ein Ordner hin müsste (erst Datei „a“, dann „a/b“ gelöscht).
+    dir = uniqueDest(bucket, 'doppelt');
+    fs.mkdirSync(dir, { recursive: true });
+  }
+  const dest = uniqueDest(dir, path.basename(abs));
+  fs.renameSync(abs, dest);
+  return dest;
 }
 
 // Removes buckets past the deadline. Entries from before the buckets have no date:

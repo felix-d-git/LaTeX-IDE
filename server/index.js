@@ -1923,7 +1923,7 @@ app.post('/api/tree/move', (req, res) => {
     }
     res.json({ ok: true, path: relPath });
   } catch (e) {
-    if (e.conflict) return res.status(409).json({ conflict: true, error: e.message });
+    if (e.conflict) return res.status(409).json({ conflict: true, isDir: e.isDir, error: e.message });
     res.status(400).json({ error: e.message });
   }
 });
