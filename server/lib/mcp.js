@@ -4,7 +4,7 @@
 // AI tools (Claude Desktop/Code, Cursor) can work on projects with a per-user token.
 // JSON-RPC 2.0 by hand - the handful of methods needed don't justify the SDK.
 // Token rights (single switches): read, comment, edit, create, delete, move, compile - for all projects or per selected project.
-// Access to a project is always bounded by the user's own access (owner/admin/shared member); reviewers get at most read+comment.
+// Access to a project is always bounded by the user's own access (owner/admin/shared member); reviewers get at most read+comment, viewers read.
 const fs = require('fs');
 const path = require('path');
 const auth = require('./auth');
@@ -86,6 +86,12 @@ function summarize(result) {
   return head + part('Fehler', result.errors || []) + part('Warnungen', result.warnings || []) + (!(result.errors || []).length && !result.success ? '\nLog-Ende:\n' + result.log.split('\n').slice(-15).join('\n') : '');
 }
 
+// Rights of a token/chat mode, capped by the user's role in the project (allow-list: unknown role = read only).
+function capPerms(role, perms) {
+  if (role === 'owner' || role === 'editor') return perms;
+  return perms.filter((p) => p === 'read' || (p === 'comment' && role === 'reviewer'));
+}
+
 function createMcp(ctx) {
   const lastCompile = new Map(); // root -> compact text of the last compile
   const jobs = new Map(); // root -> compile job (one at a time per project)
@@ -128,7 +134,7 @@ function createMcp(ctx) {
   // Rights of the token in one project, capped by the user's role there.
   function permsAt(a, root) {
     const list = (a.projects ? a.projects[ctx.projectIdOf(root)] : a.perms) || [];
-    return ctx.roleOf(a.user, root) === 'reviewer' ? list.filter((p) => p === 'read' || p === 'comment') : list;
+    return capPerms(ctx.roleOf(a.user, root), list);
   }
 
   const anyPerms = (a) => new Set(a.projects ? Object.values(a.projects).flat() : a.perms);
@@ -394,7 +400,7 @@ function createMcp(ctx) {
     if (t.perm && !anyPerms(a).has(t.perm)) return denied(' - dieser Token hat das Recht nicht');
     try {
       const args = (params && params.arguments) || {};
-      // Per project: the token's rights there, reviewers at most read+comment.
+      // Per project: the token's rights there, capped by the user's role.
       if (t.perm && !permsAt(a, resolveRoot(a, args)).includes(t.perm)) return denied(' in diesem Projekt');
       return { content: [{ type: 'text', text: await t.run(a, args) }] };
     } catch (e) {
@@ -460,4 +466,4 @@ function createMcp(ctx) {
 
 const MAX_BATCH = 20;
 
-module.exports = { createMcp, textPath };
+module.exports = { createMcp, textPath, capPerms };
