@@ -66,3 +66,20 @@
 - ⬜ #259 Mit zwei Browsern anmelden, in einem abmelden: Der andere bleibt verbunden und speichert weiter.
 - ⬜ #259 Projekt als ZIP herunterladen (einzeln und Mehrfachauswahl): Archiv lässt sich öffnen.
 - ⬜ #259 Neuinstallation ohne Docker mit gesetztem `ADMIN_PASSWORD`: Nach dem ersten Start ist der Wert in der `.env` leer, die Anmeldung geht.
+- ⬜ #271 Kommentar auf „Erledigt“ setzen: Markierung und Eintrag verschwinden, auch beim zweiten Benutzer; „Erledigte anzeigen“ einschalten und „Wieder öffnen“.
+- ⬜ #271 Fremden Kommentar als Eigentümer bearbeiten: „(bearbeitet von <Name>)“ erscheint.
+- ⬜ #271 Auf „Reviewing“ stellen, neu laden: bleibt „Reviewing“; ein anderes Projekt steht auf „Editing“.
+- ⬜ #271 Netz trennen (Browser und Desktop-App): Offline-Balken erscheint sofort und verschwindet erst, wenn der Server wieder antwortet.
+- ⬜ #271 Als „Kann kommentieren“: kein Neu/Upload/Umbenennen/Löschen/Duplizieren in Leiste, Menü und Kontextmenü.
+- ⬜ #271 Als „Nur lesen“ (Freigabe-Dialog): „· Nur lesen“ neben dem Projektnamen; kompilieren und PDF laden geht; Tippen, Kommentieren, Antworten und „Erledigt“ gibt es nicht; KI nur im Modus „Fragen“.
+- ⬜ #271 Rolle bei offenem Projekt von „Nur lesen“ auf „Kann bearbeiten“ ändern: Hinweis erscheint, Tippen geht ohne Neuladen.
+- ⬜ #271 Review- und Kommentar-Panel schmal ziehen mit langem Dateinamen: Titel vollständig, Dateiname darunter.
+- ⬜ #271 Zwischenablage ohne Berechtigung: Hinweisdialog erscheint.
+- ⬜ #271 Löschen, Mehrfachlöschen, Überschreiben, Wiederherstellen und „Papierkorb leeren“: Esc und Abbrechen ändern nichts.
+- ⬜ #271 Verlauf öffnen: Esc schließt ihn; bei offenem Dialog schließt Esc nur den Dialog.
+- ⬜ #294 Kommentierten Text löschen: „Text wurde gelöscht“; Klick springt zur Stelle oder zeigt den Hinweis.
+- ⬜ #294 `\label{neu}` tippen und sofort `\ref{`: „neu“ wird vorgeschlagen.
+- ⬜ #294 PDF-Suche (Lupe bzw. Strg+F im PDF): Treffer liegen auf den Wörtern, auch bei Zoom; Enter/Umschalt+Enter springt, Esc schließt; in der nativen Ansicht ausgeblendet.
+- ⬜ #294 Dateibaum: Duplizieren, Kopieren/Ausschneiden/Einfügen für Datei und Ordner; Rechtsklick ins Leere fügt in die Wurzel ein.
+- ⬜ #294 PDF-Seitenfeld: leer, 0, zu große Zahl und Text springen auf die aktuelle Seite zurück.
+- ⬜ #294 Wortzählung ohne vorheriges Kompilieren, im Browser und in der Desktop-App (online und offline).

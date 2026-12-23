@@ -1029,7 +1029,9 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 .share-link > span{ min-width: 130px; }
 .share-link button{ flex: none; white-space: nowrap; }
 .share-link input{ flex: 1; min-width: 0; margin: 0; font-family: var(--ui-font-mono, monospace); font-size: var(--ui-fs-xs); }
+/* role-reviewer = kein Schreibrecht (auch „Nur lesen“), role-viewer zusätzlich = auch nicht kommentieren */
 .role-reviewer #active-project-label .project-name::after{ content: " · Nur kommentieren"; color: var(--ui-text-muted); }
+.role-viewer #active-project-label .project-name::after{ content: " · Nur lesen"; }
 #share-error{ background: #fbe4e2; color: #932a22; border-radius: var(--ui-r-sm); padding: 6px 10px; font-size: var(--ui-fs-sm); margin: 0 0 10px; }
 .share-member{ align-items: center; }
 .share-member button{ padding: 2px 8px; font-size: var(--ui-fs-xs); }
@@ -1488,7 +1490,7 @@ body.pdf-native #pdf-search-btn, body.pdf-native #pdf-search{ display: none; }
 .history-trash-name{ font-size: var(--ui-fs-xs); word-break: break-all; }
 .role-reviewer .trash-action{ display: none; }
 
-/* Schreibende Dateiaktionen (Baum, Menü): für Rollen ohne Schreibrecht ausblenden; neue Rollen hier ergänzen. */
+/* Schreibende Dateiaktionen (Baum, Menü): für Rollen ohne Schreibrecht ausblenden. */
 .role-reviewer .write-action{ display: none; }
 #comments-resolved-toggle{ display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: var(--ui-fs-xs); }
 #comments-resolved-toggle.hidden{ display: none; }

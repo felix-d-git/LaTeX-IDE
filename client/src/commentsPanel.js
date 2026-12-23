@@ -95,6 +95,8 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
 
   function renderList() {
     const path = getActivePath();
+    const viewer = getRole() === 'viewer'; // „Nur lesen“: Kommentare sehen, sonst nichts
+    btnAdd.classList.toggle('hidden', viewer);
     fileLabel.textContent = path ? path.split('/').pop() : '';
     fileLabel.title = path || '';
     list.innerHTML = '';
@@ -196,10 +198,10 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
       });
       const replyKey = 'reply:' + c.id;
       const replyBox = () => composer('', 'Antworten', (text) => run(commentsManager.addReply(path, c.id, text), replyKey), renderList, replyKey);
-      item.appendChild(drafts.has(replyKey) ? replyBox() : replyBtn);
+      if (!viewer) item.appendChild(drafts.has(replyKey) ? replyBox() : replyBtn);
 
       // Vorschläge werden angenommen/abgelehnt, nicht „erledigt“. Gilt für den ganzen Thread.
-      if (!c.suggestion) {
+      if (!c.suggestion && !viewer) {
         const done = document.createElement('button');
         done.className = 'comment-reply-btn comment-resolve-btn';
         done.textContent = c.resolved ? 'Wieder öffnen' : 'Erledigt';
@@ -250,6 +252,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
   // Eigener Beitrag, Owner/Admin oder Altbestand ohne Autor (der Server prueft verbindlich).
   // Server: Bearbeiten nur Autor/Verwalter, Loeschen zusaetzlich bei Altbestand ohne Autor.
   function mayChange(item, forDelete) {
+    if (getRole() === 'viewer') return false;
     return currentUser.isAdmin || getRole() === 'owner' || (item.author ? item.author.id === currentUser.id : !!forDelete);
   }
 
@@ -306,6 +309,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
   }
 
   function openCompose() {
+    if (getRole() === 'viewer') return report('Du darfst dieses Projekt nur lesen.');
     const path = getActivePath();
     if (!path) {
       report('Bitte zuerst eine Datei öffnen.');

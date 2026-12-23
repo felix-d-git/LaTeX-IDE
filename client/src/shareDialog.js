@@ -4,7 +4,7 @@ import { publicOrigin, shareApi, getProjectId } from './api.js';
 import { askConfirm } from './dialogs.js';
 import { copyText } from './clipboard.js';
 
-const ROLE_LABEL = { editor: 'Kann bearbeiten', reviewer: 'Kann kommentieren' };
+const ROLE_LABEL = { editor: 'Kann bearbeiten', reviewer: 'Kann kommentieren', viewer: 'Nur lesen' };
 
 // Owner adds members (by username/e-mail or share link) with a role and can
 // change or remove them; a member can leave.

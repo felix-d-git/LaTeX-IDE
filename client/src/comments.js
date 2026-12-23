@@ -44,7 +44,8 @@ export function commentField(initialComments) {
 
 export { setCommentsEffect };
 
-export function createCommentsManager() {
+// canAnchor: „Nur lesen“ darf auch keine Anker schreiben (der Server würde die Verbindung mit 4403 schließen).
+export function createCommentsManager({ canAnchor = () => true } = {}) {
   let byFile = {};
 
   async function loadAll() {
@@ -72,7 +73,7 @@ export function createCommentsManager() {
 
   function setAnchor(relPath, c) {
     const s = getSession(relPath);
-    if (!s || c.from === c.to || c.to > s.ytext.length) return;
+    if (!s || !canAnchor() || c.from === c.to || c.to > s.ytext.length) return;
     const rel = (i, assoc) => Y.relativePositionToJSON(Y.createRelativePositionFromTypeIndex(s.ytext, i, assoc));
     s.ydoc.getMap('anchors').set(c.id, { f: rel(Math.min(c.from, c.to), 0), t: rel(Math.max(c.from, c.to), -1) });
   }

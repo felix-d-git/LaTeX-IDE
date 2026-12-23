@@ -51,10 +51,12 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
   for (const [v, label] of Object.entries(MODES)) modeSel.append(Object.assign(document.createElement('option'), { value: v, textContent: label }));
 
   function syncMode() {
-    const reviewer = getRole() === 'reviewer';
+    const role = getRole();
+    // Kommentierende: kein Agent. Nur lesen: auch keine Vorschläge (sie werden als Kommentar gespeichert).
+    const allowed = { reviewer: ['ask', 'suggest'], viewer: ['ask'] }[role] || Object.keys(MODES);
     const s = loadAi();
-    modeSel.querySelector('option[value="agent"]').disabled = reviewer;
-    modeSel.value = reviewer && s.mode === 'agent' ? 'suggest' : s.mode;
+    for (const o of modeSel.options) o.disabled = !allowed.includes(o.value);
+    modeSel.value = allowed.includes(s.mode) ? s.mode : allowed.at(-1);
   }
   modeSel.addEventListener('change', () => saveAi({ mode: modeSel.value }));
 

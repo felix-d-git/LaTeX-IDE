@@ -36,7 +36,7 @@ import { setupRail } from './rail.js';
 import { setupResizers } from './resizers.js';
 import { setupOutline } from './outline.js';
 import { setupEditorToolbar, visibleView } from './editorToolbar.js';
-import { storedReviewMode, storeReviewMode } from './editorCommands.js';
+import { isReadOnlyRole, storedReviewMode, storeReviewMode } from './editorCommands.js';
 import { openDropdown, openDropdownAt, closeDropdown, isDropdownOpenFor } from './dropdown.js';
 import { setupModals } from './modals.js';
 import { askConfirm, askText, once, setMessageFilter, showMessage } from './dialogs.js';
@@ -107,7 +107,7 @@ let outline = null; // set once setupOutline runs (needs editorMgr first)
 let openOrder = []; // ordered list of open tab paths, text and preview tabs interleaved
 let activePaneKind = 'text'; // 'text' | 'preview' - which of the two panes is currently shown
 
-const commentsManager = createCommentsManager();
+const commentsManager = createCommentsManager({ canAnchor: () => myRole !== 'viewer' });
 
 const editorMgr = createEditorManager(els.editorContainer, {
   getInitialComments: (path) => commentsManager.getForFile(path),
@@ -779,18 +779,20 @@ async function applyRole(known) {
       role = (await shareApi.get()).myRole;
     } catch {}
   }
-  const promoted = myRole === 'reviewer' && role !== 'reviewer';
+  const promoted = isReadOnlyRole(myRole) && role !== myRole;
   myRole = role;
-  const reviewer = role === 'reviewer';
-  editorMgr.setReadOnly(reviewer);
-  document.body.classList.toggle('role-reviewer', reviewer);
+  const readOnly = isReadOnlyRole(role);
+  editorMgr.setReadOnly(readOnly);
+  document.body.classList.toggle('role-reviewer', readOnly);
+  document.body.classList.toggle('role-viewer', role === 'viewer');
   if (aiPanel) aiPanel.syncMode();
   const reviewMode = storedReviewMode(getProjectId(), role);
   document.getElementById('review-mode-select').value = reviewMode;
   setReviewingMode(reviewMode === 'reviewing');
-  els.activeProjectLabel.title = reviewer ? 'Nur kommentieren' : '';
+  els.activeProjectLabel.title = { reviewer: 'Nur kommentieren', viewer: 'Nur lesen' }[role] || '';
   if (promoted) reconnectSessions();
   if (reviewPanel && reviewPanel.isOpen()) reviewPanel.render();
+  if (commentsPanel && commentsPanel.isOpen()) commentsPanel.renderList();
 }
 
 async function openProjectById(projectId) {
@@ -1058,7 +1060,7 @@ editorMgr.view.dom.addEventListener('contextmenu', (e) => {
     { label: 'Copy', shortcut: 'Ctrl C', disabled: !text, onClick: clip.copy },
     { label: 'Paste', shortcut: 'Ctrl V', disabled: ro, onClick: clip.paste },
     { type: 'divider' },
-    { label: 'Add comment', icon: 'comment', disabled: !text, onClick: () => commentsPanel.triggerAddComment() },
+    { label: 'Add comment', icon: 'comment', disabled: !text || myRole === 'viewer', onClick: () => commentsPanel.triggerAddComment() },
     { label: 'Jump to location in PDF', onClick: () => syncTex.syncToPdf() },
   ], { className: 'context-menu' });
 });
@@ -1388,10 +1390,10 @@ connectWs(forThisProject({
   },
   projectGone: projectLost,
   roleChanged: (msg) => {
-    const readOnlyNow = msg.role === 'reviewer';
     if (msg.role === myRole) return;
     applyRole(msg.role); // applies synchronously when the role is given
-    notify(readOnlyNow ? 'Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt nur noch kommentieren.' : 'Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt bearbeiten.', 'Hinweis');
+    const can = { reviewer: 'nur kommentieren', viewer: 'nur lesen' }[msg.role] || 'bearbeiten';
+    notify(`Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt ${can}.`, 'Hinweis');
   },
   saveFailed: (msg) => {
     showToast(

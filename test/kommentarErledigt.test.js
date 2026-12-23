@@ -94,6 +94,10 @@ test('gelöschter Text: markiert, mit Anker an der Stelle, ohne Anker ohne Stell
     { id: 'b', from: 0, to: 4, anchorText: 'weg!', text: 'x' }, // nie verankert
     { id: 'c', from: 10, to: 14, anchorText: 'drei', text: 'x', resolved: true },
   ];
+  const viewer = c.createCommentsManager({ canAnchor: () => false });
+  await viewer.loadAll();
+  viewer.getForFile('a.tex');
+  assert.strictEqual(ydoc.getMap('anchors').size, 0, 'Nur lesen schreibt keine Anker');
   const m = c.createCommentsManager();
   await m.loadAll();
   assert.deepStrictEqual(m.getForFile('a.tex').map((k) => !!k.deleted), [false, true, false]);
@@ -150,11 +154,13 @@ test('Panel: Erledigte ausgeblendet mit Umschalter, „bearbeitet von“, Klick 
     { id: 'e', from: 1, to: 2, text: 'fertig', resolved: true, createdAt: at, replies: [] },
   ];
   const jumps = [];
+  let role = 'owner';
   const panel = setupCommentsPanel({
     commentsManager: { getForFile: () => comments },
     editorMgr: { view: { state: { readOnly: false, doc: { length: 9 } } }, jumpToRange: (...a) => jumps.push(a) },
     currentUser: { id: '1' },
     getActivePath: () => 'kap/main.tex',
+    getRole: () => role,
   });
   const $ = (id) => document.getElementById(id);
   const items = () => $('comments-list').children.map((n) => n.dataset.commentId);
@@ -173,6 +179,15 @@ test('Panel: Erledigte ausgeblendet mit Umschalter, „bearbeitet von“, Klick 
   $('comments-show-resolved').listeners.change();
   assert.deepStrictEqual(items(), ['o', 'e']);
   assert.ok(all($('comments-list')).some((n) => n.textContent === 'Wieder öffnen'));
+
+  role = 'viewer';
+  panel.renderList();
+  assert.deepStrictEqual(items(), ['o', 'e'], 'Nur lesen: Kommentare bleiben sichtbar');
+  const controls = all($('comments-list')).map((n) => n.textContent).filter((x) => ['Antworten', 'Erledigt', 'Wieder öffnen', 'Bearbeiten', 'Löschen'].includes(x));
+  assert.deepStrictEqual(controls, []);
+  assert.ok($('btn-add-comment').classList.has('hidden'));
+  panel.triggerAddComment();
+  assert.match(globalThis.__messages.at(-1), /nur lesen/);
 });
 
 test('\\ref: Labels aus dem offenen Dokument, ohne Dubletten, Kommentare und verbatim', async () => {
@@ -211,6 +226,7 @@ test('Editing/Reviewing: je Projekt gemerkt, Rolle hat Vorrang', async () => {
   assert.strictEqual(storedReviewMode('p1', 'editor'), 'reviewing');
   assert.strictEqual(storedReviewMode('p2', 'owner'), 'editing');
   assert.strictEqual(storedReviewMode('p1', 'reviewer'), 'editing');
+  assert.strictEqual(storedReviewMode('p1', 'viewer'), 'editing');
   delete globalThis.localStorage;
   assert.strictEqual(storedReviewMode('p1', 'owner'), 'editing', 'ohne localStorage kein Fehler');
 });

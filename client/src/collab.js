@@ -248,7 +248,7 @@ async function createSession(path) {
     if ((code === 4409 || code === 4404) && s.pending.length) rescueOffline(path, ytext.toString());
     // 4415: the server dropped its unsaved state too, so very recent edits count as well.
     if (code === 4415 && unsynced(s)) rescueOffline(path, ytext.toString());
-    if (code === 4403) offerText(`Deine Änderungen an "${path}" wurden nicht übernommen, du darfst hier nur kommentieren. Deine Fassung zum Kopieren:`, ytext.toString());
+    if (code === 4403) offerText(`Deine Änderungen an "${path}" wurden nicht übernommen, du hast hier kein Schreibrecht. Deine Fassung zum Kopieren:`, ytext.toString());
     if (code === 1008 && ev.reason === 'access revoked') {
       hooks.onRevoked();
     } else if (code === 4409 || code === 4403) {
