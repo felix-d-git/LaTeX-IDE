@@ -14,6 +14,7 @@ const { fileArg } = require('./lib/args');
 const mcpStdio = require('./lib/mcpStdio');
 const { createSaver, guardQuit } = require('./lib/quit');
 const { isOwnServer } = require('./lib/running');
+const { installUpdate } = require('./lib/update');
 const { WEB_PREFERENCES, isOwnOrigin, externalTarget } = require('./lib/security');
 
 const ROOT = path.join(__dirname, '..');
@@ -231,11 +232,19 @@ async function checkGithubUpdate() {
   if (!newer || !rel.windows) return;
   const { response } = await dialog.showMessageBox(win, { type: 'question', buttons: ['Jetzt aktualisieren', 'Später'], message: `Version ${rel.version} ist verfügbar.` });
   if (response !== 0) return;
-  if (save && !(await save())) return;
-  const buf = await githubDownload(rel, 'windows', fetch);
-  const exe = path.join(os.tmpdir(), `LatexIDE-Setup-${rel.version}.exe`);
-  fs.writeFileSync(exe, buf);
-  spawn(exe, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], { detached: true, stdio: 'ignore' }).unref();
+  const started = await installUpdate({
+    save,
+    showError: (t) => dialog.showErrorBox('LaTeX-IDE', t),
+    run: async () => {
+      const buf = await githubDownload(rel, 'windows', fetch);
+      const exe = path.join(os.tmpdir(), `LatexIDE-Setup-${rel.version}.exe`);
+      fs.writeFileSync(exe, buf);
+      const child = spawn(exe, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], { detached: true, stdio: 'ignore' });
+      await new Promise((res, rej) => child.once('spawn', res).once('error', rej));
+      child.unref();
+    },
+  });
+  if (!started) return;
   quitting = true;
   app.exit(0);
 }
