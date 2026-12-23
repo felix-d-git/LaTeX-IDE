@@ -458,9 +458,20 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
     }
   }
 
+  // Gleiche Regel wie assertValidName auf dem Server.
+  function nameError(value) {
+    const name = value.trim();
+    if (!name) return 'Projektname darf nicht leer sein.';
+    if (name.length > 100) return 'Projektname ist zu lang (höchstens 100 Zeichen).';
+    if (/[\\/:*?"<>|]/.test(name)) return 'Projektname enthält ungültige Zeichen (\\ / : * ? " < > |).';
+    if (name.startsWith('.') || name.toLowerCase() === 'users') return 'Dieser Projektname ist reserviert (kein führender Punkt, nicht "users").';
+    if (name.endsWith('.')) return 'Projektname darf nicht mit einem Punkt enden.';
+    return '';
+  }
+
   async function newProject() {
     newMenu.classList.add('hidden');
-    const name = await askText({ title: 'Neues Projekt', label: 'Name des neuen Projekts:', okText: 'Anlegen' });
+    const name = await askText({ title: 'Neues Projekt', label: 'Name des neuen Projekts:', validate: nameError, okText: 'Anlegen' });
     if (!name) return;
     try {
       const { projectId } = await api.createProject(name);
@@ -473,7 +484,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
   }
 
   async function renameProject(oldName) {
-    const newName = await askText({ title: 'Projekt umbenennen', label: 'Neuer Name:', value: oldName, okText: 'Umbenennen' });
+    const newName = await askText({ title: 'Projekt umbenennen', label: 'Neuer Name:', value: oldName, validate: (v) => (v === oldName ? '' : nameError(v)), okText: 'Umbenennen' });
     if (!newName || newName === oldName) return;
     try {
       await api.renameProject(oldName, newName);
@@ -488,7 +499,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
   // instead of just refreshing the dashboard row.
   function showCopyDialogFor(name) {
     pendingCopySource = name;
-    copyNameInput.value = `${name} (Copy)`;
+    copyNameInput.value = `${name.slice(0, 93)} (Copy)`;
     copyDialogEl.classList.remove('hidden');
     setTimeout(() => {
       copyNameInput.focus();
@@ -504,6 +515,8 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
   async function confirmCopyDialog() {
     const newName = copyNameInput.value.trim();
     if (!newName || !pendingCopySource) return;
+    copyNameInput.setCustomValidity(nameError(newName));
+    if (!copyNameInput.reportValidity()) return;
     try {
       const { projectId } = await api.copyProject(pendingCopySource, newName);
       hideCopyDialog();
@@ -514,6 +527,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
     }
   }
 
+  copyNameInput.addEventListener('input', () => copyNameInput.setCustomValidity(''));
   btnCloseCopy.addEventListener('click', hideCopyDialog);
   btnCancelCopy.addEventListener('click', hideCopyDialog);
   btnConfirmCopy.addEventListener('click', confirmCopyDialog);

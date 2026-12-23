@@ -66,6 +66,8 @@ function listArchived(projectsDir) {
 function assertValidName(name) {
   const trimmed = (name || '').trim();
   if (!trimmed) throw new Error('Projektname darf nicht leer sein.');
+  // Nur neue Namen (#262). Bytes: Dateisysteme erlauben 255 je Ordnername, Rest bleibt für Suffixe.
+  if (trimmed.length > 100 || Buffer.byteLength(trimmed) > 240) throw new Error('Projektname ist zu lang (höchstens 100 Zeichen).');
   if (INVALID_NAME_RE.test(trimmed)) throw new Error('Projektname enthält ungültige Zeichen (\\ / : * ? " < > |).');
   // Punkt-Ordner sind intern (.trash/.archive), 'users' ist der Konten-Ordner des Admins.
   if (trimmed.startsWith('.') || trimmed.toLowerCase() === 'users') throw new Error('Dieser Projektname ist reserviert (kein führender Punkt, nicht "users").');
@@ -84,6 +86,10 @@ function childOf(dir, name) {
   return abs;
 }
 
+// Projektname als Text in \title{…} (#254).
+const TEX_WORDS = { '\\': '\\textbackslash{}', '^': '\\textasciicircum{}', '~': '\\textasciitilde{}' };
+const escapeTex = (s) => s.replace(/[\\{}$&#^_~%]/g, (c) => TEX_WORDS[c] || `\\${c}`);
+
 function createProject(projectsDir, name) {
   const safeName = assertValidName(name);
   const root = path.join(projectsDir, safeName);
@@ -96,7 +102,7 @@ function createProject(projectsDir, name) {
 \\usepackage[T1]{fontenc}
 \\usepackage[ngerman]{babel}
 
-\\title{${safeName}}
+\\title{${escapeTex(safeName)}}
 \\author{}
 \\date{\\today}
 
@@ -126,7 +132,7 @@ function uniqueDest(dir, name) {
 
 // Neues Projekt aus Zip-Bytes; Name = Zip-Name ohne .zip, bei Kollision Suffix _2, _3 ...
 function importZip(projectsDir, zipName, buf, onTotal) {
-  const base = (zipName || '').replace(/\.zip$/i, '').replace(/[\\/:*?"<>|]/g, '_').replace(/^\.+/, '').trim() || 'Import';
+  const base = (zipName || '').replace(/\.zip$/i, '').replace(/[\\/:*?"<>|]/g, '_').replace(/^\.+/, '').slice(0, 100).trim() || 'Import';
   const root = uniqueDest(projectsDir, base);
   fs.mkdirSync(root, { recursive: true });
   try {
@@ -245,4 +251,5 @@ module.exports = {
   restoreProject,
   deleteProjectPermanently,
   renameProject,
+  childOf,
 };

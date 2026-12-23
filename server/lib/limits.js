@@ -70,7 +70,7 @@ function checkQuota(user, userDir, addBytes) {
   if (user.isAdmin) return;
   const quota = get('userQuotaMb') * MB;
   if (dirSize(userDir) + addBytes > quota) {
-    throw Object.assign(new Error(`Speicherkontingent überschritten (max. ${get('userQuotaMb')} MB pro Konto). Bitte Projekte oder Dateien löschen.`), { status: 413 });
+    throw Object.assign(new Error(`Speicherkontingent überschritten (max. ${get('userQuotaMb')} MB pro Konto). Es zählt das Konto des Projekteigentümers. Bitte Dateien verkleinern oder Projekte endgültig löschen (gelöschte Dateien zählen noch 30 Tage mit).`), { status: 413 });
   }
 }
 

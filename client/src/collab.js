@@ -258,7 +258,11 @@ async function createSession(path) {
       closeSession(path);
       hooks.onGone(path);
     } else if (code === 4410) {
-      // Owner renamed/archived/trashed the project: this path is dead, edits were saved before.
+      // Owner renamed/archived/trashed the project: this path is dead. Edits the server had were saved
+      // before, offline ones never got there. All files at once: onProjectGone closes the other sessions.
+      for (const o of sessions.values()) {
+        if (o.pending.length) offerText(`Das Projekt wurde umbenannt, archiviert oder gelöscht. Deine Offline-Änderungen an "${o.path}" zum Kopieren:`, o.ytext.toString());
+      }
       closeSession(path);
       hooks.onProjectGone();
     } else if (code === 4415) {

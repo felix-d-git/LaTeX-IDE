@@ -69,3 +69,15 @@ test('Client: entzogener Zugriff meldet sich, kein Wiederverbinden', async () =>
   assert.strictEqual(revoked, 1);
   assert.deepStrictEqual(c.mod.unsavedTexts().map((x) => x.text), ['UNGESICHERT']);
 });
+
+test('Client: Projekt umgezogen (4410) bietet nur offline Getipptes an, aus allen Dateien', async () => {
+  const c = await loadCollab();
+  c.mod.configureCollab({ onProjectGone: () => c.mod.closeAllSessions() });
+  const [a, b, saved] = [await c.open('a.tex'), await c.open('b.tex'), await c.open('c.tex')];
+  saved.ytext.insert(0, 'ONLINE');
+  a.provider.synced = b.provider.synced = false;
+  a.ytext.insert(0, 'OFFLINE-A');
+  b.ytext.insert(0, 'OFFLINE-B');
+  saved.provider.close(4410, 'project moved');
+  assert.deepStrictEqual(c.offered.map((o) => o.text), ['OFFLINE-A', 'OFFLINE-B']);
+});

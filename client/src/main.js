@@ -506,7 +506,10 @@ async function moveTreeNode(sourcePath, targetDir) {
     let result = await api.movePath(sourcePath, targetDir, false);
     if (result.conflict) {
       const name = sourcePath.split('/').pop();
-      if (!confirm(`"${name}" existiert bereits im Zielordner. Überschreiben?`)) return;
+      const question = result.isDir
+        ? `Der Ordner "${name}" existiert bereits im Zielordner und wird vollständig ersetzt. Sein bisheriger Inhalt bleibt 30 Tage im Papierkorb des Projekts auf dem Server. Ersetzen?`
+        : `"${name}" existiert bereits im Zielordner. Überschreiben?`;
+      if (!confirm(question)) return;
       result = await api.movePath(sourcePath, targetDir, true);
     }
     await loadTree();
@@ -648,6 +651,15 @@ async function loadProject(projectName, projectId) {
   els.activeProjectLabel.textContent = name;
   els.projectButton.title = name;
   await Promise.all([loadTree(), commentsManager.loadAll(), applyRole()]);
+}
+
+function showToast(text, error) {
+  const el = document.createElement('div');
+  el.setAttribute('role', 'alert');
+  el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;max-width:90vw;padding:10px 16px;border-radius:6px;color:#fff;font:14px sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.35);background:' + (error ? '#b3261e' : '#0b6985');
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), error ? 15000 : 4000);
 }
 
 // Server says this window's project is gone (moved, archived, deleted, share revoked).
@@ -1048,6 +1060,8 @@ configureCollab({
     if (projectGoneNotice) return;
     projectGoneNotice = setTimeout(() => (projectGoneNotice = null), 2000);
     closeAllSessions();
+    // Vom Dashboard aus selbst umbenannt/gelöscht: kein Dialog.
+    if (projectsView.isVisible()) return projectLost();
     projectsView.show();
     alert('Das Projekt wurde vom Eigentümer umbenannt, archiviert oder gelöscht. Deine Änderungen sind gespeichert.');
   },
@@ -1295,16 +1309,6 @@ connectWs(forThisProject({
       editorMgr.setCompileDiagnostics(msg);
     }
   },
-  saveFailed: (msg) => {
-    const el = document.createElement('div');
-    el.setAttribute('role', 'alert');
-    el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;max-width:90vw;padding:10px 16px;border-radius:6px;color:#fff;font:14px sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.35);background:' + (msg.failed ? '#b3261e' : '#0b6985');
-    el.textContent = msg.failed
-      ? `Speichern von ${msg.path} auf dem Server fehlgeschlagen – der Server versucht es erneut. Tab nicht schließen.`
-      : `${msg.path} wurde wieder gespeichert.`;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), msg.failed ? 15000 : 4000);
-  },
   projectGone: projectLost,
   roleChanged: (msg) => {
     const readOnlyNow = msg.role === 'reviewer';
@@ -1312,6 +1316,15 @@ connectWs(forThisProject({
     applyRole(msg.role); // applies synchronously when the role is given
     alert(readOnlyNow ? 'Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt nur noch kommentieren.' : 'Deine Rolle wurde geändert: Du kannst dieses Projekt jetzt bearbeiten.');
   },
+  saveFailed: (msg) => {
+    showToast(
+      msg.failed
+        ? `Speichern von ${msg.path} auf dem Server fehlgeschlagen – der Server versucht es erneut. Tab nicht schließen.`
+        : `${msg.path} wurde wieder gespeichert.`,
+      msg.failed,
+    );
+  },
+  quotaExceeded: (msg) => showToast(msg.message, true),
   commentsChanged: async (msg) => {
     await commentsManager.loadAll();
     editorMgr.refreshCommentsForPath(msg.path, commentsManager.getForFile(msg.path));
