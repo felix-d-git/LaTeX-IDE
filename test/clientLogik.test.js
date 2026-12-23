@@ -13,8 +13,11 @@ const esbuild = require('esbuild');
 register(
   'data:text/javascript,' +
     encodeURIComponent(`export async function load(url, c, next) {
-      if (url.includes('/client/src/')) return next(url, { ...c, format: 'module' });
-      return next(url, c);
+      if (!url.includes('/client/src/')) return next(url, c);
+      if (!url.endsWith('.json')) return next(url, { ...c, format: 'module' });
+      // lang/en.json: esbuild importiert JSON ohne Attribut, Node nicht.
+      const r = await next(url, { ...c, format: 'json', importAttributes: { type: 'json' } });
+      return { format: 'module', shortCircuit: true, source: 'export default ' + r.source };
     }`)
 );
 const SRC = path.join(__dirname, '..', 'client', 'src');

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { api } from './api.js';
+import { t } from './i18n.js';
 
 // Rail-Panel „Projektsuche": bewusst NUR Suche über alle Dateien des Projekts.
 // Ersetzen gehört ins Editor-Panel (Strg+F, CodeMirror-Suchleiste unten), das
@@ -45,20 +46,20 @@ export function setupSearchPanel({ onOpenResult }) {
   async function doSearch() {
     const q = queryEl.value;
     if (!q) return;
-    resultsEl.innerHTML = 'Suche läuft…';
+    resultsEl.textContent = t('Suche läuft…');
     const seq = ++searchSeq; // langsamere aeltere Antwort darf die neuere nicht ueberschreiben
     try {
       const { results, more } = await api.search(q, opts());
       if (seq === searchSeq) renderResults(results, q, more);
     } catch (e) {
-      if (seq === searchSeq) resultsEl.textContent = 'Fehler: ' + e.message;
+      if (seq === searchSeq) resultsEl.textContent = t`Fehler: ${e.message}`;
     }
   }
 
   function renderResults(results, q, more) {
     resultsEl.innerHTML = '';
     if (!results.length) {
-      resultsEl.textContent = 'Keine Treffer.';
+      resultsEl.textContent = t('Keine Treffer.');
       return;
     }
     let lastFile = null;
@@ -81,7 +82,9 @@ export function setupSearchPanel({ onOpenResult }) {
     const summary = document.createElement('div');
     summary.style.marginTop = '8px';
     summary.style.opacity = '0.7';
-    summary.textContent = `${total} Treffer in ${new Set(results.map((r) => r.file)).size} Datei(en)` + (more ? ' – es gibt weitere Treffer, bitte die Suche eingrenzen.' : '');
+    const files = new Set(results.map((r) => r.file)).size;
+    const count = total === 1 ? t('1 Treffer in 1 Datei') : files === 1 ? t`${total} Treffer in 1 Datei` : t`${total} Treffer in ${files} Dateien`;
+    summary.textContent = count + (more ? ' ' + t('– es gibt weitere Treffer, bitte die Suche eingrenzen.') : '');
     resultsEl.appendChild(summary);
   }
 

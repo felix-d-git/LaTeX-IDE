@@ -2,16 +2,18 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 // KI-Chat (#125): ein Adapter für OpenAI-kompatible /chat/completions (OpenAI, Mistral, OpenRouter,
 // Groq, Ollama, LM Studio …) mit Streaming und Tool-Calling, plus die Agent-Schleife.
-// Keine Importe: die Tests laden die Datei direkt (wie keybindings.js).
+// Einziger Import ist i18n.js: die Tests bündeln die Datei deshalb mit esbuild.
 // Der API-Key liegt nur im localStorage dieses Geräts – nie im Projekt, im Yjs-Dokument oder beim Server.
+
+import { t, tServer } from './i18n.js';
 
 export const AI_KEY = 'latex-ide-ai-v1';
 export const DEFAULT_AI = { baseUrl: '', apiKey: '', model: '', contextChars: 24000, mode: 'suggest', allowCompile: false };
-export const MODES = { ask: 'Fragen', suggest: 'Vorschlagen', agent: 'Agent' };
+export const MODES = { ask: t('Fragen'), suggest: t('Vorschlagen'), agent: t('Agent') };
 export const CONFIRM_PERMS = new Set(['create', 'delete', 'move', 'compile']);
 const WRITE_PERMS = new Set(['edit', 'create', 'delete', 'move']);
 // compile_status fragt nur den Fortschritt ab, das braucht keine Rückfrage.
-export const needsConfirm = (t) => (t.external ? t.ask !== false : CONFIRM_PERMS.has(t.perm) && t.name !== 'compile_status');
+export const needsConfirm = (x) => (x.external ? x.ask !== false : CONFIRM_PERMS.has(x.perm) && x.name !== 'compile_status');
 
 export function loadAi() {
   try {
@@ -60,23 +62,23 @@ async function request(s, path, body, signal) {
 
 // Verständliche Meldung statt "Failed to fetch" / rohem JSON.
 export function providerError(status, detail = '') {
-  const d = detail ? ` (${String(detail).slice(0, 200)})` : '';
-  if (status === 401 || status === 403) return `Der Anbieter lehnt den API-Key ab (${status}). Key unter Einstellungen → KI prüfen${d}.`;
-  if (status === 404) return `Adresse oder Modell nicht gefunden (404). Basis-URL (endet meist auf /v1) und Modellname prüfen${d}.`;
-  if (status === 429) return `Zu viele Anfragen oder Kontingent erschöpft (429). Kurz warten bzw. Guthaben beim Anbieter prüfen${d}.`;
-  if (status >= 500) return `Fehler beim Anbieter (${status}), später erneut versuchen${d}.`;
-  return `Anfrage abgelehnt (${status})${d}.`;
+  const d = detail ? ` (${tServer(String(detail).slice(0, 200))})` : '';
+  if (status === 401 || status === 403) return t`Der Anbieter lehnt den API-Key ab (${status}). Key unter Einstellungen → KI prüfen${d}.`;
+  if (status === 404) return t`Adresse oder Modell nicht gefunden (404). Basis-URL (endet meist auf /v1) und Modellname prüfen${d}.`;
+  if (status === 429) return t`Zu viele Anfragen oder Kontingent erschöpft (429). Kurz warten bzw. Guthaben beim Anbieter prüfen${d}.`;
+  if (status >= 500) return t`Fehler beim Anbieter (${status}), später erneut versuchen${d}.`;
+  return t`Anfrage abgelehnt (${status})${d}.`;
 }
 const unreachable = () =>
-  `Anbieter nicht erreichbar. Läuft er? Ollama im Browser braucht OLLAMA_ORIGINS=${typeof location !== 'undefined' ? location.origin : '<Adresse der IDE>'}; Cloud-Anbieter im Browser müssen in CSP_CONNECT_SRC des Servers stehen und CORS erlauben (die Desktop-App braucht beides nicht).`;
+  t`Anbieter nicht erreichbar. Läuft er? Ollama im Browser braucht OLLAMA_ORIGINS=${typeof location !== 'undefined' ? location.origin : '<Adresse der IDE>'}; Cloud-Anbieter im Browser müssen in CSP_CONNECT_SRC des Servers stehen und CORS erlauben (die Desktop-App braucht beides nicht).`;
 
 async function errorText(res) {
-  const t = await res.text().catch(() => '');
+  const raw = await res.text().catch(() => '');
   try {
-    const j = JSON.parse(t);
-    return (j.error && (j.error.message || j.error)) || j.message || t;
+    const j = JSON.parse(raw);
+    return (j.error && (j.error.message || j.error)) || j.message || raw;
   } catch (e) {
-    return t;
+    return raw;
   }
 }
 
@@ -99,8 +101,8 @@ export async function chat(s, messages, { tools, signal, onDelta, timeoutMs = 90
     signal.addEventListener('abort', onAbort);
   }
   const fail = (e) => {
-    if (timedOut) return new Error(`Keine Antwort vom Anbieter innerhalb von ${Math.round(timeoutMs / 1000)} s (Timeout).`);
-    if (ac.signal.aborted) return Object.assign(new Error('Abgebrochen.'), { name: 'AbortError' });
+    if (timedOut) return new Error(t`Keine Antwort vom Anbieter innerhalb von ${Math.round(timeoutMs / 1000)} s (Timeout).`);
+    if (ac.signal.aborted) return Object.assign(new Error(t('Abgebrochen.')), { name: 'AbortError' });
     return e instanceof TypeError ? new Error(unreachable()) : e;
   };
   try {
@@ -109,8 +111,8 @@ export async function chat(s, messages, { tools, signal, onDelta, timeoutMs = 90
     let res = await request(s, '/chat/completions', body, ac.signal);
     let noTools = false;
     if (res.status === 400 && body.tools) {
-      const t = await errorText(res);
-      if (!/tool|function/i.test(t)) throw new Error(providerError(400, t));
+      const detail = await errorText(res);
+      if (!/tool|function/i.test(detail)) throw new Error(providerError(400, detail));
       // Modell ohne Tool-Calling: nur mit dem vorab eingefügten Kontext antworten.
       delete body.tools;
       noTools = true;
@@ -184,8 +186,8 @@ export async function listModels(s) {
 // callTool(name, args, confirmed) → { text, isError }; askUser(name, args) → Promise<boolean>.
 // onEvent({ type: 'delta'|'assistant'|'tool', … }). Gibt die neuen Nachrichten zurück.
 export async function runAgent({ settings, messages, tools = [], callTool, askUser, onEvent = () => {}, signal, maxSteps = 15, maxWrites = 20, timeoutMs }) {
-  const spec = tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
-  const byName = new Map(tools.map((t) => [t.name, t]));
+  const spec = tools.map((x) => ({ type: 'function', function: { name: x.name, description: x.description, parameters: x.inputSchema } }));
+  const byName = new Map(tools.map((x) => [x.name, x]));
   const added = [];
   let writes = 0;
   let tainted = false; // #126: nach einem Fremd-Werkzeug-Ergebnis keine schreibende IDE-Aktion ohne Rueckfrage
@@ -196,36 +198,37 @@ export async function runAgent({ settings, messages, tools = [], callTool, askUs
     onEvent({ type: 'assistant', message: msg, noTools: res.noTools });
     if (!res.tool_calls.length) return added;
     for (const call of res.tool_calls) {
-      if (signal && signal.aborted) throw Object.assign(new Error('Abgebrochen.'), { name: 'AbortError' });
+      if (signal && signal.aborted) throw Object.assign(new Error(t('Abgebrochen.')), { name: 'AbortError' });
       const name = call.function.name;
-      const t = byName.get(name);
+      const tool = byName.get(name);
       let args = {};
       let result;
       try {
         args = call.function.arguments ? JSON.parse(call.function.arguments) : {};
       } catch (e) {
-        result = { isError: true, text: 'Ungültige Argumente (kein JSON).' };
+        // text geht an das Modell, shown nur an die Anzeige.
+        result = { isError: true, text: 'Ungültige Argumente (kein JSON).', shown: t('Ungültige Argumente (kein JSON).') };
       }
-      if (!result && !t) result = { isError: true, text: `Werkzeug ${name} ist in diesem Modus nicht verfügbar.` };
-      if (!result && WRITE_PERMS.has(t.perm) && ++writes > maxWrites) result = { isError: true, text: `Schreibgrenze dieses Laufs (${maxWrites} Änderungen) erreicht – Nutzer fragen, ob weitergemacht werden soll.` };
+      if (!result && !tool) result = { isError: true, text: `Werkzeug ${name} ist in diesem Modus nicht verfügbar.`, shown: t`Werkzeug ${name} ist in diesem Modus nicht verfügbar.` };
+      if (!result && WRITE_PERMS.has(tool.perm) && ++writes > maxWrites) result = { isError: true, text: `Schreibgrenze dieses Laufs (${maxWrites} Änderungen) erreicht – Nutzer fragen, ob weitergemacht werden soll.`, shown: t`Schreibgrenze dieses Laufs (${maxWrites} Änderungen) erreicht – Nutzer fragen, ob weitergemacht werden soll.` };
       let confirmed = false;
-      if (!result && (needsConfirm(t) || (tainted && WRITE_PERMS.has(t.perm)))) {
+      if (!result && (needsConfirm(tool) || (tainted && WRITE_PERMS.has(tool.perm)))) {
         confirmed = !!(await askUser(name, args));
-        if (!confirmed) result = { isError: true, text: 'Vom Nutzer abgelehnt.' };
+        if (!confirmed) result = { isError: true, text: 'Vom Nutzer abgelehnt.', shown: t('Vom Nutzer abgelehnt.') };
       }
       if (!result) {
         try {
-          result = await callTool(name, args, confirmed, t);
-          if (t.external) tainted = true;
+          result = await callTool(name, args, confirmed, tool);
+          if (tool.external) tainted = true;
         } catch (e) {
           result = { isError: true, text: e.message };
         }
       }
-      onEvent({ type: 'tool', name, args, perm: t && t.perm, result });
+      onEvent({ type: 'tool', name, args, perm: tool && tool.perm, result });
       added.push({ role: 'tool', tool_call_id: call.id, content: result.text });
     }
   }
-  const stop = { role: 'assistant', content: `Schrittlimit (${maxSteps}) erreicht – angehalten. Mit einer neuen Nachricht geht es weiter.` };
+  const stop = { role: 'assistant', content: t`Schrittlimit (${maxSteps}) erreicht – angehalten. Mit einer neuen Nachricht geht es weiter.` };
   added.push(stop);
   onEvent({ type: 'assistant', message: stop, limit: true });
   return added;

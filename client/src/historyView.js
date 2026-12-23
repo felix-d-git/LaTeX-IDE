@@ -3,8 +3,9 @@
 import { api, getProjectId } from './api.js';
 import { askConfirm, askText, once, showMessage } from './dialogs.js';
 import { renderTree } from './fileTree.js';
+import { t, locale } from './i18n.js';
 
-const TRIGGER_LABEL = { autosave: 'Autosave', compile: 'Kompilieren', autocompile: 'Auto-Kompilieren', restore: 'Wiederhergestellt', ai: 'KI-Assistent' };
+const TRIGGER_LABEL = { autosave: t('Autosave'), compile: t('Kompilieren'), autocompile: t('Auto-Kompilieren'), restore: t('Wiederhergestellt'), ai: t('KI-Assistent') };
 
 const hasPath = (nodes, path) => (nodes || []).some((n) => n.path === path || (n.children && hasPath(n.children, path)));
 
@@ -30,20 +31,31 @@ export function withDeleted(tree, files) {
   return out;
 }
 
-const formatSize = (n) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
+const formatSize = (n) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1).replace('.', locale === 'de-DE' ? ',' : '.')} MB`);
 
 // Sicherung vor einer Wiederherstellung (trigger restore ohne Label) nicht als "Wiederhergestellt" ausgeben.
-const triggerLabel = (e) => (e.trigger === 'restore' && !e.label ? 'Vor Wiederherstellung' : TRIGGER_LABEL[e.trigger] || e.trigger);
+const triggerLabel = (e) => (e.trigger === 'restore' && !e.label ? t('Vor Wiederherstellung') : TRIGGER_LABEL[e.trigger] || e.trigger);
+
+// Labels, die der Server selbst vergibt, nur in der Anzeige übersetzen; eigene Namen bleiben.
+function shownLabel(label) {
+  const m = /^(vor KI|Wiederhergestellt|Vor UTF-8-Umwandlung|Vor Literatur-Import): ([^]*)$/.exec(label);
+  if (!m) return label;
+  const [, kind, rest] = m;
+  if (kind === 'vor KI') return t`vor KI: ${rest}`;
+  if (kind === 'Wiederhergestellt') return t`Wiederhergestellt: ${rest}`;
+  if (kind === 'Vor UTF-8-Umwandlung') return t`Vor UTF-8-Umwandlung: ${rest}`;
+  return t`Vor Literatur-Import: ${rest}`;
+}
 
 function formatDateHeader(iso) {
-  return new Date(iso).toLocaleDateString('de-DE', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  return new Date(iso).toLocaleDateString(locale, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
 }
 
 function formatTime(iso) {
-  return new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  return new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
 }
 
-const notify = (text) => showMessage({ title: 'Fehler', text });
+const notify = (text) => showMessage({ title: t('Fehler'), text });
 
 export function setupHistoryView() {
   const view = document.getElementById('history-view');
@@ -94,7 +106,7 @@ export function setupHistoryView() {
     try {
       [{ tree }, { entries: historyEntries }, { items }] = await Promise.all([api.getTree(), api.getHistory(), api.getTrash()]);
     } catch (e) {
-      listEl.textContent = 'Verlauf konnte nicht geladen werden: ' + e.message;
+      listEl.textContent = t`Verlauf konnte nicht geladen werden: ${e.message}`;
       return;
     }
     entries = historyEntries;
@@ -133,7 +145,7 @@ export function setupHistoryView() {
     if (visible.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'history-list-empty';
-      empty.textContent = mode === 'labels' ? 'Noch keine benannten Versionen.' : 'Noch keine Versionen vorhanden.';
+      empty.textContent = mode === 'labels' ? t('Noch keine benannten Versionen.') : t('Noch keine Versionen vorhanden.');
       listEl.appendChild(empty);
       return;
     }
@@ -172,22 +184,22 @@ export function setupHistoryView() {
       if (entry.label) {
         const label = document.createElement('div');
         label.className = 'history-item-label';
-        label.textContent = '🏷 ' + entry.label;
+        label.textContent = '🏷 ' + shownLabel(entry.label);
         item.appendChild(label);
       }
 
       const labelBtn = document.createElement('button');
       labelBtn.className = 'history-label-btn';
-      labelBtn.textContent = entry.label ? 'Umbenennen' : '+ Label';
+      labelBtn.textContent = entry.label ? t('Umbenennen') : t('+ Label');
       labelBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
-        const name = await askText({ title: 'Version benennen', label: 'Name für diese Version:', value: entry.label || '' });
+        const name = await askText({ title: t('Version benennen'), label: t('Name für diese Version:'), value: entry.label || '' });
         if (!name || !name.trim()) return;
         try {
           await api.addHistoryLabel(entry.id, name.trim());
           await refresh();
         } catch (err) {
-          notify('Label konnte nicht gesetzt werden: ' + err.message);
+          notify(t`Label konnte nicht gesetzt werden: ${err.message}`);
         }
       });
       item.appendChild(labelBtn);
@@ -206,12 +218,12 @@ export function setupHistoryView() {
 
   const emptyTrash = once(async () => {
     const pid = getProjectId();
-    const ok = await askConfirm({ title: 'Papierkorb leeren', text: 'Alle Dateien im Papierkorb werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.', okText: 'Endgültig löschen', danger: true });
+    const ok = await askConfirm({ title: t('Papierkorb leeren'), text: t('Alle Dateien im Papierkorb werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.'), okText: t('Endgültig löschen'), danger: true });
     if (!ok || pid !== getProjectId()) return;
     try {
       await api.emptyTrash();
     } catch (e) {
-      notify('Papierkorb leeren fehlgeschlagen: ' + e.message);
+      notify(t`Papierkorb leeren fehlgeschlagen: ${e.message}`);
     }
     await refresh();
   });
@@ -220,11 +232,11 @@ export function setupHistoryView() {
     if (!trash.length) {
       const empty = document.createElement('div');
       empty.className = 'history-list-empty';
-      empty.textContent = 'Der Papierkorb ist leer.';
+      empty.textContent = t('Der Papierkorb ist leer.');
       listEl.appendChild(empty);
       return;
     }
-    listEl.appendChild(trashButton('Papierkorb leeren', 'danger', emptyTrash));
+    listEl.appendChild(trashButton(t('Papierkorb leeren'), 'danger', emptyTrash));
     for (const item of trash) {
       const row = document.createElement('div');
       row.className = 'history-item history-trash-item';
@@ -235,20 +247,20 @@ export function setupHistoryView() {
       const info = document.createElement('div');
       info.className = 'history-item-trigger history-item-top';
       const date = document.createElement('span');
-      date.textContent = item.deletedAt ? new Date(item.deletedAt).toLocaleDateString('de-DE') : 'Datum unbekannt';
+      date.textContent = item.deletedAt ? new Date(item.deletedAt).toLocaleDateString(locale) : t('Datum unbekannt');
       const size = document.createElement('span');
       size.textContent = formatSize(item.size);
       info.append(date, size);
       row.appendChild(info);
-      const restore = trashButton('Wiederherstellen', '', async () => {
+      const restore = trashButton(t('Wiederherstellen'), '', async () => {
         try {
           await api.restoreTrash(item.id);
         } catch (e) {
-          notify('Wiederherstellen fehlgeschlagen: ' + e.message);
+          notify(t`Wiederherstellen fehlgeschlagen: ${e.message}`);
         }
         await refresh();
       });
-      restore.setAttribute('aria-label', `${item.path} wiederherstellen`);
+      restore.setAttribute('aria-label', t`${item.path} wiederherstellen`);
       row.appendChild(restore);
       listEl.appendChild(row);
     }
@@ -257,7 +269,7 @@ export function setupHistoryView() {
   async function loadDiff() {
     restoreBar.classList.toggle('hidden', !selectedFile || !selectedSnapshotId);
     const deleted = !!selectedFile && !hasPath(currentTree, selectedFile);
-    btnRestore.textContent = deleted ? 'Gelöschte Datei aus dieser Version wiederherstellen' : 'Diese Datei auf die gewählte Version zurücksetzen';
+    btnRestore.textContent = deleted ? t('Gelöschte Datei aus dieser Version wiederherstellen') : t('Diese Datei auf die gewählte Version zurücksetzen');
     if (!selectedFile || !selectedSnapshotId) {
       diffEmpty.classList.remove('hidden');
       diffContent.classList.add('hidden');
@@ -272,7 +284,7 @@ export function setupHistoryView() {
       diffContent.innerHTML = '';
       const err = document.createElement('div');
       err.className = 'history-diff-error';
-      err.textContent = 'Diff konnte nicht geladen werden: ' + e.message;
+      err.textContent = t`Diff konnte nicht geladen werden: ${e.message}`;
       diffContent.appendChild(err);
       diffEmpty.classList.add('hidden');
       diffContent.classList.remove('hidden');
@@ -303,16 +315,16 @@ export function setupHistoryView() {
     if (!selectedFile || !selectedSnapshotId) return;
     const [file, id, pid] = [selectedFile, selectedSnapshotId, getProjectId()];
     const question = hasPath(currentTree, file)
-      ? `"${file}" auf die gewählte Version zurücksetzen? Der aktuelle Stand bleibt im Verlauf erhalten.`
-      : `Gelöschte Datei "${file}" aus der gewählten Version wiederherstellen?`;
-    const ok = await askConfirm({ title: 'Version wiederherstellen', text: question, okText: 'Wiederherstellen', danger: true });
+      ? t`"${file}" auf die gewählte Version zurücksetzen? Der aktuelle Stand bleibt im Verlauf erhalten.`
+      : t`Gelöschte Datei "${file}" aus der gewählten Version wiederherstellen?`;
+    const ok = await askConfirm({ title: t('Version wiederherstellen'), text: question, okText: t('Wiederherstellen'), danger: true });
     if (!ok || pid !== getProjectId()) return;
     try {
       await api.restoreHistoryFile(id, file);
       await refresh();
       await loadDiff();
     } catch (e) {
-      notify('Wiederherstellen fehlgeschlagen: ' + e.message);
+      notify(t`Wiederherstellen fehlgeschlagen: ${e.message}`);
     }
   }));
 
@@ -330,7 +342,7 @@ export function setupHistoryView() {
   for (const [key, tab] of Object.entries(tabs)) {
     tab.addEventListener('click', () => {
       mode = key;
-      for (const t of Object.values(tabs)) t.classList.toggle('active', t === tab);
+      for (const other of Object.values(tabs)) other.classList.toggle('active', other === tab);
       renderList();
     });
   }

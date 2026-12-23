@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { withPid } from './api.js';
+import { t } from './i18n.js';
 const IMAGE_EXT = new Set(['.png', '.jpg', '.jpeg', '.gif', '.bmp', '.svg', '.webp']);
 
 export function fileKind(relPath) {
@@ -28,7 +29,7 @@ export function createPreviewManager(container) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'primary';
-      btn.textContent = 'Nach UTF-8 umwandeln';
+      btn.textContent = t('Nach UTF-8 umwandeln');
       btn.addEventListener('click', () => {
         btn.disabled = true;
         Promise.resolve(legacy.onConvert()).finally(() => (btn.disabled = false));

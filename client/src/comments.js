@@ -5,6 +5,7 @@ import { StateField, StateEffect } from '@codemirror/state';
 import * as Y from 'yjs';
 import { api } from './api.js';
 import { getSession } from './collab.js';
+import { t } from './i18n.js';
 
 const setCommentsEffect = StateEffect.define();
 
@@ -65,9 +66,9 @@ export function createCommentsManager({ canAnchor = () => true } = {}) {
   function verified(s, c) {
     const a = c.anchorText;
     if (!a) return c;
-    const t = s.ytext.toString();
-    if (t.slice(c.from, c.to) === a) return c;
-    const i = t.indexOf(a);
+    const text = s.ytext.toString();
+    if (text.slice(c.from, c.to) === a) return c;
+    const i = text.indexOf(a);
     return i < 0 ? null : { ...c, from: i, to: i + a.length };
   }
 
@@ -116,9 +117,9 @@ export function createCommentsManager({ canAnchor = () => true } = {}) {
     if (!s || !cap) return fallback;
     const abs = (r) => Y.createAbsolutePositionFromRelativePosition(r, s.ydoc);
     const f = abs(cap.f);
-    const t = abs(cap.t);
-    if (!f || !t || t.index <= f.index) return null;
-    return { from: f.index, to: t.index };
+    const end = abs(cap.t);
+    if (!f || !end || end.index <= f.index) return null;
+    return { from: f.index, to: end.index };
   }
 
   async function addComment(relPath, from, to, anchorText, text) {
@@ -146,7 +147,7 @@ export function createCommentsManager({ canAnchor = () => true } = {}) {
       const s = getSession(relPath);
       const c = getForFile(relPath).find((x) => x.id === id);
       if (!s || !c?.suggestion || s.ytext.toString().slice(c.from, c.to) !== c.suggestion.oldText) {
-        throw new Error('Die Textstelle wurde inzwischen geändert - Vorschlag kann nicht mehr angewendet werden.');
+        throw new Error(t('Die Textstelle wurde inzwischen geändert - Vorschlag kann nicht mehr angewendet werden.'));
       }
       return { s, c };
     };

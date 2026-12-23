@@ -5,6 +5,7 @@
 import { api, getProjectId } from './api.js';
 import { renderMcpClientSection } from './mcpClientSettings.js';
 import { MODES, loadAi, saveAi, isConfigured, runAgent, listModels, chat, needsConfirm, renderMarkdown } from './ai.js';
+import { t, tServer } from './i18n.js';
 
 const EXCERPT_LINES = 80;
 
@@ -74,11 +75,11 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
   function renderEmpty() {
     log.innerHTML = '';
     if (isConfigured(loadAi())) {
-      log.appendChild(el('div', 'ai-empty', 'Frag etwas zum Dokument. Kontext unten auswählen; Enter sendet, Umschalt+Enter = neue Zeile.'));
+      log.appendChild(el('div', 'ai-empty', t('Frag etwas zum Dokument. Kontext unten auswählen; Enter sendet, Umschalt+Enter = neue Zeile.')));
       return;
     }
-    const box = el('div', 'ai-empty', 'Noch kein KI-Anbieter eingerichtet. ');
-    const link = el('button', 'btn-secondary', 'KI einrichten → Einstellungen');
+    const box = el('div', 'ai-empty', t('Noch kein KI-Anbieter eingerichtet.') + ' ');
+    const link = el('button', 'btn-secondary', t('KI einrichten → Einstellungen'));
     link.addEventListener('click', () => onShowSettings());
     box.appendChild(link);
     log.appendChild(box);
@@ -121,9 +122,9 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
     const max = loadAi().contextChars;
     const over = n > max;
     budget.textContent = over
-      ? `Kontext zu groß: ${n} Zeichen (≈ ${Math.round(n / 4)} Tokens), Grenze ${max}. „Ganze Datei" abwählen oder Grenze unter Einstellungen → KI erhöhen.`
+      ? t`Kontext zu groß: ${n} Zeichen (≈ ${Math.round(n / 4)} Tokens), Grenze ${max}. „Ganze Datei“ abwählen oder Grenze unter Einstellungen → KI erhöhen.`
       : n
-        ? `Kontext: ${n} Zeichen (≈ ${Math.round(n / 4)} Tokens)`
+        ? t`Kontext: ${n} Zeichen (≈ ${Math.round(n / 4)} Tokens)`
         : '';
     budget.classList.toggle('is-over', over);
     sendBtn.disabled = !!running || over;
@@ -137,7 +138,8 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
   function toolCard(ev) {
     const d = el('details', `ai-tool${ev.result.isError ? ' is-error' : ''}`);
     const sum = el('summary', '', `${ev.result.isError ? '⚠' : '🔧'} ${ev.name}${ev.args.path ? ' ' + ev.args.path : ''}`);
-    const pre = el('pre', '', `${JSON.stringify(ev.args, null, 2)}\n\n→ ${ev.result.text.slice(0, 4000)}`);
+    const shown = ev.result.shown || (ev.result.isError ? tServer(ev.result.text) : ev.result.text);
+    const pre = el('pre', '', `${JSON.stringify(ev.args, null, 2)}\n\n→ ${shown.slice(0, 4000)}`);
     d.append(sum, pre);
     log.appendChild(d);
     scroll();
@@ -146,14 +148,14 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
   function confirmCard(name, args, signal) {
     return new Promise((resolve) => {
       const box = el('div', 'ai-confirm');
-      box.appendChild(el('div', '', `Die KI möchte ${name} ausführen:`));
+      box.appendChild(el('div', '', t`Die KI möchte ${name} ausführen:`));
       box.appendChild(el('pre', '', JSON.stringify(args, null, 2)));
       const row = el('div', 'ai-confirm-actions');
-      const no = el('button', 'btn-secondary', 'Ablehnen');
-      const yes = el('button', 'primary', 'Ausführen');
+      const no = el('button', 'btn-secondary', t('Ablehnen'));
+      const yes = el('button', 'primary', t('Ausführen'));
       const done = (ok) => {
         row.remove();
-        box.appendChild(el('div', 'ai-confirm-result', ok ? 'Ausgeführt.' : 'Abgelehnt.'));
+        box.appendChild(el('div', 'ai-confirm-result', ok ? t('Ausgeführt.') : t('Abgelehnt.')));
         signal.removeEventListener('abort', onAbort);
         resolve(ok);
       };
@@ -176,7 +178,7 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
     history = [];
     historyPid = newPid;
     log.innerHTML = '';
-    bubble('ai-note', `Der laufende KI-Auftrag wurde abgebrochen, weil ${newPid ? 'du das Projekt gewechselt hast' : 'das Projekt nicht mehr verfügbar ist'}.`);
+    bubble('ai-note', newPid ? t('Der laufende KI-Auftrag wurde abgebrochen, weil du das Projekt gewechselt hast.') : t('Der laufende KI-Auftrag wurde abgebrochen, weil das Projekt nicht mehr verfügbar ist.'));
   }
 
   // --- Senden --------------------------------------------------------------
@@ -205,14 +207,14 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
       const tools = own.concat(ext, local);
       if (granted === 'agent') {
         // Sicherung vor jedem Agent-Lauf: „vor KI: <Auftrag>" im Verlauf.
-        await req('/api/ai/snapshot', { label: text.trim() }).catch((e) => switched() || bubble('ai-note', `Sicherung fehlgeschlagen: ${e.message}`));
+        await req('/api/ai/snapshot', { label: text.trim() }).catch((e) => switched() || bubble('ai-note', t`Sicherung fehlgeschlagen: ${e.message}`));
       }
       const added = await runAgent({
         settings: s,
         messages: [{ role: 'system', content: systemPrompt(granted) }, ...history, userMsg],
         tools,
         signal,
-        callTool: (name, args, confirmed, t) => t && t.local ? stdio('call', { name, arguments: args, confirmed }).then((r) => (r.error ? { isError: true, text: r.error } : r)) : req(t && t.external ? '/api/ai/mcp-call' : '/api/ai/tool', { mode, name, arguments: args, confirmed }),
+        callTool: (name, args, confirmed, tool) => tool && tool.local ? stdio('call', { name, arguments: args, confirmed }).then((r) => (r.error ? { isError: true, text: r.error } : r)) : req(tool && tool.external ? '/api/ai/mcp-call' : '/api/ai/tool', { mode, name, arguments: args, confirmed }),
         askUser: (name, args) => confirmCard(name, args, signal),
         onEvent: (ev) => {
           if (switched()) return;
@@ -225,7 +227,7 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
               live = live || bubble('ai-assistant', '');
               live.innerHTML = renderMarkdown(ev.message.content);
             }
-            if (ev.noTools && tools.length) bubble('ai-note', 'Dieses Modell kann keine Werkzeuge aufrufen – es antwortet nur mit dem mitgeschickten Kontext.');
+            if (ev.noTools && tools.length) bubble('ai-note', t('Dieses Modell kann keine Werkzeuge aufrufen – es antwortet nur mit dem mitgeschickten Kontext.'));
             live = null;
             scroll();
           } else if (ev.type === 'tool') toolCard(ev);
@@ -314,61 +316,66 @@ export function renderAiTab() {
     row.append(el('span', '', label), input);
     return row;
   };
-  const note = (t) => el('p', 'settings-note', t);
+  const note = (text) => el('p', 'settings-note', text);
   const textInput = (key, type = 'text', placeholder = '') => {
     const i = Object.assign(document.createElement('input'), { type, value: s[key] || '', placeholder, autocomplete: 'off' });
     i.addEventListener('change', () => save({ [key]: type === 'number' ? Math.max(2000, Number(i.value) || 24000) : i.value.trim() }));
     return i;
   };
 
-  wrap.appendChild(note('Ein OpenAI-kompatibler Anbieter mit eigenem API-Key (OpenAI, Mistral, OpenRouter, Groq …) oder ein lokales Modell (Ollama, LM Studio). Key und Einstellungen liegen nur in diesem Browser bzw. dieser App, nie auf dem Server.'));
-  wrap.appendChild(fieldRow('Basis-URL (z. B. https://api.openai.com/v1 oder http://localhost:11434/v1)', textInput('baseUrl', 'url', 'https://…/v1')));
-  wrap.appendChild(fieldRow('API-Key (bei lokalen Modellen leer lassen)', textInput('apiKey', 'password')));
+  wrap.appendChild(note(t('Ein OpenAI-kompatibler Anbieter mit eigenem API-Key (OpenAI, Mistral, OpenRouter, Groq …) oder ein lokales Modell (Ollama, LM Studio). Key und Einstellungen liegen nur in diesem Browser bzw. dieser App, nie auf dem Server.')));
+  wrap.appendChild(fieldRow(t('Basis-URL (z. B. https://api.openai.com/v1 oder http://localhost:11434/v1)'), textInput('baseUrl', 'url', 'https://…/v1')));
+  wrap.appendChild(fieldRow(t('API-Key (bei lokalen Modellen leer lassen)'), textInput('apiKey', 'password')));
 
-  const model = textInput('model', 'text', 'z. B. gpt-4o-mini, mistral-small-latest, llama3.1');
+  const model = textInput('model', 'text', t('z. B. gpt-4o-mini, mistral-small-latest, llama3.1'));
   model.setAttribute('list', 'ai-models');
   const models = Object.assign(document.createElement('datalist'), { id: 'ai-models' });
-  wrap.appendChild(fieldRow('Modell', model));
+  wrap.appendChild(fieldRow(t('Modell'), model));
   wrap.appendChild(models);
 
   const row = el('div', 'settings-field');
   row.style.cssText = 'flex-direction:row;align-items:center;gap:12px';
-  const test = el('button', 'btn-secondary', 'Verbindung testen');
+  const test = el('button', 'btn-secondary', t('Verbindung testen'));
   test.type = 'button';
   const out = el('span');
   test.addEventListener('click', async () => {
-    out.textContent = 'Prüfe …';
+    out.textContent = t('Prüfe …');
     try {
       const list = await listModels(s).catch(() => []);
       models.replaceChildren(...list.map((m) => Object.assign(document.createElement('option'), { value: m })));
       if (!s.model) {
-        out.textContent = list.length ? `Erreichbar, ${list.length} Modelle – bitte eins wählen.` : 'Kein Modell eingetragen.';
+        out.textContent = !list.length
+          ? t('Kein Modell eingetragen.')
+          : list.length === 1
+            ? t('Erreichbar, 1 Modell – bitte wählen.')
+            : t`Erreichbar, ${list.length} Modelle – bitte eins wählen.`;
         return;
       }
       const r = await chat(s, [{ role: 'user', content: 'Antworte nur mit: OK' }], { timeoutMs: 30000 });
-      out.textContent = `Antwort von ${s.model}: ${r.content.trim().slice(0, 60) || '(leer)'}`;
+      const answer = r.content.trim().slice(0, 60) || t('(leer)');
+      out.textContent = t`Antwort von ${s.model}: ${answer}`;
     } catch (e) {
-      out.textContent = `Fehler: ${e.message}`;
+      out.textContent = t`Fehler: ${e.message}`;
     }
   });
   row.append(test, out);
   wrap.appendChild(row);
 
-  wrap.appendChild(fieldRow('Kontextgrenze in Zeichen (≈ Zeichen / 4 Tokens)', textInput('contextChars', 'number')));
+  wrap.appendChild(fieldRow(t('Kontextgrenze in Zeichen (≈ Zeichen / 4 Tokens)'), textInput('contextChars', 'number')));
   const mode = document.createElement('select');
   for (const [v, label] of Object.entries(MODES)) mode.append(Object.assign(document.createElement('option'), { value: v, textContent: label, selected: v === s.mode }));
   mode.addEventListener('change', () => save({ mode: mode.value }));
-  wrap.appendChild(fieldRow('Standardmodus', mode));
+  wrap.appendChild(fieldRow(t('Standardmodus'), mode));
 
   const cb = el('label', 'settings-field settings-field-checkbox');
   const compile = Object.assign(document.createElement('input'), { type: 'checkbox', checked: !!s.allowCompile });
   compile.addEventListener('change', () => save({ allowCompile: compile.checked }));
-  cb.append(compile, el('span', '', 'Agent darf kompilieren (nach Rückfrage; belastet den Server)'));
+  cb.append(compile, el('span', '', t('Agent darf kompilieren (nach Rückfrage; belastet den Server)')));
   wrap.appendChild(cb);
 
-  wrap.appendChild(note('Ein Chat-Abo (ChatGPT Plus, Claude Pro …) gilt nicht für die API. Wer sein Abo nutzen will: Einstellungen → MCP, dann arbeitet der eigene Claude/ChatGPT-Client mit dem Projekt.'));
-  wrap.appendChild(note('Datenschutz: der gewählte Kontext (Dateiausschnitte, Fehler, Dateiliste) und Werkzeug-Ergebnisse gehen an den eingetragenen Anbieter. Bei lokalen Modellen verlässt nichts den Rechner.'));
-  wrap.appendChild(note(`Im Browser: Ollama braucht OLLAMA_ORIGINS=${location.origin}; Cloud-Anbieter müssen in CSP_CONNECT_SRC des Servers stehen und CORS erlauben. Die Desktop-App braucht beides nicht.`));
+  wrap.appendChild(note(t('Ein Chat-Abo (ChatGPT Plus, Claude Pro …) gilt nicht für die API. Wer sein Abo nutzen will: Einstellungen → MCP, dann arbeitet der eigene Claude/ChatGPT-Client mit dem Projekt.')));
+  wrap.appendChild(note(t('Datenschutz: der gewählte Kontext (Dateiausschnitte, Fehler, Dateiliste) und Werkzeug-Ergebnisse gehen an den eingetragenen Anbieter. Bei lokalen Modellen verlässt nichts den Rechner.')));
+  wrap.appendChild(note(t`Im Browser: Ollama braucht OLLAMA_ORIGINS=${location.origin}; Cloud-Anbieter müssen in CSP_CONNECT_SRC des Servers stehen und CORS erlauben. Die Desktop-App braucht beides nicht.`));
   wrap.appendChild(renderMcpClientSection());
   return wrap;
 }

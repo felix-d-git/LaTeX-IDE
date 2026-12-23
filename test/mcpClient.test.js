@@ -186,8 +186,8 @@ test('API: Token nie in Antworten, SSRF-Ablehnung, Import, getrennt je Nutzer', 
 });
 
 test('Agent-Schleife: nach Fremd-Werkzeug braucht edit_file eine Rueckfrage; ask-Tools fragen', async () => {
-  const src = fs.readFileSync(path.join(__dirname, '../client/src/ai.js'), 'utf8');
-  const { runAgent, needsConfirm } = await import('data:text/javascript,' + encodeURIComponent(src));
+  const { outputFiles } = await require('esbuild').build({ entryPoints: [path.join(__dirname, '../client/src/ai.js')], bundle: true, format: 'esm', write: false });
+  const { runAgent, needsConfirm } = await import('data:text/javascript,' + encodeURIComponent(outputFiles[0].text));
   assert.equal(needsConfirm({ external: true, ask: true }), true);
   assert.equal(needsConfirm({ external: true, ask: false }), false);
   const realFetch = globalThis.fetch;
