@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const t = require('../server/lib/treeOps');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 
 function tmp(files = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'lide-trash-'));
@@ -72,7 +72,7 @@ test('API: Rechte, Wiederherstellen, 409, Leeren; Zip-Export ohne .trash', async
   const srv = await startServer();
   test.after(() => srv.stop());
   const { admin, user } = await adminAndUser(srv);
-  const { root } = (await admin.call('POST', '/api/projects/create', { name: 'Korb' })).body;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Korb' })).body);
   await admin.call('POST', '/api/projects/open', { root });
   fs.writeFileSync(path.join(root, 'geheimrest.tex'), 'x');
   assert.strictEqual((await admin.call('DELETE', '/api/tree?path=geheimrest.tex')).status, 200);

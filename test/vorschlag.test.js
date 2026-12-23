@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const esbuild = require('esbuild');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 
 const FAKES = {
   './collab.js': 'export const getSession = () => globalThis.__session; export const getMe = () => globalThis.__me;',
@@ -173,7 +173,7 @@ test('Server: anderer Bearbeiter nimmt an/lehnt ab, Zuschlag nur einmal, Reviewe
   const srv = await startServer();
   t.after(() => srv.stop());
   const { admin, user, userId } = await adminAndUser(srv);
-  const root = (await admin.call('POST', '/api/projects/create', { name: 'Vorschlag' })).body.root;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Vorschlag' })).body);
   await admin.call('POST', '/api/projects/open', { root });
   assert.equal((await admin.call('POST', '/api/share', { login: 'bob' })).status, 200);
   await user.call('POST', '/api/projects/open', { root });

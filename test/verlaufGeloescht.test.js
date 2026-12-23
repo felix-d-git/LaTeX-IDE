@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const { pathToFileURL } = require('url');
 const esbuild = require('esbuild');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 
 test('Verlaufsbaum ergänzt gelöschte Dateien samt Ordnern und markiert sie', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lide-hv-'));
@@ -29,7 +29,7 @@ test('Gelöschte Datei aus altem Stand ansehen und wiederherstellen', async () =
   const srv = await startServer();
   test.after(() => srv.stop());
   const { admin, user } = await adminAndUser(srv);
-  const { root } = (await admin.call('POST', '/api/projects/create', { name: 'Verlauf' })).body;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Verlauf' })).body);
   await admin.call('POST', '/api/projects/open', { root });
   const abs = path.join(root, 'kap', 'tief', 'eins.tex');
   fs.mkdirSync(path.dirname(abs), { recursive: true });
