@@ -148,3 +148,32 @@ $\R$ \includegraphics{k}
   assert.ok(!widgets[1].includes('weg'));
   assert.match(widgets[2], /^ImageWidget.*bilder\/k/);
 });
+
+// #288: Block-Replace ohne Widget ließ Getipptes davor verloren gehen (CodeMirrors DOMReader warf).
+test('ausgeblendete Zeilen: kein Block-Replace ohne Widget', async () => {
+  const { visualMode, EditorState } = await load();
+  const ext = visualMode({ resolveImage: () => null });
+  const doc = String.raw`\begin{document}
+\begin{itemize}
+  \item Apfel
+  \begin{enumerate}
+    \item Birne
+  \end{enumerate}
+\end{itemize}
+\begin{figure}
+Bild
+\end{figure}
+Ende
+\end{document}
+`;
+  const st = EditorState.create({ doc, selection: { anchor: doc.indexOf('Ende') }, extensions: ext });
+  const decos = st.field(ext[0]).deco;
+  const hiddenLines = [];
+  for (const it = decos.iter(); it.value; it.next()) {
+    assert.ok(!(it.value.spec.block && !it.value.spec.widget), `Block ohne Widget: ${doc.slice(it.from, it.to)}`);
+    if (it.value.point && !it.value.spec.widget) hiddenLines.push(doc.slice(it.from, it.to).trim());
+  }
+  for (const line of [String.raw`\end{itemize}`, String.raw`\begin{enumerate}`, String.raw`\end{figure}`, String.raw`\end{document}`]) {
+    assert.ok(hiddenLines.includes(line), `${line} bleibt ausgeblendet`);
+  }
+});

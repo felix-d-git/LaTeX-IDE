@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { yUndo as undo, yRedo as redo } from './collab.js';
 import { openDropdown, closeDropdown, isDropdownOpenFor } from './dropdown.js';
-import { insertAtCursor, wrapSelection, insertAtLineStart, SNIPPETS } from './editorCommands.js';
+import { insertAtCursor, wrapSelection, insertAtLineStart, insertLink, SNIPPETS } from './editorCommands.js';
 
 // R5: 32px-Formatierungsleiste über dem Text, Buttons 24x24 mit 4px Radius,
 // links Formatierung, Mitte der Code/Visual-Umschalter, rechts Werkzeuge.
@@ -41,15 +41,8 @@ export function setupEditorToolbar({ getView, onFind, onFindInProject, onAddComm
     button('list-bullet', 'Aufzählung', withView((v) => insertAtCursor(v, SNIPPETS.itemize))),
     button('list-number', 'Nummerierte Liste', withView((v) => insertAtCursor(v, SNIPPETS.enumerate))),
     separator(),
-    button('link', 'Link einfügen', () => {
-      const v = getView();
-      if (!v || v.state.readOnly) return;
-      const url = prompt('URL:', 'https://');
-      if (!url) return;
-      const label = prompt('Anzeigetext:', url) || url;
-      insertAtCursor(v, `\\href{${url}}{${label}}`);
-    }),
-    button('math', 'Formel einfügen', withView((v) => insertAtCursor(v, '$$\n\n$$', { selectInner: 3 }))),
+    button('link', 'Link einfügen', () => insertLink(getView())),
+    button('math', 'Formel einfügen', withView((v) => insertAtCursor(v, SNIPPETS.math))),
     button('image', 'Abbildung einfügen', withView((v) => insertAtCursor(v, SNIPPETS.figure))),
     button('table', 'Tabelle einfügen', withView((v) => insertAtCursor(v, SNIPPETS.table)))
   );

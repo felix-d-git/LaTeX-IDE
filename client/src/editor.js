@@ -19,8 +19,8 @@ import { grammarDiagnostics } from './languageTool.js';
 import { ltMenuItems } from './ltLogic.js';
 import { openDropdownAt } from './dropdown.js';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
-import { reviewerReadOnly } from './editorCommands.js';
-import { getSession, closeSession, listConflicts, conflictField, setConflictsEffect } from './collab.js';
+import { reviewerReadOnly, codeCheckMarkers, bindModalUndo } from './editorCommands.js';
+import { getSession, closeSession, listConflicts, conflictField, setConflictsEffect, yUndo, yRedo } from './collab.js';
 import { EditorState, StateField, StateEffect, Prec, Compartment } from '@codemirror/state';
 import { visualMode, refreshVisual, bumpVisualEpoch } from './visualEditor.js';
 import { Decoration, keymap } from '@codemirror/view';
@@ -33,6 +33,8 @@ import { commentField, setCommentsEffect } from './comments.js';
 import { trackChanges } from './trackChanges.js';
 import { tryHandleEditorKey, isGlobalCombo } from './keybindings.js';
 import { latexCompletionSource } from './latexCompletions.js';
+
+bindModalUndo(yUndo, yRedo);
 
 const addFlash = StateEffect.define();
 const clearFlash = StateEffect.define();
@@ -134,7 +136,7 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
     prefs.autocomplete ? autocompletion() : [],
     prefs.closeBrackets ? closeBrackets() : [],
     prefs.dark ? Prec.high(oneDark) : [],
-    prefs.codeCheck || prefs.grammar ? [lintGutter({ markerFilter: (d) => d.source !== 'LanguageTool' }), linter(lintSource, { delay: 1500 })] : [],
+    prefs.codeCheck || prefs.grammar ? [lintGutter({ markerFilter: codeCheckMarkers }), linter(lintSource, { delay: 1500 })] : [],
   ];
   let readOnly = false; // reviewer role: read + comment only
   const readOnlyExt = () => (readOnly ? reviewerReadOnly : []);

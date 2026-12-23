@@ -5,7 +5,7 @@ import { yUndo as undo, yRedo as redo } from './collab.js';
 import { withPid } from './api.js';
 import { startCompletion } from '@codemirror/autocomplete';
 import { openDropdown, closeDropdown, isDropdownOpenFor, anyDropdownOpen } from './dropdown.js';
-import { insertAtCursor, wrapSelection, insertAtLineStart, SNIPPETS } from './editorCommands.js';
+import { insertAtCursor, wrapSelection, insertAtLineStart, insertLink, SNIPPETS } from './editorCommands.js';
 
 const SYMBOLS = ['α', 'β', 'π', '×', '±', '≈', '°', '§', '∞', '√'];
 
@@ -97,7 +97,7 @@ export function setupMenuBar(ctx) {
     {
       label: 'Insert',
       items: () => [
-        { label: 'Math', icon: 'math', onClick: withView((v) => insertAtCursor(v, '$$\n\n$$', { selectInner: 3 })) },
+        { label: 'Math', icon: 'math', onClick: withView((v) => insertAtCursor(v, SNIPPETS.math)) },
         {
           label: 'Symbol',
           submenu: SYMBOLS.map((s) => ({ label: s, onClick: withView((v) => insertAtCursor(v, s)) })),
@@ -206,14 +206,6 @@ function downloadPdf(ctx) {
   const p = ctx.getPdfPath && ctx.getPdfPath();
   if (!p) return alert('Noch kein PDF vorhanden - zuerst kompilieren.');
   window.location.assign(withPid(`/api/pdf?path=${encodeURIComponent(p)}`));
-}
-
-function insertLink(view) {
-  if (!view || view.state.readOnly) return;
-  const url = prompt('URL:', 'https://');
-  if (!url) return;
-  const label = prompt('Anzeigetext:', url) || url;
-  insertAtCursor(view, `\\href{${url}}{${label}}`);
 }
 
 function layoutItems(ctx) {

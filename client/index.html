@@ -739,6 +739,31 @@
     </div>
   </div>
 
+  <!-- Ersatz für prompt/confirm/alert (dialogs.js) -->
+  <div id="app-dialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title">
+    <div class="modal-backdrop"></div>
+    <div class="dialog-box">
+      <div class="dialog-header">
+        <h3 id="app-dialog-title"></h3>
+        <button type="button" id="app-dialog-close" class="dialog-close" title="Schließen">
+          <svg class="ui-icon"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <form id="app-dialog-form" class="dialog-body-pad" novalidate>
+        <p id="app-dialog-text"></p>
+        <div id="app-dialog-field">
+          <label id="app-dialog-label" for="app-dialog-input"></label>
+          <input id="app-dialog-input" autocomplete="off" aria-describedby="app-dialog-error" />
+          <p id="app-dialog-error" role="alert"></p>
+        </div>
+        <div class="dialog-buttons">
+          <button type="button" id="app-dialog-cancel" class="btn-secondary">Abbrechen</button>
+          <button type="submit" id="app-dialog-ok" class="primary">OK</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <script type="module" src="/dist/bundle.js"></script>
 </body>
 </html>

@@ -5,6 +5,9 @@
 // Aktionen aus, deshalb liegen sie hier statt doppelt in beiden Modulen.
 import { EditorState } from '@codemirror/state';
 import { ySyncAnnotation } from 'y-codemirror.next';
+import { CodeMirror, Vim } from '@replit/codemirror-vim';
+import { EmacsHandler } from '@replit/codemirror-emacs';
+import { askText } from './dialogs.js';
 
 // Rolle „Nur kommentieren“: EditorState.readOnly sperrt nur Tippen, nicht
 // view.dispatch (Toolbar, Menüs, Kontextmenü, Vorschlag annehmen) - der
@@ -14,7 +17,21 @@ export const reviewerReadOnly = [
   EditorState.changeFilter.of((tr) => !!tr.annotation(ySyncAnnotation)),
 ];
 
+// Vim und Emacs rufen sonst CodeMirrors history() auf, die hier fehlt (Rückgängig liegt beim Yjs-UndoManager).
+export function bindModalUndo(undo, redo) {
+  CodeMirror.commands.undo = (cm) => { undo(cm.cm6); };
+  CodeMirror.commands.redo = (cm) => { redo(cm.cm6); };
+  // :undo/:redo halten die ursprünglichen Funktionen fest, deshalb eigens neu definieren.
+  Vim.defineEx('undo', 'u', (cm) => CodeMirror.commands.undo(cm));
+  Vim.defineEx('redo', 'red', (cm) => CodeMirror.commands.redo(cm));
+  EmacsHandler.bindKey('C-/|C-x u|S-C--|C-z', undo);
+  EmacsHandler.bindKey('S-C-/|S-C-x u|C--|S-C-z', redo);
+}
+
 const CURSOR = '${|}';
+
+// Code-Check-Rand: LanguageTool-Treffer werden nur unterstrichen. markerFilter bekommt und liefert Listen.
+export const codeCheckMarkers = (diagnostics) => diagnostics.filter((d) => d.source !== 'LanguageTool');
 
 export function insertAtCursor(view, text, { selectInner } = {}) {
   if (view.state.readOnly) return;
@@ -31,6 +48,15 @@ export function insertAtCursor(view, text, { selectInner } = {}) {
   view.focus();
 }
 
+export async function insertLink(view) {
+  if (!view || view.state.readOnly) return;
+  const url = await askText({ title: 'Link einfügen', label: 'URL:', value: 'https://', okText: 'Weiter' });
+  if (url === null) return;
+  const label = await askText({ title: 'Link einfügen', label: 'Anzeigetext:', value: url, validate: () => '', okText: 'Einfügen' });
+  if (label === null) return;
+  insertAtCursor(view, `\\href{${url}}{${label || url}}`); // Position erst jetzt lesen
+}
+
 export function wrapSelection(view, before, after) {
   if (view.state.readOnly) return;
   const sel = view.state.selection.main;
@@ -45,11 +71,18 @@ export function wrapSelection(view, before, after) {
   view.focus();
 }
 
+const HEADING = /\\(part|chapter|(?:sub){0,2}section|(?:sub)?paragraph)(?=\*?\s*[[{])/;
+
 // prefix endet auf "{}" (z. B. section{}): nicht leere Zeile wird umschlossen, leere bekommt den Cursor in die Klammern.
+// Steht schon eine Gliederung in der Zeile, wird nur ihr Name getauscht (*, [Kurztitel] und Titel bleiben).
 export function insertAtLineStart(view, prefix) {
   if (view.state.readOnly) return;
   const line = view.state.doc.lineAt(view.state.selection.main.head);
-  if (!line.text.trim()) {
+  const old = HEADING.exec(line.text.replace(/(?<!\\)%.*/, ''));
+  if (old) {
+    const from = line.from + old.index;
+    view.dispatch({ changes: { from, to: from + old[0].length, insert: prefix.slice(0, -2) } });
+  } else if (!line.text.trim()) {
     view.dispatch({
       changes: { from: line.from, to: line.to, insert: prefix },
       selection: { anchor: line.from + prefix.length - 1 },
@@ -68,6 +101,7 @@ export function insertAtLineStart(view, prefix) {
 }
 
 export const SNIPPETS = {
+  math: '$$\n${|}\n$$\n',
   figure:
     '\\begin{figure}[h]\n  \\centering\n  \\includegraphics[width=0.8\\textwidth]{${|}}\n  \\caption{}\n  \\label{fig:}\n\\end{figure}\n',
   table:

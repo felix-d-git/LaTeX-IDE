@@ -37,6 +37,7 @@ import { setupOutline } from './outline.js';
 import { setupEditorToolbar } from './editorToolbar.js';
 import { openDropdown, openDropdownAt, closeDropdown, isDropdownOpenFor } from './dropdown.js';
 import { setupModals } from './modals.js';
+import { askText } from './dialogs.js';
 import { offlineBanner } from './offlineBanner.js';
 
 let isDesktop = false; // set once /api/desktop/info answers
@@ -456,7 +457,7 @@ function createTreeFile(parentPath) {
 }
 
 async function renameTreeNode(relPath, isDir, currentName) {
-  const newName = prompt('Neuer Name:', currentName);
+  const newName = await askText({ title: 'Umbenennen', label: 'Neuer Name:', value: currentName, okText: 'Umbenennen' });
   if (!newName || newName === currentName) return;
   try {
     await api.renamePath(relPath, newName);
