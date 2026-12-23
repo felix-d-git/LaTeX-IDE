@@ -83,3 +83,18 @@
 - ⬜ #294 Dateibaum: Duplizieren, Kopieren/Ausschneiden/Einfügen für Datei und Ordner; Rechtsklick ins Leere fügt in die Wurzel ein.
 - ⬜ #294 PDF-Seitenfeld: leer, 0, zu große Zahl und Text springen auf die aktuelle Seite zurück.
 - ⬜ #294 Wortzählung ohne vorheriges Kompilieren, im Browser und in der Desktop-App (online und offline).
+- ⬜ #268 Tastatur, Dateibaum: Mit Tab in den Baum (genau ein Halt, sichtbarer Ring, auch hell/dunkel und auf markierter Zeile); Pfeil hoch/runter, rechts/links (Ordner auf/zu, erstes Kind, Elternordner), Pos1/Ende, Enter/Leertaste; nächstes Tab verlässt den Baum.
+- ⬜ #268 Tastatur, Menü: Umschalt+F10 und Kontextmenü-Taste öffnen das Menü an der Zeile (kein zusätzliches Browser-Menü), Pfeiltasten wählen, Esc bringt den Fokus auf die Zeile zurück; auch in der Verlaufsansicht und als „Nur lesen“.
+- ⬜ #268 Tastatur, Fokus: Datei (auch die geöffnete) per Menü umbenennen und löschen, der Fokus bleibt im Baum. Beim Tippen im Editor ändert ein zweiter Nutzer den Baum, der Cursor bleibt im Editor.
+- ⬜ #268 NVDA/Sprachausgabe, Baum: Ansage „Dateibaum“, Name, Ebene, Position, auf-/zugeklappt, ausgewählt (geöffnete Datei); Pfeiltasten kommen im Fokusmodus an.
+- ⬜ #268 NVDA/Sprachausgabe, Knöpfe: Alle Knöpfe der linken Leiste und die Icon-Knöpfe (Dateibaum-Kopf, PDF-Leiste, Schließen) werden mit Namen angesagt.
+- ⬜ #268 Projektliste: „Titel“ und „Zuletzt geändert“ per Tab erreichen, Enter/Leertaste sortiert, NVDA sagt aufsteigend/absteigend an; Aussehen der Spaltenköpfe unverändert.
+- ⬜ #269 390 px, Editor: Nur eine Ansicht sichtbar; „Dateien / Code / PDF“ schalten um; nichts lässt sich seitlich scrollen; Menüleiste bricht um, Untermenüs bleiben im Bild.
+- ⬜ #269 390 px, Wechsel: Datei im Baum, Gliederungseintrag, Suchtreffer, Kommentar und ⌖ in der Fehlerliste führen zu „Code“; „Kompilieren“ (mit und ohne Fehler) bleibt bzw. landet in „PDF“.
+- ⬜ #269 390 px, Panels: In „Dateien“ Suche, Review, Kommentare und KI antippen, jedes füllt die Breite; Schließen führt zu „Code“.
+- ⬜ #269 390 px, SyncTeX: Knopf unten rechts in „Code“ springt ins PDF; Doppeltipp im PDF und Knopf unten rechts springen zurück in den Code.
+- ⬜ #269 390 px, Maße: Nach Code, PDF, Code bleibt die Scrollposition; das PDF passt in die Breite; Cursor und Zeilennummern im Editor sitzen richtig.
+- ⬜ #269 390 px, Dashboard: ☰ klappt die Seitenleiste auf und zu, Wahl eines Eintrags klappt zu; ⋮ zeigt alle Zeilenaktionen; „Labels“ öffnet das Label-Menü an der Zeile; bei geteilten Projekten nur „Öffnen“ und „Labels“.
+- ⬜ #269 390 px, Dialoge: Einstellungen, Freigabe, Profil, Hilfe, Dateien hinzufügen, Server-Verwaltung und Verlauf ragen nicht heraus; Tippen in ein Eingabefeld zoomt auf dem iPhone nicht.
+- ⬜ #269 768 px: dieselben Punkte für Editor, Dashboard (alle Spalten sichtbar) und Dialoge.
+- ⬜ #269 Ab 800 px: Spalten vor dem Verkleinern verschieben, unter 800 px gehen, wieder verbreitern: Aufteilung wie vorher; kein Umschalter, kein ☰, Zeilenaktionen als Einzelknöpfe.

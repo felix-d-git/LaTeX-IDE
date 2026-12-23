@@ -384,6 +384,9 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
 .tree-row.active .tree-menu-btn,
 .tree-row:hover .tree-menu-btn{ display: flex; }
 .tree-menu-btn:hover{ background: var(--ui-pressed); }
+/* Fokusring innen: außen würde er am Rand des Baums abgeschnitten (nach .selected, das auch box-shadow setzt) */
+.tree-row:focus-visible{ box-shadow: inset 0 0 0 2px #366cbf; }
+.tree-row:focus-visible .tree-menu-btn{ display: flex; }
 
 /* Gliederung (R4) */
 #file-outline{
@@ -1116,6 +1119,7 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 }
 #projects-table th.sortable{ cursor: pointer; user-select: none; }
 #projects-table th.sortable:hover{ color: var(--ui-primary-text); }
+#projects-table th.sortable button{ padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .sort-arrow{ font-size: 10px; }
 #projects-table tbody tr{ height: 42.38px; }
 #projects-table tbody tr:hover{ background: var(--ui-hover); }

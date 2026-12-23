@@ -86,9 +86,10 @@ function htmlTexts() {
 }
 
 // Messages the server or the desktop shell hands to the client.
+const serverLiterals = () => ['server', 'server/lib', 'desktop/lib'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith('.js') && f !== 'mcp.js').map((f) => path.join(ROOT, d, f)))
+  .flatMap((f) => literals(fs.readFileSync(f, 'utf8')));
 function serverTexts() {
-  const files = ['server', 'server/lib', 'desktop/lib'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith('.js') && f !== 'mcp.js').map((f) => path.join(ROOT, d, f)));
-  return files.flatMap((f) => literals(fs.readFileSync(f, 'utf8')))
+  return serverLiterals()
     .filter((l) => !/\n|^\[/.test(l.key) && /(\b(error|message|warning|reason|hint)\b"?: |[Ee]rr(or)?\((\d+, )?|\bfail\((\d+, )?|[?|:] )$/.test(l.before) && (GERMAN.test(l.key) || MESSAGE.test(l.key)))
     .map((l) => l.key);
 }
@@ -110,6 +111,7 @@ function check(files, strict) {
   if (!files) {
     htmlTexts().forEach((k) => need(k, 'index.html'));
     serverTexts().forEach((k) => need(k, 'Server'));
+    serverLiterals().forEach((l) => used.add(l.key));
     for (const k of Object.keys(en)) if (!used.has(k)) problems.push(`en.json: unbenutzt: ${JSON.stringify(k)}`);
   }
   for (const [k, v] of Object.entries(en)) if (!v || slots(k) !== slots(v)) problems.push(`en.json: leer oder andere Platzhalter: ${JSON.stringify(k)}`);

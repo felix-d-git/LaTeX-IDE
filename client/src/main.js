@@ -5,7 +5,7 @@ import { clearPdfThumbs } from './visualEditor.js';
 import { api, authApi, adminApi, shareApi, setProjectId, getProjectId, withPid } from './api.js';
 import { setupAuthView } from './authView.js';
 import { connectWs, wsSubscribe } from './wsClient.js';
-import { renderTree, resetTreeSelection } from './fileTree.js';
+import { renderTree, resetTreeSelection, treeRenamed } from './fileTree.js';
 import { createEditorManager } from './editor.js';
 import {
   configureCollab, setCollabUser, setCollabProject, openSession, closeAllSessions, openTexts, listConflicts, prewarm, trackPosition, unsavedTexts, reconnectSessions,
@@ -396,7 +396,7 @@ function scheduleOutlineRefresh() {
 }
 
 let openSeq = 0;
-// keepView: Neuöffnen ohne Nutzeraktion (Umbenennen, Tab zu, Server-Reset) lässt die Ansicht stehen (#269).
+// keepView: Neuöffnen ohne Nutzeraktion (Umbenennen, Tab zu, Server-Reset) lässt die Ansicht (#269) und den Tastaturfokus im Dateibaum (#268) stehen.
 async function openFile(path, line, { keepView = false } = {}) {
   if (!keepView) showView('code');
   const my = ++openSeq; // a slow earlier open must not override a later one
@@ -416,7 +416,9 @@ async function openFile(path, line, { keepView = false } = {}) {
       return;
     }
     if (my !== openSeq || !openOrder.includes(path)) return; // superseded or tab closed meanwhile
+    const treeRow = keepView && els.fileTree.contains(document.activeElement) ? document.activeElement : null;
     editorMgr.openFile(path);
+    treeRow?.focus();
     showPane('text');
   } else {
     previewMgr.openFile(path, kind);
@@ -492,8 +494,10 @@ async function renameTreeNode(relPath, isDir, currentName) {
   if (!newName || newName === currentName || pid !== currentProjectId) return;
   try {
     await api.renamePath(relPath, newName);
+    const to = (relPath.includes('/') ? relPath.slice(0, relPath.lastIndexOf('/') + 1) : '') + newName;
+    treeRenamed(els.fileTree, relPath, to);
     await loadTree();
-    closeTabsUnder(relPath, (relPath.includes('/') ? relPath.slice(0, relPath.lastIndexOf('/') + 1) : '') + newName);
+    closeTabsUnder(relPath, to);
   } catch (e) {
     notify('Fehler beim Umbenennen: ' + e.message);
   }
