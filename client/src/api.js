@@ -163,6 +163,7 @@ export const api = {
   addComment: (relPath, from, to, anchorText, text) =>
     req('POST', '/api/comments', { path: relPath, from, to, anchorText, text }),
   deleteComment: (relPath, id) => req('DELETE', `/api/comments/${encodeURIComponent(id)}?path=${encodeURIComponent(relPath)}`),
+  resolveComment: (relPath, id, resolved) => req('POST', `/api/comments/${encodeURIComponent(id)}/resolve`, { path: relPath, resolved }),
   claimComment: (relPath, id, release) => req('POST', `/api/comments/${encodeURIComponent(id)}/claim`, { path: relPath, release }),
   editComment: (relPath, id, text) => req('PATCH', `/api/comments/${encodeURIComponent(id)}`, { path: relPath, text }),
   addReply: (relPath, id, text) => req('POST', `/api/comments/${encodeURIComponent(id)}/replies`, { path: relPath, text }),

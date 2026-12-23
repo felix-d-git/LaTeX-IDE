@@ -14,6 +14,7 @@ import { ySyncFacet } from 'y-codemirror.next';
 import { api } from './api.js';
 import { offlineBanner } from './offlineBanner.js';
 import { offerText } from './clipboard.js';
+import { showMessage } from './dialogs.js';
 
 // Undo covers the review map too: the tracked-change entry that trackChanges
 // records right after a local edit belongs to the same undo step as the edit.
@@ -155,7 +156,7 @@ async function rescueOffline(path, text) {
     .replace(/^(?=(con|prn|aux|nul|com[1-9]|lpt[1-9])\s*\.)/i, '_');
   try {
     const saved = await api.uploadFile(path.slice(0, Math.max(i, 0)), name, btoa(unescape(encodeURIComponent(text))), false);
-    alert(`Offline-Änderungen an "${path}" konnten nicht mehr zusammengeführt werden und wurden als "${saved.path.split(/[\\/]/).pop()}" gesichert.`);
+    showMessage({ title: 'Offline-Änderungen gesichert', text: `Offline-Änderungen an "${path}" konnten nicht mehr zusammengeführt werden und wurden als "${saved.path.split(/[\\/]/).pop()}" gesichert.` });
   } catch (e) {
     offerText(`Offline-Änderungen an "${path}" konnten nicht gesichert werden (${e.message}). Bitte kopieren:`, text);
   }
@@ -276,10 +277,11 @@ async function createSession(path) {
       closeSession(path);
       hooks.onReset(path);
     } else if (code === 1009) {
-      alert(
-        `Diese Änderung ist zu groß für die Live-Synchronisierung (max. ${Math.round(maxPayload / 1048576)} MB) und wurde NICHT auf dem Server gespeichert. ` +
+      showMessage({
+        title: 'Änderung zu groß',
+        text: `Diese Änderung ist zu groß für die Live-Synchronisierung (max. ${Math.round(maxPayload / 1048576)} MB) und wurde NICHT auf dem Server gespeichert. ` +
           'Bitte rückgängig machen (Strg+Z) oder die Datei über Hochladen ersetzen.',
-      );
+      });
       // Stays disconnected (banner shows "offline") until the document fits again, e.g. after Strg+Z.
       const retry = () => {
         if (Y.encodeStateAsUpdate(ydoc).length >= maxPayload) return;

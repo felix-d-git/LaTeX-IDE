@@ -89,7 +89,7 @@ test('runAgent: Rückfrage bei create (abgelehnt → nicht ausgeführt), compile
     settings: S,
     messages: [],
     tools,
-    confirm: async (name) => (asked.push(name), false),
+    askUser: async (name) => (asked.push(name), false),
     callTool: async (name, args, confirmed) => (calls.push([name, confirmed]), { text: 'ok' }),
   });
   assert.deepEqual(asked, ['create_file']);

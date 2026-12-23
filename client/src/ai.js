@@ -181,9 +181,9 @@ export async function listModels(s) {
 
 // Agent-Schleife: Modell antwortet → tool_calls ausführen → Ergebnisse zurück → bis Endantwort.
 // tools: [{ name, perm, description, inputSchema }] (vom Server, schon nach Modus/Rolle gefiltert).
-// callTool(name, args, confirmed) → { text, isError }; confirm(name, args) → Promise<boolean>.
+// callTool(name, args, confirmed) → { text, isError }; askUser(name, args) → Promise<boolean>.
 // onEvent({ type: 'delta'|'assistant'|'tool', … }). Gibt die neuen Nachrichten zurück.
-export async function runAgent({ settings, messages, tools = [], callTool, confirm, onEvent = () => {}, signal, maxSteps = 15, maxWrites = 20, timeoutMs }) {
+export async function runAgent({ settings, messages, tools = [], callTool, askUser, onEvent = () => {}, signal, maxSteps = 15, maxWrites = 20, timeoutMs }) {
   const spec = tools.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } }));
   const byName = new Map(tools.map((t) => [t.name, t]));
   const added = [];
@@ -210,7 +210,7 @@ export async function runAgent({ settings, messages, tools = [], callTool, confi
       if (!result && WRITE_PERMS.has(t.perm) && ++writes > maxWrites) result = { isError: true, text: `Schreibgrenze dieses Laufs (${maxWrites} Änderungen) erreicht – Nutzer fragen, ob weitergemacht werden soll.` };
       let confirmed = false;
       if (!result && (needsConfirm(t) || (tainted && WRITE_PERMS.has(t.perm)))) {
-        confirmed = !!(await confirm(name, args));
+        confirmed = !!(await askUser(name, args));
         if (!confirmed) result = { isError: true, text: 'Vom Nutzer abgelehnt.' };
       }
       if (!result) {

@@ -211,7 +211,7 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
         tools,
         signal,
         callTool: (name, args, confirmed, t) => t && t.local ? stdio('call', { name, arguments: args, confirmed }).then((r) => (r.error ? { isError: true, text: r.error } : r)) : req(t && t.external ? '/api/ai/mcp-call' : '/api/ai/tool', { mode, name, arguments: args, confirmed }),
-        confirm: (name, args) => confirmCard(name, args, signal),
+        askUser: (name, args) => confirmCard(name, args, signal),
         onEvent: (ev) => {
           if (switched()) return;
           if (ev.type === 'delta') {

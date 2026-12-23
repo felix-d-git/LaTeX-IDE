@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { snippetCompletion } from '@codemirror/autocomplete';
 import { api } from './api.js';
+import { verbatimRanges } from './latexLint.js';
 
 // Data part: one entry per LaTeX command/environment. Kept separate from the
 // source function below so the list can be extended without touching the
@@ -122,6 +123,14 @@ export function referencePrefs() {
 const REF_RE =/\\(ref|eqref|pageref|autoref|cref|Cref|nameref|vref)\{[^}]*/;
 const CITE_RE = /\\(cite|citep|citet|parencite|textcite|autocite|footcite|nocite)(\[[^\]]*\])*\{[^}]*/;
 
+// \label im offenen Dokument (noch nicht gespeicherte zählen mit), ohne Kommentare, \verb und verbatim.
+export function docLabels(text) {
+  const verbatim = verbatimRanges(text);
+  return [...text.matchAll(/\\\\|\\%|%[^\n]*|\\verb\*?([^a-zA-Z*\s])[^\n]*?\1|\\label\{([^{}]+)\}/g)]
+    .filter((m) => m[2] && !verbatim.some(([a, b]) => m.index >= a && m.index < b))
+    .map((m) => m[2]);
+}
+
 // Die von closeBrackets eingefügte "}" erst beim Übernehmen mitersetzen, sonst
 // entsteht "}}". Nicht über result.to: CodeMirror filtert nach from..to, mit "}"
 // darin passt keine Option mehr.
@@ -166,7 +175,7 @@ async function argumentSource(context) {
   let from = m.from + Math.max(m.text.lastIndexOf('{'), m.text.lastIndexOf(',')) + 1;
   while (from < m.to && /\s/.test(context.state.sliceDoc(from, from + 1))) from++; // \cite{a, b}
   const { labels, bibKeys } = await getRefs();
-  if (ref) return { from, to: m.to, options: labels.map((l) => ({ label: l, type: 'variable', detail: 'label' })), validFor: /^[^},]*$/ };
+  if (ref) return { from, to: m.to, options: [...new Set([...docLabels(context.state.doc.toString()), ...labels])].sort().map((l) => ({ label: l, type: 'variable', detail: 'label' })), validFor: /^[^},]*$/ };
   // Einstellungen ▸ Literatur: nur gewählte .bib-Dateien; "erweitert" sucht auch in Titel/Autor.
   const prefs = referencePrefs();
   // Auswahl gilt global: nur Dateien zählen, die es in diesem Projekt gibt (sonst leer -> alle)

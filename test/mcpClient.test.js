@@ -204,7 +204,7 @@ test('Agent-Schleife: nach Fremd-Werkzeug braucht edit_file eine Rueckfrage; ask
       messages: [],
       tools: [{ name: 'fake__search', perm: 'external', external: true, ask: false }, { name: 'edit_file', perm: 'edit' }],
       callTool: async () => ({ text: 'ok' }),
-      confirm: async (n) => (asked.push(n), false),
+      askUser: async (n) => (asked.push(n), false),
     });
   } finally {
     globalThis.fetch = realFetch;

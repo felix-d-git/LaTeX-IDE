@@ -36,6 +36,7 @@ import { setupRail } from './rail.js';
 import { setupResizers } from './resizers.js';
 import { setupOutline } from './outline.js';
 import { setupEditorToolbar, visibleView } from './editorToolbar.js';
+import { storedReviewMode, storeReviewMode } from './editorCommands.js';
 import { openDropdown, openDropdownAt, closeDropdown, isDropdownOpenFor } from './dropdown.js';
 import { setupModals } from './modals.js';
 import { askText } from './dialogs.js';
@@ -112,6 +113,7 @@ const editorMgr = createEditorManager(els.editorContainer, {
   onTrackChangeClick: (id) => reviewPanel && reviewPanel.highlight(id),
   onDocChanged: () => {
     scheduleReviewRender();
+    commentsPanel?.docChanged();
     scheduleOutlineRefresh();
     schedulePdfStatus();
   },
@@ -750,6 +752,9 @@ async function applyRole(known) {
   editorMgr.setReadOnly(reviewer);
   document.body.classList.toggle('role-reviewer', reviewer);
   if (aiPanel) aiPanel.syncMode();
+  const reviewMode = storedReviewMode(getProjectId(), role);
+  document.getElementById('review-mode-select').value = reviewMode;
+  setReviewingMode(reviewMode === 'reviewing');
   els.activeProjectLabel.title = reviewer ? 'Nur kommentieren' : '';
   if (promoted) reconnectSessions();
   if (reviewPanel && reviewPanel.isOpen()) reviewPanel.render();
@@ -878,9 +883,10 @@ reviewPanel = setupReviewPanel({
 
 {
   const sel = document.getElementById('review-mode-select');
-  sel.value = 'editing'; // Browser-Wiederherstellung nach Reload ignorieren
+  sel.value = 'editing'; // Browser-Wiederherstellung nach Reload ignorieren; applyRole setzt je Projekt
   sel.addEventListener('change', (e) => {
     setReviewingMode(e.target.value === 'reviewing');
+    storeReviewMode(getProjectId(), e.target.value);
   });
 }
 

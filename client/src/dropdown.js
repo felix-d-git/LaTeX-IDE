@@ -12,7 +12,7 @@ let current = null; // { menu, anchor, onClose }
 function buildItem(item, close) {
   if (item.type === 'divider') {
     const el = document.createElement('div');
-    el.className = 'ui-dropdown-divider';
+    el.className = 'ui-dropdown-divider' + (item.write ? ' write-action' : '');
     return el;
   }
   if (item.type === 'header') {
@@ -24,7 +24,7 @@ function buildItem(item, close) {
 
   const row = document.createElement('button');
   row.type = 'button';
-  row.className = 'ui-dropdown-item' + (item.checked ? ' is-selected' : '');
+  row.className = 'ui-dropdown-item' + (item.checked ? ' is-selected' : '') + (item.write ? ' write-action' : '');
 
   const icon = document.createElement('span');
   icon.className = 'item-icon';

@@ -7,8 +7,13 @@ const path = require('path');
 const esbuild = require('esbuild');
 const { EditorState } = require('@codemirror/state');
 
-const load = () => {
-  const { outputFiles } = esbuild.buildSync({ entryPoints: [path.join(__dirname, '../client/src/clipboard.js')], bundle: true, format: 'esm', write: false });
+// Dialoge als Attrappe: die Meldungen landen in globalThis.__messages.
+const dialogs = { name: 'dialogs', setup(b) {
+  b.onResolve({ filter: /dialogs\.js$/ }, () => ({ path: 'd', namespace: 'fake' }));
+  b.onLoad({ filter: /./, namespace: 'fake' }, () => ({ contents: 'export const showMessage = async ({ text }) => globalThis.__messages.push(text);' }));
+} };
+const load = async () => {
+  const { outputFiles } = await esbuild.build({ entryPoints: [path.join(__dirname, '../client/src/clipboard.js')], bundle: true, format: 'esm', write: false, plugins: [dialogs] });
   return import('data:text/javascript,' + encodeURIComponent(outputFiles[0].text));
 };
 
@@ -64,8 +69,7 @@ test('Änderung während des Wartens auf die Zwischenablage', async () => {
 test('#267: ohne Zwischenablage wird nichts gelöscht, sondern auf die Tastatur verwiesen', async () => {
   const { editorClipboard } = await load();
   clipboard(undefined); // http://<server>: navigator.clipboard fehlt
-  const alerts = [];
-  globalThis.alert = (m) => alerts.push(m);
+  const alerts = (globalThis.__messages = []);
   globalThis.document = { createElement: () => ({ style: {}, select() {}, remove() {} }), body: { appendChild() {} }, execCommand: () => false };
   const view = fakeView('eins zwei drei', 5, 9);
   const clip = editorClipboard(view, () => 'a.tex');

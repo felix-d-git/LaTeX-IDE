@@ -153,13 +153,13 @@
               <h4 class="title">File tree</h4>
             </button>
             <div id="file-tree-actions">
-              <button id="btn-tree-new-file" title="Neue Datei">
+              <button id="btn-tree-new-file" title="Neue Datei" class="write-action">
                 <svg class="ui-icon"><use href="#i-note-add"></use></svg>
               </button>
-              <button id="btn-tree-new-folder" title="Neuer Ordner">
+              <button id="btn-tree-new-folder" title="Neuer Ordner" class="write-action">
                 <svg class="ui-icon"><use href="#i-folder-add"></use></svg>
               </button>
-              <button id="btn-tree-upload" title="Datei hochladen">
+              <button id="btn-tree-upload" title="Datei hochladen" class="write-action">
                 <svg class="ui-icon"><use href="#i-upload"></use></svg>
               </button>
               <button id="btn-tree-close" title="Panel schließen">
@@ -229,6 +229,7 @@
           </div>
           <div id="comments-panel-body">
             <button id="btn-add-comment" class="primary">Kommentar zur Auswahl</button>
+            <label id="comments-resolved-toggle" class="hidden"><input type="checkbox" id="comments-show-resolved" autocomplete="off" /> <span id="comments-resolved-label"></span></label>
             <div id="comments-list"></div>
           </div>
         </div>
