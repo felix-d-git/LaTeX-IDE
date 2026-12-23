@@ -5,6 +5,8 @@
 // Aktionen aus, deshalb liegen sie hier statt doppelt in beiden Modulen.
 import { EditorState } from '@codemirror/state';
 import { ySyncAnnotation } from 'y-codemirror.next';
+import { CodeMirror, Vim } from '@replit/codemirror-vim';
+import { EmacsHandler } from '@replit/codemirror-emacs';
 
 // Rolle „Nur kommentieren“: EditorState.readOnly sperrt nur Tippen, nicht
 // view.dispatch (Toolbar, Menüs, Kontextmenü, Vorschlag annehmen) - der
@@ -13,6 +15,17 @@ export const reviewerReadOnly = [
   EditorState.readOnly.of(true),
   EditorState.changeFilter.of((tr) => !!tr.annotation(ySyncAnnotation)),
 ];
+
+// Vim und Emacs rufen sonst CodeMirrors history() auf, die hier fehlt (Rückgängig liegt beim Yjs-UndoManager).
+export function bindModalUndo(undo, redo) {
+  CodeMirror.commands.undo = (cm) => { undo(cm.cm6); };
+  CodeMirror.commands.redo = (cm) => { redo(cm.cm6); };
+  // :undo/:redo halten die ursprünglichen Funktionen fest, deshalb eigens neu definieren.
+  Vim.defineEx('undo', 'u', (cm) => CodeMirror.commands.undo(cm));
+  Vim.defineEx('redo', 'red', (cm) => CodeMirror.commands.redo(cm));
+  EmacsHandler.bindKey('C-/|C-x u|S-C--|C-z', undo);
+  EmacsHandler.bindKey('S-C-/|S-C-x u|C--|S-C-z', redo);
+}
 
 const CURSOR = '${|}';
 

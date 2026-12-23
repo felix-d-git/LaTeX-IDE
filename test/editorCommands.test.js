@@ -15,7 +15,8 @@ async function load() {
   const out = path.join(dir, 'bundle.mjs');
   await esbuild.build({
     stdin: {
-      contents: `export * from './client/src/editorCommands.js'; export { EditorState } from '@codemirror/state';`,
+      contents: `export * from './client/src/editorCommands.js'; export { EditorState } from '@codemirror/state';
+        export { Vim, CodeMirror } from '@replit/codemirror-vim'; export { EmacsHandler } from '@replit/codemirror-emacs';`,
       resolveDir: path.join(__dirname, '..'),
     },
     bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent',
@@ -61,4 +62,34 @@ test('Formel vor nicht leerer Zeile klebt nicht am Folgetext (#264)', async () =
   for (const f of ['menuBar.js', 'editorToolbar.js']) {
     assert.ok(fs.readFileSync(path.join(__dirname, '..', 'client', 'src', f), 'utf8').includes('SNIPPETS.math'), f);
   }
+});
+
+test('Vim: u, Strg+R, :undo und :redo erreichen den UndoManager (#291)', async () => {
+  const { bindModalUndo, Vim, CodeMirror, EditorState } = await load();
+  const calls = [];
+  const view = fakeView(EditorState, 'abc');
+  bindModalUndo((v) => calls.push(['undo', v]), (v) => calls.push(['redo', v]));
+  const cm = new CodeMirror(view);
+  Vim.handleKey(cm, 'u');
+  Vim.handleKey(cm, '<C-r>');
+  Vim.handleEx(cm, 'undo');
+  Vim.handleEx(cm, 'redo');
+  assert.deepStrictEqual(calls.map((c) => c[0]), ['undo', 'redo', 'undo', 'redo']);
+  assert.ok(calls.every((c) => c[1] === view));
+});
+
+test('Emacs: C-/, C-_, C-z, C-x u und Redo erreichen den UndoManager (#291)', async () => {
+  const { bindModalUndo, EmacsHandler, EditorState } = await load();
+  const calls = [];
+  const view = fakeView(EditorState, 'abc');
+  bindModalUndo(() => calls.push('undo'), () => calls.push('redo'));
+  const handler = new EmacsHandler(view);
+  const press = (key, code, mods = {}) => handler.handleKeyboard({ key, code, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });
+  press('/', 'Slash', { ctrlKey: true });
+  press('_', 'Minus', { ctrlKey: true, shiftKey: true });
+  press('z', 'KeyZ', { ctrlKey: true });
+  press('x', 'KeyX', { ctrlKey: true });
+  press('u', 'KeyU');
+  press('z', 'KeyZ', { ctrlKey: true, shiftKey: true });
+  assert.deepStrictEqual(calls, ['undo', 'undo', 'undo', 'undo', 'redo']);
 });
