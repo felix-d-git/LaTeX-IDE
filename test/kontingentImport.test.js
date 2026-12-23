@@ -10,7 +10,7 @@ const Y = require('yjs');
 const syncProtocol = require('y-protocols/sync');
 const encoding = require('lib0/encoding');
 const decoding = require('lib0/decoding');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 
 const KB = 1024;
 let srv;
@@ -28,7 +28,7 @@ test.before(async () => {
   });
   ({ admin, user } = await adminAndUser(srv));
   ({ user: member } = await adminAndUser(srv, 'carol'));
-  root = (await user.call('POST', '/api/projects/create', { name: 'Voll' })).body.root;
+  root = rootOf(srv, (await user.call('POST', '/api/projects/create', { name: 'Voll' })).body);
   fs.writeFileSync(path.join(root, 'gross.bin'), Buffer.alloc(700 * KB, 'a'));
   await admin.call('PUT', '/api/admin/limits', { limits: { userQuotaMb: 1 } });
   projectId = (await user.call('POST', '/api/projects/open', { root })).body.projectId;

@@ -16,6 +16,7 @@ const comments = require('./comments');
 const treeOps = require('./treeOps');
 const { buildTree, isTextFile, safeResolve, isIgnored, canonRel } = require('./fsTree');
 const { searchProject } = require('./search');
+const { errorText } = require('./errors');
 const { findMainCandidate } = require('./compile');
 const legal = require('./legal');
 
@@ -195,7 +196,7 @@ function createMcp(ctx) {
         if (!ctx.searchAllowed(a.user)) throw new Error('Zu viele Suchanfragen. Bitte später erneut probieren.');
         const res = await searchProject(root, String(args.query || ''), { regex: !!args.regex, caseSensitive: !!args.case_sensitive });
         const rows = res.slice(0, 50).map((r) => `${r.file}:${r.line}: ${cap(r.lineText.trim())}`);
-        return rows.length ? asData(rows.join('\n') + (res.length > 50 ? `\n… (${res.length - 50} weitere Zeilen)` : '')) : 'Keine Treffer.';
+        return rows.length ? asData(rows.join('\n') + (res.length > 50 || res.more ? `\n… (${res.more ? 'mindestens ' : ''}${Math.max(res.length - 50, 1)} weitere Zeilen)` : '')) : 'Keine Treffer.';
       }
     ),
 
@@ -395,7 +396,7 @@ function createMcp(ctx) {
       if (t.perm && !permsAt(a, resolveRoot(a, args)).includes(t.perm)) return denied(' in diesem Projekt');
       return { content: [{ type: 'text', text: await t.run(a, args) }] };
     } catch (e) {
-      return { isError: true, content: [{ type: 'text', text: e.message }] };
+      return { isError: true, content: [{ type: 'text', text: errorText(e.message) }] };
     }
   }
 
@@ -425,7 +426,7 @@ function createMcp(ctx) {
       if (method === 'tools/call') return ok(await callTool(a, params));
       return { jsonrpc: '2.0', id, error: { code: -32601, message: `Methode nicht unterstützt: ${method}` } };
     } catch (e) {
-      return { jsonrpc: '2.0', id, error: { code: e.rpc || -32603, message: e.message } };
+      return { jsonrpc: '2.0', id, error: { code: e.rpc || -32603, message: errorText(e.message) } };
     }
   }
 

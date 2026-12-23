@@ -121,4 +121,7 @@ async function adminAndUser(srv, username = 'bob') {
   return { admin, user, userId: u.id };
 }
 
-module.exports = { startServer, client, adminAndUser, ADMIN_PASSWORD };
+// Ordner eines Projekts aus der Antwort: im Servermodus steht darin nur die projectId (#256).
+const rootOf = (srv, body) => path.join(srv.dataDir, 'projects', body.projectId);
+
+module.exports = { startServer, client, adminAndUser, rootOf, ADMIN_PASSWORD };

@@ -152,11 +152,12 @@ async function apiRun(mode) {
     if (local) await c.call('GET', '/api/auth/me'); // CSRF-Cookie holen
     else await c.login('admin', ADMIN_PASSWORD);
     const created = await c.call('POST', '/api/projects/create', { name: 'Matrix' });
-    check('Projekt anlegen', created.status === 200 && !!created.body.root, created.text.slice(0, 120));
-    const root = created.body.root;
+    check('Projekt anlegen', created.status === 200 && !!created.body.projectId, created.text.slice(0, 120));
+    const projectId = created.body.projectId;
+    const root = path.join(srv.dataDir, 'projects', projectId);
     const files = { 'main.tex': doc('\\usepackage{fontspec}\n\\setmainfont{TeX Gyre Termes}\n', `Äöü\n${MARK} Text.`) };
     write(root, files);
-    await c.call('POST', '/api/projects/open', { root });
+    await c.call('POST', '/api/projects/open', { projectId });
     const s = await c.call('POST', '/api/settings', { compiler: 'xelatex' });
     const g = await c.call('GET', '/api/settings');
     check('Einstellungen speichern (xelatex)', s.status === 200 && g.body.settings.compiler === 'xelatex');

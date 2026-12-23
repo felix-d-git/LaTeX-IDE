@@ -19,6 +19,7 @@ delete process.env.LATEXMK_ALLOW_RC;
 const { compile, findMainCandidate, OUT_DIR, pdfNameFor } = require('./lib/compile');
 const synctex = require('./lib/synctex');
 const wordcount = require('./lib/wordcount');
+const { safeErrors } = require('./lib/errors');
 const { buildTree, pickStartFile, isTextFile } = require('./lib/fsTree');
 const { syncFolder, moveDir, conflictName, sha1, syncTargets, flushAll, staleNotice } = require('./lib/localSync');
 const legal = require('./lib/legal');
@@ -193,6 +194,7 @@ const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch
 // Same security headers as the server (#115), on every answer: own pages, local routes and the
 // /api proxy (it only forwards content-type/-disposition/cache-control, never the server's headers).
 app.use(securityHeaders());
+app.use(safeErrors); // #256: keine lokalen Pfade in Fehlermeldungen
 
 // DNS rebinding / other local sites: only our own origin may talk to us.
 app.use((req, res, next) => {
@@ -746,7 +748,7 @@ app.get('/api/pdf', (req, res) => {
 
 app.get('/api/wordcount', (req, res) => {
   const stats = current && wordCounts.get(current.dir);
-  if (!stats) return res.status(404).json({ error: 'File not found or not readable.' });
+  if (!stats) return res.status(404).json({ error: 'Datei nicht gefunden oder nicht lesbar.' });
   res.json(stats);
 });
 

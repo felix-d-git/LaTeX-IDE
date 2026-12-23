@@ -11,7 +11,7 @@ const syncProtocol = require('y-protocols/sync');
 const encoding = require('lib0/encoding');
 const decoding = require('lib0/decoding');
 const { STATE_DIR } = require('../server/lib/collab');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 
 let srv;
 test.before(async () => {
@@ -60,7 +60,7 @@ function yClient(base, cookie, projectId, rel) {
 test('einziges, offenes Projekt umbenennen, archivieren, löschen', async () => {
   const { user } = await adminAndUser(srv);
   const cookie = () => Object.entries(user.jar).map(([k, v]) => `${k}=${v}`).join('; ');
-  let root = (await user.call('POST', '/api/projects/create', { name: 'Einzig' })).body.root;
+  let root = rootOf(srv, (await user.call('POST', '/api/projects/create', { name: 'Einzig' })).body);
   const usersDir = path.dirname(root);
   const openAndType = async (text) => {
     const { body } = await user.call('POST', '/api/projects/open', { root });

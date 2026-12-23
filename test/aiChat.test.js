@@ -7,13 +7,13 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const Y = require('yjs');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 
 test('KI-Werkzeuge: Modi, Reviewer-Deckel, Bestätigung, Track Change, Snapshot', async () => {
   const srv = await startServer();
   try {
     const { admin, user } = await adminAndUser(srv);
-    const { root } = (await admin.call('POST', '/api/projects/create', { name: 'KiTest' })).body;
+    const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'KiTest' })).body);
     const pid = (await admin.call('POST', '/api/projects/open', { root })).body.projectId;
     const h = { 'X-Project-Id': pid };
     const names = async (c, body, hh = h) => (await c.call('POST', '/api/ai/tools', body, hh)).body.tools.map((t) => t.name);

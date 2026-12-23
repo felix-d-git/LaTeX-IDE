@@ -7,7 +7,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 const WebSocket = require('ws');
-const { startServer, client, ADMIN_PASSWORD } = require('./_server');
+const { startServer, client, ADMIN_PASSWORD, rootOf } = require('./_server');
 
 let srv;
 test.before(async () => {
@@ -30,8 +30,8 @@ test('zwei Fenster, zwei Projekte: Anfragen und Events bleiben im eigenen Projek
   await w1.login('admin', ADMIN_PASSWORD);
   const w2 = client(srv.base);
   await w2.login('admin', ADMIN_PASSWORD);
-  const a = (await w1.call('POST', '/api/projects/create', { name: 'ProjektA' })).body.root;
-  const b = (await w1.call('POST', '/api/projects/create', { name: 'ProjektB' })).body.root;
+  const a = rootOf(srv, (await w1.call('POST', '/api/projects/create', { name: 'ProjektA' })).body);
+  const b = rootOf(srv, (await w1.call('POST', '/api/projects/create', { name: 'ProjektB' })).body);
   const idA = (await w1.call('POST', '/api/projects/open', { root: a })).body.projectId;
   const idB = (await w2.call('POST', '/api/projects/open', { root: b })).body.projectId;
   assert.ok(idA && idB && idA !== idB);

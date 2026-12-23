@@ -5,7 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 
 let srv;
 test.before(async () => {
@@ -16,8 +16,8 @@ test.after(() => srv && srv.stop());
 test('Papierkorb: neues gleichnamiges Projekt ohne Altlasten, Wiederherstellen bringt alles zurück', async () => {
   const { admin, user, userId } = await adminAndUser(srv);
   const open = (c, root) => c.call('POST', '/api/projects/open', { root });
-  const thesis = (await admin.call('POST', '/api/projects/create', { name: 'Thesis' })).body.root;
-  const other = (await admin.call('POST', '/api/projects/create', { name: 'Anderes' })).body.root;
+  const thesis = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Thesis' })).body);
+  const other = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Anderes' })).body);
 
   assert.strictEqual((await open(admin, thesis)).status, 200);
   require('fs').writeFileSync(path.join(thesis, 'thesis.tex'), 'x'); // mainFileOf repairs a main file that does not exist
@@ -36,7 +36,7 @@ test('Papierkorb: neues gleichnamiges Projekt ohne Altlasten, Wiederherstellen b
   assert.strictEqual((await open(user, trashed)).status, 403);
 
   // New project with the old name: defaults, no members, no label.
-  const fresh = (await admin.call('POST', '/api/projects/create', { name: 'Thesis' })).body.root;
+  const fresh = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Thesis' })).body);
   assert.strictEqual(fresh, thesis);
   const o = (await open(admin, fresh)).body;
   assert.strictEqual(o.mainFile, 'main.tex');
@@ -51,7 +51,7 @@ test('Papierkorb: neues gleichnamiges Projekt ohne Altlasten, Wiederherstellen b
   await open(admin, other);
 
   // Restore -> Thesis_2 with its own settings, member and label.
-  const restored = (await admin.call('POST', '/api/projects/restore', { name: 'Thesis' })).body.root;
+  const restored = rootOf(srv, (await admin.call('POST', '/api/projects/restore', { name: 'Thesis' })).body);
   assert.strictEqual(path.basename(restored), 'Thesis_2');
   assert.strictEqual((await open(admin, restored)).body.mainFile, 'thesis.tex');
   assert.strictEqual((await admin.call('GET', '/api/settings')).body.settings.compiler, 'xelatex');
@@ -64,12 +64,12 @@ test('Papierkorb: neues gleichnamiges Projekt ohne Altlasten, Wiederherstellen b
 
 test('Archiv: Zustand wandert mit, endgültiges Löschen verwirft nur den Papierkorb-Eintrag', async () => {
   const { admin } = await adminAndUser(srv, 'carol');
-  const a = (await admin.call('POST', '/api/projects/create', { name: 'Arch' })).body.root;
+  const a = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Arch' })).body);
   await admin.call('POST', '/api/projects/open', { root: a });
   await admin.call('POST', '/api/settings', { compiler: 'lualatex' });
   const label = (await admin.call('POST', '/api/labels', { name: 'A', color: (await admin.call('GET', '/api/projects/list')).body.labelColors[0] })).body;
   await admin.call('POST', '/api/labels/assign', { keys: ['Arch'], labelId: label.id, on: true });
-  const b = (await admin.call('POST', '/api/projects/create', { name: 'Sonst' })).body.root;
+  const b = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Sonst' })).body);
   await admin.call('POST', '/api/projects/open', { root: b });
 
   await admin.call('POST', '/api/projects/archive', { name: 'Arch' });
