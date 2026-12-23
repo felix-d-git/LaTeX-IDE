@@ -2435,19 +2435,60 @@ app.post('/api/history/restore', (req, res) => {
   if (!canWriteRoot(req.user, root)) return res.status(403).json({ error: 'Kein Schreibrecht.' });
   const { id, file } = req.body;
   try {
-    if (!id || !file || !isTextFile(file) || isIgnored(file.split('/')[0])) throw new Error('id und Textdatei sind erforderlich.');
-    const abs = safeResolve(root, file);
+    if (!id || typeof file !== 'string' || !isTextFile(file)) throw new Error('id und Textdatei sind erforderlich.');
+    const abs = assertUserPath(root, file);
     const buf = history.readSnapshotBuffer(root, id, file);
     if (buf === null) throw new Error('Datei war in dieser Version nicht vorhanden.');
-    collab.flushRoot(root);
+    if (!treeOps.noLinks(root, abs)) throw new Error('Der Zielpfad ist eine Verknüpfung, es wurde nichts geändert.');
+    checkRootSpace(root, buf.length - fileSize(abs));
+    saveOpenDocs(root);
     history.snapshot(root, { trigger: 'restore' }); // aktuellen Stand sichern
+    // Gelöschte Datei (#266): fehlende Ordner wieder anlegen; steht etwas im Weg, bleibt es stehen.
+    try {
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      if (fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory()) throw new Error('Ordner');
+    } catch {
+      return res.status(409).json({ error: `„${file}“ kann nicht wiederhergestellt werden: am Zielpfad liegt inzwischen ein Ordner bzw. eine Datei statt eines Ordners.` });
+    }
     state.markSelfWrite(abs, buf);
     fs.writeFileSync(abs, buf);
     collab.applyExternalText(root, file, decodeText(buf)); // live fuer alle offenen Editoren
     const entry = safeSnapshot(root, { label: `Wiederhergestellt: ${file}`, trigger: 'restore' });
     res.json({ ok: true, entry });
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    res.status(e.status || 400).json({ error: e.message });
+  }
+});
+
+// Projekt-Papierkorb (.trash): ansehen alle Mitglieder, ändern nur mit Schreibrecht.
+app.get('/api/history/trash', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  res.json({ items: treeOps.listTrash(root) });
+});
+
+app.post('/api/history/trash/restore', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  if (!canWriteRoot(req.user, root)) return res.status(403).json({ error: 'Kein Schreibrecht.' });
+  try {
+    collab.flushRoot(root); // ungespeicherte Eingaben zählen als vorhandene Datei
+    res.json({ ok: true, path: treeOps.restoreTrash(root, req.body.id) });
+  } catch (e) {
+    // fs-Fehler tragen Serverpfade, nie weitergeben.
+    res.status(e.conflict ? 409 : 400).json({ error: e.code ? 'Wiederherstellen fehlgeschlagen.' : e.message });
+  }
+});
+
+app.delete('/api/history/trash', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  if (!canWriteRoot(req.user, root)) return res.status(403).json({ error: 'Kein Schreibrecht.' });
+  try {
+    treeOps.emptyTrash(root);
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: 'Papierkorb konnte nicht vollständig geleert werden.' });
   }
 });
 

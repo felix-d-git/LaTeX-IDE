@@ -1,12 +1,36 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { api } from './api.js';
-import { askText } from './dialogs.js';
+import { askConfirm, askText } from './dialogs.js';
 import { renderTree } from './fileTree.js';
 
 const TRIGGER_LABEL = { autosave: 'Autosave', compile: 'Kompilieren', autocompile: 'Auto-Kompilieren', restore: 'Wiederhergestellt', ai: 'KI-Assistent' };
 
 const hasPath = (nodes, path) => (nodes || []).some((n) => n.path === path || (n.children && hasPath(n.children, path)));
+
+// Dateien des gewählten Stands, die es heute nicht mehr gibt, als gelöschte Knoten in den Baum einsetzen (#266).
+export function withDeleted(tree, files) {
+  const copy = (nodes) => nodes.map((n) => (n.children ? { ...n, children: copy(n.children) } : n));
+  const out = copy(tree);
+  for (const file of files || []) {
+    if (hasPath(tree, file)) continue;
+    const parts = file.split('/');
+    let nodes = out;
+    parts.forEach((name, i) => {
+      const type = i < parts.length - 1 ? 'dir' : 'file';
+      let node = nodes.find((n) => n.name === name && n.type === type);
+      if (!node) {
+        node = { type, name, path: parts.slice(0, i + 1).join('/'), deleted: true, ...(type === 'dir' && { children: [] }) };
+        nodes.push(node);
+        nodes.sort((a, b) => (a.type !== b.type ? (a.type === 'dir' ? -1 : 1) : a.name.localeCompare(b.name)));
+      }
+      nodes = node.children;
+    });
+  }
+  return out;
+}
+
+const formatSize = (n) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${Math.ceil(n / 1024)} KB` : `${(n / 1024 / 1024).toFixed(1).replace('.', ',')} MB`);
 
 // Sicherung vor einer Wiederherstellung (trigger restore ohne Label) nicht als "Wiederhergestellt" ausgeben.
 const triggerLabel = (e) => (e.trigger === 'restore' && !e.label ? 'Vor Wiederherstellung' : TRIGGER_LABEL[e.trigger] || e.trigger);
@@ -25,6 +49,7 @@ export function setupHistoryView() {
   const btnClose = document.getElementById('btn-close-history');
   const tabAll = document.getElementById('history-tab-all');
   const tabLabels = document.getElementById('history-tab-labels');
+  const tabTrash = document.getElementById('history-tab-trash');
   const fileTreeEl = document.getElementById('history-file-tree');
   const listEl = document.getElementById('history-snapshot-list');
   const diffEmpty = document.getElementById('history-diff-empty');
@@ -32,8 +57,9 @@ export function setupHistoryView() {
   const restoreBar = document.getElementById('history-restore-bar');
   const btnRestore = document.getElementById('btn-history-restore');
 
-  let mode = 'all'; // 'all' | 'labels'
+  let mode = 'all'; // 'all' | 'labels' | 'trash'
   let entries = [];
+  let trash = [];
   let currentTree = null;
   let selectedFile = null;
   let selectedSnapshotId = null;
@@ -62,25 +88,31 @@ export function setupHistoryView() {
   async function refresh() {
     let tree;
     let historyEntries;
+    let items;
     try {
-      [{ tree }, { entries: historyEntries }] = await Promise.all([api.getTree(), api.getHistory()]);
+      [{ tree }, { entries: historyEntries }, { items }] = await Promise.all([api.getTree(), api.getHistory(), api.getTrash()]);
     } catch (e) {
       listEl.textContent = 'Verlauf konnte nicht geladen werden: ' + e.message;
       return;
     }
     entries = historyEntries;
     currentTree = tree;
-    // Auswahl aus einem anderen Projekt (oder gelöschte Datei/Version) verwerfen
+    trash = items;
+    // Auswahl aus einem anderen Projekt (oder verschwundene Datei/Version) verwerfen
     if (selectedSnapshotId && !entries.some((e) => e.id === selectedSnapshotId)) selectedSnapshotId = null;
-    if (selectedFile && !hasPath(tree, selectedFile)) selectedFile = null;
-    loadDiff();
     renderFileTree();
+    loadDiff();
     renderList();
   }
 
+  // Baum des gewählten Stands: heutiger Bestand plus dort vorhandene, inzwischen gelöschte Dateien.
+  const shownTree = () => withDeleted(currentTree, entries.find((e) => e.id === selectedSnapshotId)?.files);
+
   function renderFileTree() {
     if (!currentTree) return;
-    renderTree(fileTreeEl, currentTree, {
+    const tree = shownTree();
+    if (selectedFile && !hasPath(tree, selectedFile)) selectedFile = null;
+    renderTree(fileTreeEl, tree, {
       activePath: selectedFile,
       mainFile: null,
       onOpen: (path) => {
@@ -94,6 +126,7 @@ export function setupHistoryView() {
 
   function renderList() {
     listEl.innerHTML = '';
+    if (mode === 'trash') return renderTrash();
     const visible = mode === 'labels' ? entries.filter((e) => e.label) : entries;
     if (visible.length === 0) {
       const empty = document.createElement('div');
@@ -119,6 +152,7 @@ export function setupHistoryView() {
       item.addEventListener('click', () => {
         selectedSnapshotId = entry.id;
         renderList();
+        renderFileTree();
         loadDiff();
       });
 
@@ -160,8 +194,65 @@ export function setupHistoryView() {
     }
   }
 
+  function trashButton(text, className, onClick) {
+    const btn = document.createElement('button');
+    btn.className = `history-label-btn trash-action ${className}`;
+    btn.textContent = text;
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
+
+  function renderTrash() {
+    if (!trash.length) {
+      const empty = document.createElement('div');
+      empty.className = 'history-list-empty';
+      empty.textContent = 'Der Papierkorb ist leer.';
+      listEl.appendChild(empty);
+      return;
+    }
+    listEl.appendChild(trashButton('Papierkorb leeren', 'danger', async () => {
+      const ok = await askConfirm({ title: 'Papierkorb leeren', text: 'Alle Dateien im Papierkorb werden endgültig gelöscht. Das lässt sich nicht rückgängig machen.', okText: 'Endgültig löschen', danger: true });
+      if (!ok) return;
+      try {
+        await api.emptyTrash();
+      } catch (e) {
+        alert('Papierkorb leeren fehlgeschlagen: ' + e.message);
+      }
+      await refresh();
+    }));
+    for (const item of trash) {
+      const row = document.createElement('div');
+      row.className = 'history-item history-trash-item';
+      const name = document.createElement('div');
+      name.className = 'history-trash-name';
+      name.textContent = item.path;
+      row.appendChild(name);
+      const info = document.createElement('div');
+      info.className = 'history-item-trigger history-item-top';
+      const date = document.createElement('span');
+      date.textContent = item.deletedAt ? new Date(item.deletedAt).toLocaleDateString('de-DE') : 'Datum unbekannt';
+      const size = document.createElement('span');
+      size.textContent = formatSize(item.size);
+      info.append(date, size);
+      row.appendChild(info);
+      const restore = trashButton('Wiederherstellen', '', async () => {
+        try {
+          await api.restoreTrash(item.id);
+        } catch (e) {
+          alert('Wiederherstellen fehlgeschlagen: ' + e.message);
+        }
+        await refresh();
+      });
+      restore.setAttribute('aria-label', `${item.path} wiederherstellen`);
+      row.appendChild(restore);
+      listEl.appendChild(row);
+    }
+  }
+
   async function loadDiff() {
     restoreBar.classList.toggle('hidden', !selectedFile || !selectedSnapshotId);
+    const deleted = !!selectedFile && !hasPath(currentTree, selectedFile);
+    btnRestore.textContent = deleted ? 'Gelöschte Datei aus dieser Version wiederherstellen' : 'Diese Datei auf die gewählte Version zurücksetzen';
     if (!selectedFile || !selectedSnapshotId) {
       diffEmpty.classList.remove('hidden');
       diffContent.classList.add('hidden');
@@ -205,7 +296,10 @@ export function setupHistoryView() {
 
   btnRestore.addEventListener('click', async () => {
     if (!selectedFile || !selectedSnapshotId) return;
-    if (!confirm(`"${selectedFile}" auf die gewählte Version zurücksetzen? Der aktuelle Stand bleibt im Verlauf erhalten.`)) return;
+    const question = hasPath(currentTree, selectedFile)
+      ? `"${selectedFile}" auf die gewählte Version zurücksetzen? Der aktuelle Stand bleibt im Verlauf erhalten.`
+      : `Gelöschte Datei "${selectedFile}" aus der gewählten Version wiederherstellen?`;
+    if (!confirm(question)) return;
     try {
       await api.restoreHistoryFile(selectedSnapshotId, selectedFile);
       await refresh();
@@ -217,18 +311,14 @@ export function setupHistoryView() {
 
   btnOpen.addEventListener('click', show);
   btnClose.addEventListener('click', hide);
-  tabAll.addEventListener('click', () => {
-    mode = 'all';
-    tabAll.classList.add('active');
-    tabLabels.classList.remove('active');
-    renderList();
-  });
-  tabLabels.addEventListener('click', () => {
-    mode = 'labels';
-    tabLabels.classList.add('active');
-    tabAll.classList.remove('active');
-    renderList();
-  });
+  const tabs = { all: tabAll, labels: tabLabels, trash: tabTrash };
+  for (const [key, tab] of Object.entries(tabs)) {
+    tab.addEventListener('click', () => {
+      mode = key;
+      for (const t of Object.values(tabs)) t.classList.toggle('active', t === tab);
+      renderList();
+    });
+  }
 
   return { show, hide, toggle, isVisible };
 }

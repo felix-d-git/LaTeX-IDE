@@ -1465,3 +1465,10 @@ body.pdf-native #pdf-prev, body.pdf-native #pdf-next, body.pdf-native #pdf-page-
 .cm-editor .cm-lintRange.cm-lt-spell, .cm-editor .cm-lintRange.cm-lt-sentence { background-image: none; padding-bottom: 0; text-decoration: none; }
 .cm-editor .cm-lintRange.cm-lt-sentence { border-bottom: 3px solid #e5b800; }
 .cm-editor .cm-lintRange.cm-lt-spell { border-bottom: 3px solid #d32f2f; }
+
+/* Verlauf: gelöschte Dateien (#266) und Projekt-Papierkorb */
+#history-file-tree .tree-menu-btn{ display: none; } /* ohne Aktionen in dieser Ansicht */
+.tree-row.tree-deleted .tree-label{ font-style: italic; color: var(--ui-danger-text); }
+.history-trash-item{ cursor: default; }
+.history-trash-name{ font-size: var(--ui-fs-xs); word-break: break-all; }
+.role-reviewer .trash-action{ display: none; }

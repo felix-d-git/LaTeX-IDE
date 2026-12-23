@@ -62,5 +62,5 @@ test('Löschen landet im Papierkorb, auch bei belegtem Namen darin', () => {
   t.deletePath(root, 'a/b.tex');
   assert.ok(!fs.existsSync(path.join(root, 'a', 'b.tex')));
   assert.strictEqual(read(root, `${bucket}/a`), 'datei');
-  assert.strictEqual(read(root, `${bucket}/doppelt/b.tex`), 'b');
+  assert.strictEqual(read(root, `${bucket}_2/a/b.tex`), 'b');
 });
