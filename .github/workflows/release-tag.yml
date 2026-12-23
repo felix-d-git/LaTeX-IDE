@@ -10,7 +10,14 @@ on:
   workflow_dispatch:
 permissions: {}
 jobs:
+  # Pflicht vor dem Tag (#282): TeX unter Ubuntu und macOS. Rot = kein Tag, kein Release.
+  extra:
+    uses: ./.github/workflows/ci-extra.yml
+    permissions:
+      contents: read
+
   tag:
+    needs: extra
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -24,6 +31,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
+          [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || { echo "::error::Getestet wurde $GITHUB_SHA, master steht woanders - Lauf auf master neu starten"; exit 1; }
           tag="v$(node -p "require('./package.json').version")"
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
             echo "::error::Tag $tag existiert schon - erst package.json hochzaehlen"; exit 1

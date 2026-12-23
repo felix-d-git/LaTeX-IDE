@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
+# Laeufe, die ci.yml nicht abdeckt (#282): Tests mit TeX Live unter Ubuntu und unter macOS.
+# Woechentlich, von Hand und als Pflicht vor jedem Release (release-tag.yml, release.yml rufen
+# diesen Workflow per workflow_call auf). Bewusst nicht bei jedem Push/PR.
+name: CI Extra
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Zu testender Stand (leer = Commit des aufrufenden Laufs)'
+        type: string
+        required: false
+
+permissions: {}
+
+jobs:
+  tex:
+    name: TeX unter Ubuntu
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      # Ohne npm-Cache: aus release.yml laeuft hier ggf. ein anderer Stand als der des Laufs.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: TeX Live installieren
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends latexmk biber lmodern \
+            texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended \
+            texlive-lang-german texlive-luatex texlive-xetex
+          # Schriftdatenbank vorab bauen: der erste lualatex-Lauf braucht sonst laenger als der Compile-Timeout.
+          luaotfload-tool -u
+
+      # Fehlt etwas, wuerden sich die TeX-Tests nur ueberspringen: hier laut scheitern.
+      - name: TeX vorhanden
+        run: |
+          latexmk -v
+          lualatex --version
+          xelatex --version
+          pdflatex --version
+          biber --version
+          bibtex --version
+          synctex help
+          kpsewhich glossaries.sty fontspec.sty ngerman.ldf
+
+      - name: Abhaengigkeiten installieren
+        # Keine Lifecycle-Scripts fremder Pakete (#177); nur esbuild braucht seins.
+        run: npm ci --ignore-scripts && npm rebuild esbuild
+
+      - name: Client bauen
+        run: npm run build:client
+
+      - name: Tests
+        env:
+          REQUIRE_TEX: '1'
+        run: npm test
+
+  # Ohne TeX: MacTeX/BasicTeX liesse sich nur ungeprueft und langsam nachladen; TeX prueft der Ubuntu-Job.
+  macos:
+    name: macOS
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+
+      - name: Abhaengigkeiten installieren
+        # Keine Lifecycle-Scripts fremder Pakete (#177); nur esbuild braucht seins.
+        run: npm ci --ignore-scripts && npm rebuild esbuild
+
+      - name: Client bauen
+        run: npm run build:client
+
+      - name: Tests
+        run: npm test
