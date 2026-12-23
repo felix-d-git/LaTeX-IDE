@@ -2371,7 +2371,7 @@ app.patch('/api/comments/:id', (req, res) => {
   const text = commentText(req, res);
   if (!text) return;
   const relPath = req.body.path;
-  const r = comments.edit(root, relPath, req.params.id, null, text, (c) => mayChange(req.user, root, c));
+  const r = comments.edit(root, relPath, req.params.id, null, text, (c) => mayChange(req.user, root, c), authorOf(req.user));
   commentResult(res, root, relPath, r);
 });
 
@@ -2390,7 +2390,7 @@ app.patch('/api/comments/:id/replies/:rid', (req, res) => {
   const text = commentText(req, res);
   if (!text) return;
   const relPath = req.body.path;
-  const r = comments.edit(root, relPath, req.params.id, req.params.rid, text, (c) => mayChange(req.user, root, c));
+  const r = comments.edit(root, relPath, req.params.id, req.params.rid, text, (c) => mayChange(req.user, root, c), authorOf(req.user));
   commentResult(res, root, relPath, r);
 });
 
@@ -2399,6 +2399,18 @@ app.delete('/api/comments/:id/replies/:rid', (req, res) => {
   if (!root) return;
   const relPath = req.query.path;
   commentResult(res, root, relPath, comments.removeReply(root, relPath, req.params.id, req.params.rid, (c) => mayChange(req.user, root, c)));
+});
+
+// Erledigt / wieder offen: jeder mit Schreib- oder Kommentarrecht (Positivliste, neue Rollen bleiben draussen).
+app.post('/api/comments/:id/resolve', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  if (!['owner', 'editor', 'reviewer'].includes(roleOf(req.user, root))) return res.status(403).json({ error: 'Kein Kommentarrecht.' });
+  const { path: relPath, resolved } = req.body;
+  if (typeof resolved !== 'boolean') return res.status(400).json({ error: 'resolved ist erforderlich.' });
+  const r = comments.setResolved(root, relPath, req.params.id, resolved);
+  if (r === false) return res.status(409).json({ error: 'Vorschläge werden angenommen oder abgelehnt.' });
+  commentResult(res, root, relPath, r);
 });
 
 // Annehmen eines Vorschlags reservieren: nur wer den Zuschlag hat, schreibt ihn in die Datei.

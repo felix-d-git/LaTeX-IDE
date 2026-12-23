@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
+import { showMessage } from './dialogs.js';
+
 // Zwischenablage mit Fallback: navigator.clipboard gibt es nur in sicheren Kontexten
 // (https/localhost), nicht auf http://<server>:3077. Liefert true bei Erfolg.
 export async function copyText(text) {
@@ -24,7 +26,10 @@ export async function copyText(text) {
 export function editorClipboard(view, getPath) {
   const selection = () => view.state.selection.main;
   const selected = () => view.state.sliceDoc(selection().from, selection().to);
-  const noCopy = (keys) => alert(`Kein Zugriff auf die Zwischenablage. Bitte ${keys} verwenden.`);
+  const noCopy = async (keys) => {
+    await showMessage({ title: 'Zwischenablage', text: `Kein Zugriff auf die Zwischenablage. Bitte ${keys} verwenden.` });
+    view.focus(); // die Tastenkürzel wirken nur im Editor
+  };
   return {
     async cut() {
       const path = getPath();
@@ -39,7 +44,7 @@ export function editorClipboard(view, getPath) {
     async copy() {
       const text = selected();
       if (!text) return;
-      if (!(await copyText(text))) noCopy('Strg+C');
+      if (!(await copyText(text))) return noCopy('Strg+C');
       view.focus(); // der Rückfall in copyText nimmt den Fokus mit
     },
     async paste() {
@@ -49,7 +54,6 @@ export function editorClipboard(view, getPath) {
         insert = await navigator.clipboard.readText();
       } catch {
         // ohne https/localhost oder ohne Freigabe: Lesen geht nur über die Tastatur
-        view.focus();
         return noCopy('Strg+V');
       }
       if (getPath() !== path || view.state.readOnly) return;

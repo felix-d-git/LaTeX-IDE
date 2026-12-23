@@ -36,7 +36,8 @@ export function setupReviewPanel({ editorMgr, getActivePath }) {
 
   function render() {
     const path = getActivePath();
-    fileLabel.textContent = path ? `– ${path.split('/').pop()}` : '';
+    fileLabel.textContent = path ? path.split('/').pop() : '';
+    fileLabel.title = path || '';
     list.innerHTML = '';
 
     if (!path) {

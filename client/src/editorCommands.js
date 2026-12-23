@@ -9,6 +9,17 @@ import { CodeMirror, Vim } from '@replit/codemirror-vim';
 import { EmacsHandler } from '@replit/codemirror-emacs';
 import { askText } from './dialogs.js';
 
+// Editing/Reviewing je Projekt merken. Die Rolle hat Vorrang: Kommentierende ändern nichts.
+const reviewKey = (projectId) => `lide-review-mode:${projectId}`;
+export function storedReviewMode(projectId, role) {
+  let v = null;
+  try { v = localStorage.getItem(reviewKey(projectId)); } catch {}
+  return role !== 'reviewer' && v === 'reviewing' ? 'reviewing' : 'editing';
+}
+export function storeReviewMode(projectId, mode) {
+  try { localStorage.setItem(reviewKey(projectId), mode); } catch {}
+}
+
 // Rolle „Nur kommentieren“: EditorState.readOnly sperrt nur Tippen, nicht
 // view.dispatch (Toolbar, Menüs, Kontextmenü, Vorschlag annehmen) - der
 // Filter lässt nur Änderungen von anderen (ySync) ins Dokument.

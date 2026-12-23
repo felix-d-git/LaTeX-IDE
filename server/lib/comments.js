@@ -178,7 +178,8 @@ function find(data, relPath, id) {
 }
 
 // canEdit(item) -> bool entscheidet der Aufrufer (Autor/Owner); null = nicht gefunden, false = verboten.
-function edit(root, relPath, id, replyId, text, canEdit) {
+// editor = { id, name } aus der Sitzung; editedBy nur, wenn nicht der Autor selbst bearbeitet hat.
+function edit(root, relPath, id, replyId, text, canEdit, editor) {
   const data = load(root);
   const c = find(data, relPath, id);
   const item = c && (replyId ? (c.replies || []).find((r) => r.id === replyId) : c);
@@ -186,6 +187,8 @@ function edit(root, relPath, id, replyId, text, canEdit) {
   if (!canEdit(item)) return false;
   item.text = text;
   item.editedAt = new Date().toISOString();
+  if (editor && editor.id !== item.author?.id) item.editedBy = editor;
+  else delete item.editedBy;
   save(root, data);
   return c;
 }
@@ -211,6 +214,18 @@ function removeReply(root, relPath, id, replyId, canDelete) {
   return c;
 }
 
+// Gilt fuer den ganzen Thread; ohne Feld = offen. null = nicht gefunden, false = Vorschlag.
+function setResolved(root, relPath, id, resolved) {
+  const data = load(root);
+  const c = find(data, relPath, id);
+  if (!c) return null;
+  if (c.suggestion) return false;
+  if (resolved) c.resolved = true;
+  else delete c.resolved;
+  save(root, data);
+  return c;
+}
+
 // true = geloescht, false = nicht gefunden, null = verboten
 function remove(root, relPath, id, canDelete = () => true) {
   const data = load(root);
@@ -230,4 +245,4 @@ function authorIdOf(root, relPath, id) {
   return c ? (c.author ? c.author.id : null) : undefined;
 }
 
-module.exports = { authorIdOf, listAll, movePath, ORPHANED, add, edit, reply, removeReply, remove, COMMENTS_FILE };
+module.exports = { authorIdOf, listAll, movePath, ORPHANED, add, edit, reply, removeReply, remove, setResolved, COMMENTS_FILE };

@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 // Yellow bar at the top while the server is unreachable. × shrinks it to a
 // thin strip at the very top edge (click the strip to expand again).
-// Offline = any source says so: Yjs WebSocket ('collab') or HTTP answers ('http',
-// the desktop app marks cached/local answers with X-Offline).
-const sources = { collab: false, http: false };
+// Offline = any source says so: Yjs WebSocket ('collab'), HTTP answers ('http',
+// the desktop app marks cached/local answers with X-Offline) or the browser itself ('browser').
+const sources = { collab: false, http: false, browser: false };
 let minimized = false;
 
 const el = document.createElement('div');
@@ -33,7 +33,7 @@ const textEl = el.querySelector('.offline-banner-text');
 const defaultText = textEl.textContent;
 
 function isOffline() {
-  return sources.collab || sources.http;
+  return Object.values(sources).some(Boolean);
 }
 
 function render() {
@@ -55,6 +55,27 @@ export const offlineBanner = {
 
 window.addEventListener('lide-offline', (e) => offlineBanner.set(e.detail, 'http'));
 
+// Browser-Ereignisse: 'offline' zeigt sofort; 'online' heißt nur „Netz da“, deshalb erst
+// entfernen, wenn der Server wieder antwortet (die anderen Quellen bleiben davon unberührt).
+let desktop = false;
+let attempt = 0; // ein neues Ereignis beendet ältere Versuche
+async function probe(mine) {
+  let ok = false;
+  try {
+    ok = (await fetch('/api/desktop/info', { cache: 'no-store' })).status < 500;
+  } catch {}
+  if (mine !== attempt) return;
+  if (ok) offlineBanner.set(false, 'browser');
+  else setTimeout(() => probe(mine), 3000)?.unref?.();
+}
+window.addEventListener('offline', () => {
+  attempt++;
+  // 100 % lokal (Server auf diesem Rechner, keine Desktop-App): fehlendes Netz ist egal.
+  if (!desktop && ['localhost', '127.0.0.1'].includes(globalThis.location?.hostname)) return;
+  offlineBanner.set(true, 'browser');
+});
+window.addEventListener('online', () => probe(++attempt));
+
 async function pollStale() {
   let j = null;
   try {
@@ -64,6 +85,7 @@ async function pollStale() {
     return setTimeout(pollStale, 5000)?.unref?.(); // desktop proxy briefly away: try again (unref: Node tests must not hang)
   }
   if (!j || !j.desktop) return; // web UI: no polling
+  desktop = true;
   const next = j.staleNotice || '';
   if (next !== stale) {
     stale = next;

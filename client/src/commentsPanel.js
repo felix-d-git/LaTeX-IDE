@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
+import { showMessage } from './dialogs.js';
+
 function snippetOf(text, max = 80) {
   const clean = text.replace(/\s+/g, ' ').trim();
   return clean.length > max ? clean.slice(0, max) + '…' : clean;
@@ -59,6 +61,9 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
   const btnToggle = document.getElementById('btn-comments');
   const btnClose = document.getElementById('btn-close-comments');
   const btnAdd = document.getElementById('btn-add-comment');
+  const resolvedToggle = document.getElementById('comments-resolved-toggle');
+  const resolvedCheck = document.getElementById('comments-show-resolved');
+  const resolvedLabel = document.getElementById('comments-resolved-label');
 
   const compose = document.getElementById('comment-compose');
   const composeSnippet = document.getElementById('comment-compose-snippet');
@@ -68,6 +73,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
 
   let pendingSelection = null;
   let busy = false;
+  const report = (text) => showMessage({ title: 'Kommentar', text });
 
   function isOpen() {
     return !panel.classList.contains('hidden');
@@ -89,26 +95,37 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
 
   function renderList() {
     const path = getActivePath();
-    fileLabel.textContent = path ? `– ${path.split('/').pop()}` : '';
+    fileLabel.textContent = path ? path.split('/').pop() : '';
+    fileLabel.title = path || '';
     list.innerHTML = '';
+    resolvedToggle.classList.add('hidden');
     if (!path) {
       list.innerHTML = '<div class="comments-empty">Keine Datei geöffnet.</div>';
       return;
     }
-    const items = commentsManager.getForFile(path);
+    const all = commentsManager.getForFile(path);
+    const resolvedCount = all.filter((c) => c.resolved).length;
+    resolvedToggle.classList.toggle('hidden', !resolvedCount);
+    resolvedLabel.textContent = `Erledigte anzeigen (${resolvedCount})`;
+    const items = resolvedCheck.checked ? all : all.filter((c) => !c.resolved);
     if (items.length === 0) {
-      list.innerHTML = '<div class="comments-empty">Noch keine Kommentare in dieser Datei.</div>';
+      list.innerHTML = `<div class="comments-empty">${resolvedCount ? 'Keine offenen Kommentare in dieser Datei.' : 'Noch keine Kommentare in dieser Datei.'}</div>`;
       return;
     }
     for (const c of [...items].sort((a, b) => a.from - b.from)) {
       const item = document.createElement('div');
-      item.className = 'comment-item';
+      item.className = c.resolved ? 'comment-item resolved' : 'comment-item';
       item.dataset.commentId = c.id;
 
       const quote = document.createElement('div');
       quote.className = 'comment-quote';
       quote.textContent = snippetOf(c.anchorText || '');
       item.appendChild(quote);
+
+      const gone = document.createElement('div');
+      gone.className = c.deleted ? 'comment-deleted' : 'comment-deleted hidden';
+      gone.textContent = 'Text wurde gelöscht';
+      item.appendChild(gone);
 
       item.appendChild(entryBlock(c, {
         key: 'edit:' + c.id,
@@ -138,7 +155,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
             await commentsManager.acceptSuggestion(path, c.id);
             editorMgr.refreshCommentsForPath(path, commentsManager.getForFile(path));
           } catch (err) {
-            alert(err.message);
+            report(err.message);
           } finally {
             renderList();
           }
@@ -152,7 +169,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
             await commentsManager.removeComment(path, c.id);
             editorMgr.refreshCommentsForPath(path, commentsManager.getForFile(path));
           } catch (err) {
-            alert(err.message);
+            report(err.message);
           }
           renderList();
         });
@@ -181,8 +198,28 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
       const replyBox = () => composer('', 'Antworten', (text) => run(commentsManager.addReply(path, c.id, text), replyKey), renderList, replyKey);
       item.appendChild(drafts.has(replyKey) ? replyBox() : replyBtn);
 
+      // Vorschläge werden angenommen/abgelehnt, nicht „erledigt“. Gilt für den ganzen Thread.
+      if (!c.suggestion) {
+        const done = document.createElement('button');
+        done.className = 'comment-reply-btn comment-resolve-btn';
+        done.textContent = c.resolved ? 'Wieder öffnen' : 'Erledigt';
+        done.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          done.disabled = true;
+          try {
+            await commentsManager.setResolved(path, c.id, !c.resolved);
+            editorMgr.refreshCommentsForPath(path, commentsManager.getForFile(path));
+          } catch (err) {
+            report(err.message);
+          }
+          renderList();
+        });
+        item.appendChild(done);
+      }
+
       item.addEventListener('click', () => {
         const cur = commentsManager.getForFile(path).find((x) => x.id === c.id) || c;
+        if (cur.lost) return report('Der kommentierte Text wurde gelöscht, die Stelle lässt sich nicht mehr bestimmen.');
         const len = editorMgr.view.state.doc.length;
         editorMgr.jumpToRange(Math.min(cur.from, len), Math.min(cur.to, len));
       });
@@ -190,13 +227,22 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
     }
   }
 
-  // Aenderung ausfuehren, dann neu zeichnen (Fehler per alert, wie sonst im Panel).
+  // Nur die Hinweise umschalten: Neuzeichnen würde offenen Eingabefeldern den Fokus geben.
+  function docChanged() {
+    const path = getActivePath();
+    if (!path || !isOpen()) return;
+    for (const c of commentsManager.getForFile(path)) {
+      list.querySelector(`[data-comment-id="${c.id}"] .comment-deleted`)?.classList.toggle('hidden', !c.deleted);
+    }
+  }
+
+  // Aenderung ausfuehren, dann neu zeichnen (Fehler per Dialog, wie sonst im Panel).
   async function run(promise, draftKey) {
     try {
       await promise;
       drafts.delete(draftKey);
     } catch (e) {
-      alert(e.message);
+      report(e.message);
     }
     renderList();
   }
@@ -214,7 +260,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
     meta.className = 'comment-meta';
     const who = document.createElement('span');
     const via = item.author && item.author.via === 'mcp' ? ' [über KI-Werkzeug]' : '';
-    who.textContent = `${item.author ? item.author.name : 'Unbekannt'}${via} · ${formatTime(item.createdAt)}${item.editedAt ? ' (bearbeitet)' : ''}`;
+    who.textContent = `${item.author ? item.author.name : 'Unbekannt'}${via} · ${formatTime(item.createdAt)}${item.editedAt ? (item.editedBy ? ` (bearbeitet von ${item.editedBy.name})` : ' (bearbeitet)') : ''}`;
     meta.appendChild(who);
     const body = document.createElement('div');
     body.className = 'comment-text';
@@ -262,12 +308,12 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
   function openCompose() {
     const path = getActivePath();
     if (!path) {
-      alert('Bitte zuerst eine Datei öffnen.');
+      report('Bitte zuerst eine Datei öffnen.');
       return;
     }
     const sel = editorMgr.getSelection();
     if (sel.from === sel.to) {
-      alert('Bitte zuerst Text im Editor markieren, zu dem ein Kommentar hinzugefügt werden soll.');
+      report('Bitte zuerst Text im Editor markieren, zu dem ein Kommentar hinzugefügt werden soll.');
       return;
     }
     pendingSelection = { path, from: sel.from, to: sel.to, text: sel.text, cap: commentsManager.captureRange(path, sel.from, sel.to) };
@@ -291,7 +337,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
     try {
       const r = commentsManager.resolveRange(path, cap, { from: pendingSelection.from, to: pendingSelection.to });
       if (!r) {
-        alert('Der markierte Text wurde inzwischen gelöscht.');
+        report('Der markierte Text wurde inzwischen gelöscht.');
         return;
       }
       await commentsManager.addComment(path, r.from, r.to, anchorText, text);
@@ -299,7 +345,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
       closeCompose();
       if (isOpen()) renderList();
     } catch (e) {
-      alert(e.message); // Dialog und Text bleiben erhalten
+      report(e.message); // Dialog und Text bleiben erhalten
     } finally {
       busy = false;
       btnConfirmComment.disabled = false;
@@ -309,6 +355,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
   btnToggle.addEventListener('click', toggle);
   btnClose.addEventListener('click', hide);
   btnAdd.addEventListener('click', openCompose);
+  resolvedCheck.addEventListener('change', renderList);
   btnCancelComment.addEventListener('click', closeCompose);
   btnConfirmComment.addEventListener('click', confirmCompose);
   composeText.addEventListener('keydown', (e) => {
@@ -321,5 +368,5 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
     openCompose();
   }
 
-  return { show, hide, toggle, renderList, highlightComment, isOpen, triggerAddComment };
+  return { show, hide, toggle, renderList, highlightComment, isOpen, triggerAddComment, docChanged };
 }

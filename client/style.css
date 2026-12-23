@@ -1480,3 +1480,14 @@ body.pdf-native #pdf-prev, body.pdf-native #pdf-next, body.pdf-native #pdf-page-
 .history-trash-item{ cursor: default; }
 .history-trash-name{ font-size: var(--ui-fs-xs); word-break: break-all; }
 .role-reviewer .trash-action{ display: none; }
+
+/* Schreibende Dateiaktionen (Baum, Menü): für Rollen ohne Schreibrecht ausblenden; neue Rollen hier ergänzen. */
+.role-reviewer .write-action{ display: none; }
+#comments-resolved-toggle{ display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: var(--ui-fs-xs); }
+#comments-resolved-toggle.hidden{ display: none; }
+.comment-item.resolved{ opacity: .65; }
+.comment-deleted{ font-size: 11px; font-style: italic; color: var(--ui-danger-text); margin-bottom: 4px; }
+.comment-resolve-btn{ margin-left: 6px; }
+/* Panel-Titel: Dateiname unter dem Titel statt abgeschnitten */
+#review-panel .rail-panel-header strong, #comments-panel .rail-panel-header strong{ display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+#review-file-label, #comments-file-label{ font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

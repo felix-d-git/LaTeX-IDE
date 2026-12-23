@@ -11,7 +11,7 @@ const setCommentsEffect = StateEffect.define();
 function markFor(comment) {
   const from = Math.min(comment.from, comment.to);
   const to = Math.max(comment.from, comment.to);
-  if (from === to) return null;
+  if (from === to || comment.resolved || comment.deleted) return null;
   return Decoration.mark({
     class: 'cm-comment-highlight',
     attributes: { 'data-comment-id': comment.id },
@@ -90,13 +90,14 @@ export function createCommentsManager() {
       const a = anchors.get(c.id);
       if (!a) {
         const v = verified(s, c); // comment from before anchors existed
-        if (!v) return c;
+        if (!v) return { ...c, deleted: true, lost: true }; // Text weg, kein Anker: keine Stelle
         setAnchor(relPath, v);
         return v;
       }
       const from = abs(a.f);
       const to = abs(a.t);
-      return from === null || to === null ? c : { ...c, from, to: Math.max(from, to) };
+      if (from === null || to === null) return c;
+      return { ...c, from, to: Math.max(from, to), ...(to <= from && c.anchorText && { deleted: true }) };
     });
   }
 
@@ -181,6 +182,7 @@ export function createCommentsManager() {
   const addReply = (relPath, id, text) => change(relPath, api.addReply(relPath, id, text));
   const editReply = (relPath, id, rid, text) => change(relPath, api.editReply(relPath, id, rid, text));
   const removeReply = (relPath, id, rid) => change(relPath, api.deleteReply(relPath, id, rid));
+  const setResolved = (relPath, id, resolved) => change(relPath, api.resolveComment(relPath, id, resolved));
 
-  return { loadAll, getForFile, captureRange, resolveRange, addComment, removeComment, acceptSuggestion, editComment, addReply, editReply, removeReply };
+  return { loadAll, getForFile, captureRange, resolveRange, addComment, removeComment, acceptSuggestion, editComment, addReply, editReply, removeReply, setResolved };
 }

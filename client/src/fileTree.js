@@ -172,7 +172,7 @@ function fileIcon(name) {
 function openNodeMenu(x, y, node, ctx, container) {
   const isDir = node.type === 'dir';
   const items = [];
-  if (ctx.onRename) items.push({ label: 'Rename', onClick: () => ctx.onRename(node.path, isDir, node.name) });
+  if (ctx.onRename) items.push({ write: true, label: 'Rename', onClick: () => ctx.onRename(node.path, isDir, node.name) });
   if (!isDir) {
     items.push({
       label: 'Download',
@@ -188,28 +188,29 @@ function openNodeMenu(x, y, node, ctx, container) {
     });
   }
   if (!isDir && ctx.onSetMain && node.name.toLowerCase().endsWith('.tex')) {
-    items.push({ type: 'divider' });
+    items.push({ type: 'divider', write: true });
     items.push({
+      write: true,
       label: 'Set as main document',
       checked: node.path === ctx.mainFile,
       onClick: () => ctx.onSetMain(node.path),
     });
   }
   if (ctx.onDelete) {
-    items.push({ type: 'divider' });
+    items.push({ type: 'divider', write: true });
     if (ctx.onDeleteMany && selected.size > 1 && selected.has(node.path)) {
-      items.push({ label: `Delete ${selected.size} items`, icon: 'close', onClick: () => deleteSelected(container, ctx) });
+      items.push({ write: true, label: `Delete ${selected.size} items`, icon: 'close', onClick: () => deleteSelected(container, ctx) });
     } else {
-      items.push({ label: 'Delete', icon: 'close', onClick: () => ctx.onDelete(node.path, isDir) });
+      items.push({ write: true, label: 'Delete', icon: 'close', onClick: () => ctx.onDelete(node.path, isDir) });
     }
   }
   if (ctx.onCreateFile) {
     // Bei Dateien im Elternordner anlegen.
     const dir = isDir ? node.path : node.path.split('/').slice(0, -1).join('/');
-    items.push({ type: 'divider' });
-    items.push({ label: 'New file', icon: 'note-add', onClick: () => ctx.onCreateFile(dir) });
-    items.push({ label: 'New folder', icon: 'folder-add', onClick: () => ctx.onCreateFolder(dir) });
-    if (ctx.onUploadHere) items.push({ label: 'Upload', icon: 'upload', onClick: () => ctx.onUploadHere(dir) });
+    items.push({ type: 'divider', write: true });
+    items.push({ write: true, label: 'New file', icon: 'note-add', onClick: () => ctx.onCreateFile(dir) });
+    items.push({ write: true, label: 'New folder', icon: 'folder-add', onClick: () => ctx.onCreateFolder(dir) });
+    if (ctx.onUploadHere) items.push({ write: true, label: 'Upload', icon: 'upload', onClick: () => ctx.onUploadHere(dir) });
   }
   if (items.length === 0) return;
   openDropdownAt(x, y, items, { className: 'context-menu' });

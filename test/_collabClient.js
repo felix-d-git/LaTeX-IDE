@@ -16,6 +16,7 @@ const FAKES = {
   }`,
   'y-indexeddb': 'export class IndexeddbPersistence { whenSynced = Promise.resolve(); destroy() {} }',
   './offlineBanner.js': 'export const offlineBanner = { isOffline: () => false, set() {} };',
+  './dialogs.js': 'export const showMessage = async ({ text }) => globalThis.alert(text);',
   './clipboard.js': 'export const offerText = (message, text) => globalThis.__offered.push({ message, text });',
 };
 

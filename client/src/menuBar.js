@@ -56,9 +56,9 @@ export function setupMenuBar(ctx) {
     {
       label: 'File',
       items: () => [
-        { label: 'New file…', icon: 'note-add', onClick: () => ctx.onNewFile && ctx.onNewFile() },
-        { label: 'New folder…', icon: 'folder-add', onClick: () => ctx.onNewFolder && ctx.onNewFolder() },
-        { label: 'Upload file…', icon: 'upload', onClick: () => ctx.onUploadFile && ctx.onUploadFile() },
+        { write: true, label: 'New file…', icon: 'note-add', onClick: () => ctx.onNewFile && ctx.onNewFile() },
+        { write: true, label: 'New folder…', icon: 'folder-add', onClick: () => ctx.onNewFolder && ctx.onNewFolder() },
+        { write: true, label: 'Upload file…', icon: 'upload', onClick: () => ctx.onUploadFile && ctx.onUploadFile() },
         { label: 'Make a copy', onClick: () => ctx.onMakeCopy && ctx.onMakeCopy() },
         { type: 'divider' },
         { label: 'Show version history', icon: 'history', onClick: () => ctx.onShowHistory() },
