@@ -2611,6 +2611,7 @@ async function handleUpgrade(req, socket, head) {
   };
   (readOnly() ? yjsReviewerWss : yjsWss).handleUpgrade(req, socket, head, (ws) => {
     ws.userId = userId;
+    ws.userName = auth.toPublicUser(user).username;
     ws.root = path.resolve(root);
     collab.handleConnection(ws, root, rel, url.searchParams.get('epoch'), readOnly, ownsAnchor);
   });
