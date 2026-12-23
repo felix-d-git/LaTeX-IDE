@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { publicOrigin, authApi, getProjectId } from './api.js';
 import { copyText } from './clipboard.js';
+import { askConfirm, showMessage } from './dialogs.js';
 
 // Settings tab "MCP": tokens for external AI tools (Claude, Codex, Cursor) with single rights per project.
 const DOCS_URL = 'https://github.com/felix-d-git/LaTeX-IDE/blob/master/docs/MCP.md';
@@ -176,8 +177,12 @@ export function renderMcpTab() {
           }
         });
         revoke.addEventListener('click', async () => {
-          if (!confirm(`Token „${t.name}“ widerrufen? Verbundene Tools verlieren sofort den Zugriff.`)) return;
-          await authApi.revokeMcpToken(t.id);
+          if (!(await askConfirm({ title: 'Token widerrufen', text: `Token „${t.name}“ widerrufen? Verbundene Tools verlieren sofort den Zugriff.`, okText: 'Widerrufen', danger: true }))) return;
+          try {
+            await authApi.revokeMcpToken(t.id);
+          } catch (e) {
+            return showMessage({ title: 'Nicht widerrufen', text: e.message });
+          }
           refresh();
         });
         box.append(el('strong', null, t.name), note(`erstellt ${formatDate(t.createdAt)}${t.lastUsedAt ? `, zuletzt benutzt ${formatDate(t.lastUsedAt)}` : ''}`), ed, save, revoke, state);

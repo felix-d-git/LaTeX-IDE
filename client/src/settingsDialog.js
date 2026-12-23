@@ -7,6 +7,7 @@ import { renderAiTab } from './aiPanel.js';
 import { REFERENCES_KEY, referencePrefs } from './latexCompletions.js';
 import { normalizeLtUrl, testLanguageTool } from './languageTool.js';
 import { FONT_SIZE, fontSizePx } from './fontSize.js';
+import { askConfirm, showMessage } from './dialogs.js';
 
 const APPEARANCE_KEY = 'latex-ide-appearance-v1';
 const SPELLING_KEY = 'latex-ide-spelling-v1';
@@ -348,8 +349,8 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
     try {
       serverSettings = (await api.saveSettings(patch)).settings;
     } catch (e) {
-      alert('Speichern fehlgeschlagen: ' + e.message);
       render();
+      showMessage({ title: 'Speichern fehlgeschlagen', text: e.message });
     }
   }
 
@@ -468,16 +469,16 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
     const btn = document.createElement('button');
     btn.textContent = 'Ordner ändern und Projekte verschieben';
     btn.addEventListener('click', async () => {
-      if (!confirm(`Alle lokalen Projekte nach
-${input.value}
-verschieben? Der alte Ordner bleibt danach leer. Der Zielordner muss leer oder neu sein.`)) return;
+      const dir = input.value;
+      const ok = await askConfirm({ title: 'Projekte verschieben', text: `Alle lokalen Projekte nach\n${dir}\nverschieben? Der alte Ordner bleibt danach leer. Der Zielordner muss leer oder neu sein.`, okText: 'Verschieben' });
+      if (!ok) return;
       btn.disabled = true;
       msg.textContent = 'Verschiebe…';
       const csrf = document.cookie.match(/(?:^|; )csrfToken=([^;]*)/);
       const r = await fetch('/api/desktop/local-dir', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf ? decodeURIComponent(csrf[1]) : '' },
-        body: JSON.stringify({ dir: input.value }),
+        body: JSON.stringify({ dir }),
       }).catch(() => null);
       const d = r ? await r.json().catch(() => ({})) : {};
       btn.disabled = false;

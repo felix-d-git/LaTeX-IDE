@@ -3,6 +3,7 @@
 ﻿import { adminApi, authApi } from './api.js';
 import { copyText } from './clipboard.js';
 import { createPasswordForm } from './passwordForm.js';
+import { askConfirm, showMessage } from './dialogs.js';
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -13,6 +14,29 @@ const el = (tag, cls, text) => {
 const note = (text) => el('p', 'settings-inert-note', text);
 const formatDate = (iso) => new Date(iso).toLocaleString('de-DE');
 const badge = (text, kind) => el('span', 'admin-badge' + (kind ? ' ' + kind : ''), text);
+const fail = (title, e) => showMessage({ title, text: e.message });
+
+const LIMIT_LABELS = {
+  userQuotaMb: 'Speicherkontingent pro Konto (MB, Admins ausgenommen)',
+  zipLimitMb: 'Max. Größe eines Zip-Uploads (MB)',
+  freeReserveMb: 'Freie-Speicher-Reserve des Servers (MB; darunter werden Schreib- und Compile-Vorgänge abgelehnt)',
+  commentMaxChars: 'Kommentar: max. Zeichen',
+  labelMaxChars: 'Verlauf-Bezeichnung: max. Zeichen',
+  maxLabeledEntries: 'Verlauf: max. geschützte Einträge (benannt/Wiederherstellung) pro Projekt',
+};
+
+// Server meldet „<Feldname>: …“ – angezeigt wird die Feldbeschriftung (#271).
+export const limitError = (msg) => msg.replace(/^(\w+):/, (m, k) => (Object.hasOwn(LIMIT_LABELS, k) ? `${LIMIT_LABELS[k]}:` : m));
+
+// Fehler der Release-Abfrage (GitHub) verständlich machen (#271).
+export function releaseError(msg) {
+  const status = (/GitHub HTTP (\d{3})/.exec(msg) || [])[1];
+  if (status === '403' || status === '429') return 'GitHub lässt gerade keine weiteren Abfragen zu (Abfragelimit). Bitte später erneut versuchen.';
+  if (status === '404') return 'Zu dieser Server-Version gibt es auf GitHub kein Release.';
+  if (status) return 'GitHub meldet gerade einen Fehler. Bitte später erneut versuchen.';
+  if (/fetch failed|timeout|aborted/i.test(msg)) return 'Keine Verbindung zu GitHub. Bitte später erneut versuchen.';
+  return msg;
+}
 
 // Account things (logout, password, desktop apps, delete account) -
 // separate from the editor settings, reachable from the rail and the dashboard.
@@ -80,7 +104,7 @@ export function setupProfileDialog({ currentUser, onLogout, onShowAdmin }) {
     authApi.desktopRelease().then(
       (rel) => {
         const links = [['windows', 'Windows'], ['macos', 'macOS']].filter(([os]) => rel[os]);
-        if (!links.length) return list.appendChild(note(`Für Version ${rel.version} ist noch kein Installationspaket verfügbar${rel.error ? ` (${rel.error})` : ''}.`));
+        if (!links.length) return list.appendChild(note(rel.error ? releaseError(rel.error) : `Für Version ${rel.version} ist noch kein Installationspaket verfügbar.`));
         list.appendChild(note(`Version ${rel.version}, mit der Adresse dieses Servers. Der erste Download kann etwas dauern.`));
         for (const [os, label] of links) {
           const btn = el('button', 'primary', `${label} herunterladen`);
@@ -106,7 +130,7 @@ export function setupProfileDialog({ currentUser, onLogout, onShowAdmin }) {
     const btn = el('button', 'danger', 'Konto und alle eigenen Projekte endgültig löschen');
     btn.addEventListener('click', async () => {
       msg.textContent = '';
-      if (!confirm('Konto, alle eigenen Projekte und Dateien endgültig löschen? Das lässt sich nicht rückgängig machen.')) return;
+      if (!(await askConfirm({ title: 'Konto löschen', text: 'Konto, alle eigenen Projekte und Dateien endgültig löschen? Das lässt sich nicht rückgängig machen.', okText: 'Endgültig löschen', danger: true }))) return;
       try {
         await authApi.deleteAccount(password.value);
         location.reload();
@@ -198,7 +222,7 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
         const btn = el('button', 'primary', `Jetzt auf ${u.version} aktualisieren`);
         btn.addEventListener('click', async () => {
           btn.disabled = true;
-          try { await adminApi.requestUpdate(); } catch (e) { btn.disabled = false; return alert(e.message); }
+          try { await adminApi.requestUpdate(); } catch (e) { btn.disabled = false; return fail('Update nicht angefordert', e); }
           hide();
           onUpdateRequested();
         });
@@ -228,7 +252,7 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
         if (!u.verified) {
           const ver = el('button', null, 'E-Mail bestätigen');
           ver.addEventListener('click', async () => {
-            try { await adminApi.verifyUser(u.id); } catch (e) { return alert(e.message); }
+            try { await adminApi.verifyUser(u.id); } catch (e) { return fail('Nicht bestätigt', e); }
             refresh();
           });
           row.appendChild(ver);
@@ -236,8 +260,8 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
         if (!u.isAdmin) {
           const del = el('button', 'danger', 'Löschen');
           del.addEventListener('click', async () => {
-            if (!confirm(`Konto ${u.username} (${u.email}) mit allen eigenen Projekten endgültig löschen? Das lässt sich nicht rückgängig machen.`)) return;
-            try { await adminApi.deleteUser(u.id); } catch (e) { return alert(e.message); }
+            if (!(await askConfirm({ title: 'Konto löschen', text: `Konto ${u.username} (${u.email}) mit allen eigenen Projekten endgültig löschen? Das lässt sich nicht rückgängig machen.`, okText: 'Löschen', danger: true }))) return;
+            try { await adminApi.deleteUser(u.id); } catch (e) { return fail('Konto nicht gelöscht', e); }
             refresh();
           });
           row.appendChild(del);
@@ -301,26 +325,17 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
       try {
         const smtp = { host: host.value, port: port.value, secure: secure.checked, user: user.value, from: from.value };
         if (pass.value) smtp.pass = pass.value;
-        else if (needsPass()) return alert('Host, Port oder Benutzer geändert: Bitte das SMTP-Passwort neu eingeben.');
+        else if (needsPass()) return showMessage({ title: 'SMTP-Passwort fehlt', text: 'Host, Port oder Benutzer geändert: Bitte das SMTP-Passwort neu eingeben.' });
         apply(await adminApi.saveMail({ smtp, verifyMode: mode.value }));
-        alert('Gespeichert.');
-      } catch (e) { alert(e.message); }
+        showMessage({ title: 'Gespeichert' });
+      } catch (e) { fail('Nicht gespeichert', e); }
     });
     testBtn.addEventListener('click', async () => {
-      try { alert(`Testmail gesendet an ${(await adminApi.testMail()).to}.`); } catch (e) { alert(e.message); }
+      try { showMessage({ title: 'Testmail', text: `Testmail gesendet an ${(await adminApi.testMail()).to}.` }); } catch (e) { fail('Testmail fehlgeschlagen', e); }
     });
     adminApi.getMail().then(apply).catch((e) => { status.textContent = e.message; });
     return box;
   }
-
-  const LIMIT_LABELS = {
-    userQuotaMb: 'Speicherkontingent pro Konto (MB, Admins ausgenommen)',
-    zipLimitMb: 'Max. Größe eines Zip-Uploads (MB)',
-    freeReserveMb: 'Freie-Speicher-Reserve des Servers (MB; darunter werden Schreib- und Compile-Vorgänge abgelehnt)',
-    commentMaxChars: 'Kommentar: max. Zeichen',
-    labelMaxChars: 'Verlauf-Bezeichnung: max. Zeichen',
-    maxLabeledEntries: 'Verlauf: max. geschützte Einträge (benannt/Wiederherstellung) pro Projekt',
-  };
 
   function renderLimitsSection() {
     const box = el('div');
@@ -349,8 +364,8 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
         const body = {};
         for (const [k, i] of Object.entries(inputs)) body[k] = i.value;
         apply(await adminApi.saveLimits(body));
-        alert('Gespeichert.');
-      } catch (e) { alert(e.message); }
+        showMessage({ title: 'Gespeichert' });
+      } catch (e) { showMessage({ title: 'Limits nicht gespeichert', text: limitError(e.message) }); }
     });
     adminApi.getLimits().then(apply).catch((e) => box.appendChild(note(e.message)));
     return box;
@@ -375,7 +390,7 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
       for (const e of entries) {
         const row = el('div', 'admin-row');
         const main = el('div', 'admin-row-main');
-        main.append(el('strong', null, e.event), el('span', 'admin-row-meta', [formatDate(e.t), e.ip, e.user && `Nutzer ${e.user}`, e.login, e.tool, e.path].filter(Boolean).join(' · ')));
+        main.append(el('strong', null, e.event), el('span', 'admin-row-meta', [formatDate(e.t), e.ip, e.user && `Nutzer ${e.userName || e.user}`, e.login, e.tool, e.path].filter(Boolean).join(' · ')));
         row.appendChild(main);
         list.appendChild(row);
       }
@@ -447,7 +462,7 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
         link.focus();
         await refresh();
       } catch (e) {
-        alert(e.message);
+        fail('Einladung nicht erstellt', e);
       }
     });
     refresh();

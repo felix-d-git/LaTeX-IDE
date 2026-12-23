@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { api } from './api.js';
+import { showMessage } from './dialogs.js';
 
 export function setupProjectDialog({ onOpened }) {
   const dialog = document.getElementById('open-project-dialog');
@@ -41,7 +42,7 @@ export function setupProjectDialog({ onOpened }) {
       hide();
       onOpened(result);
     } catch (e) {
-      alert('Fehler beim Öffnen: ' + e.message);
+      showMessage({ title: 'Fehler beim Öffnen', text: e.message });
     }
   }
 

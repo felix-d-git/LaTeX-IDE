@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
-import { publicOrigin, shareApi } from './api.js';
+import { publicOrigin, shareApi, getProjectId } from './api.js';
+import { askConfirm } from './dialogs.js';
 import { copyText } from './clipboard.js';
 
 const ROLE_LABEL = { editor: 'Kann bearbeiten', reviewer: 'Kann kommentieren' };
@@ -121,7 +122,9 @@ export function setupShareDialog({ currentUser, onLeft }) {
 
   async function remove(m) {
     if (m.id === currentUser.id) {
-      if (!confirm('Projekt verlassen? Du verlierst den Zugriff.')) return;
+      const pid = getProjectId();
+      const ok = await askConfirm({ title: 'Projekt verlassen', text: 'Projekt verlassen? Du verlierst den Zugriff.', okText: 'Verlassen', danger: true });
+      if (!ok || getProjectId() !== pid) return; // inzwischen anderes Projekt offen
       try {
         await shareApi.remove(m.id);
         hide();

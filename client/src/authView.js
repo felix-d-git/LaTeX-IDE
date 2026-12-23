@@ -155,6 +155,7 @@ export function setupAuthView({ onAuthenticated }) {
     if (info) body.append(note(info));
     body.append(login, password, rememberRow, submit, resendBox, linkRow('Passwort vergessen?', () => go('forgot')));
     info = '';
+    login.focus();
   }
 
   function renderRegister() {

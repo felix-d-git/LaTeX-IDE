@@ -1132,6 +1132,7 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
   width: auto; padding: 0 12px; background: var(--ui-primary); color: #fff; font-weight: 600;
 }
 #projects-empty{ padding: 24px; text-align: center; color: var(--ui-text-muted); }
+#projects-empty p{ margin: 0 0 16px; }
 
 /* ---------------------------------------------------------------
    Verlaufsansicht

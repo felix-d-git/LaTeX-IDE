@@ -4,6 +4,7 @@ import { selectAll, indentMore, indentLess } from '@codemirror/commands';
 import { yUndo as undo, yRedo as redo } from './collab.js';
 import { withPid } from './api.js';
 import { startCompletion } from '@codemirror/autocomplete';
+import { showMessage } from './dialogs.js';
 import { openDropdown, closeDropdown, isDropdownOpenFor, anyDropdownOpen } from './dropdown.js';
 import { insertAtCursor, wrapSelection, insertAtLineStart, insertLink, SNIPPETS } from './editorCommands.js';
 
@@ -13,7 +14,7 @@ const SYMBOLS = ['α', 'β', 'π', '×', '±', '≈', '°', '§', '∞', '√'];
 // (e.g. Pandoc missing) show as a message, not as a JSON page.
 async function exportAs(format) {
   const res = await fetch(withPid(`/api/export?format=${format}`));
-  if (!res.ok) return alert('Export fehlgeschlagen: ' + ((await res.json().catch(() => ({}))).error || res.status));
+  if (!res.ok) return showMessage({ title: 'Export fehlgeschlagen', text: String((await res.json().catch(() => ({}))).error || res.status) });
   const name = decodeURIComponent((res.headers.get('Content-Disposition') || '').split("''")[1] || `export.${format}`);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(await res.blob());
@@ -204,7 +205,7 @@ export function setupMenuBar(ctx) {
 function downloadPdf(ctx) {
   if (ctx.onDownloadPdf) return ctx.onDownloadPdf(); // gleiche Logik wie der PDF-Knopf (Blob + Dateiname)
   const p = ctx.getPdfPath && ctx.getPdfPath();
-  if (!p) return alert('Noch kein PDF vorhanden - zuerst kompilieren.');
+  if (!p) return showMessage({ title: 'Kein PDF', text: 'Noch kein PDF vorhanden - zuerst kompilieren.' });
   window.location.assign(withPid(`/api/pdf?path=${encodeURIComponent(p)}`));
 }
 
