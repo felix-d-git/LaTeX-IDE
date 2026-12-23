@@ -14,6 +14,7 @@ const { startServer, client, adminAndUser, rootOf } = require('./_server');
 register(
   'data:text/javascript,' +
     encodeURIComponent(`export async function load(url, c, next) {
+      if (url.endsWith('/lang/en.json')) return { format: 'module', source: 'export default {}', shortCircuit: true }; // Tests laufen auf Deutsch
       if (url.includes('/client/src/')) return next(url, { ...c, format: 'module' });
       return next(url, c);
     }`)
@@ -235,7 +236,7 @@ test('Offline-Balken: offline sofort, online erst wenn der Server antwortet', as
   const events = {};
   const banner = fakeDom().createElement();
   const textEl = { textContent: '' };
-  banner.querySelector = (s) => (s === '.offline-banner-text' ? textEl : { addEventListener() {} });
+  banner.querySelector = (s) => (s === '.offline-banner-text' ? textEl : { addEventListener() {}, setAttribute() {} });
   globalThis.document = { documentElement: { style: {} }, createElement: () => banner, getElementById: () => ({ appendChild() {} }) };
   globalThis.window = { addEventListener: (e, fn) => (events[e] = fn) };
   Object.defineProperty(globalThis, 'location', { value: { hostname: 'server.example.test' }, configurable: true });

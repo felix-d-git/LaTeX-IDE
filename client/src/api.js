@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
-import { tServer } from './i18n.js';
+import { t, tServer } from './i18n.js';
 
 function getCookie(name) {
   const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
@@ -117,7 +117,7 @@ export const api = {
     xhr.setRequestHeader('Content-Type', 'application/zip');
     if (csrf) xhr.setRequestHeader('X-CSRF-Token', csrf);
     if (onProgress) xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    xhr.onerror = () => reject(new Error('Netzwerkfehler'));
+    xhr.onerror = () => reject(new Error(t('Netzwerkfehler')));
     xhr.onload = () => {
       let data = {};
       try { data = JSON.parse(xhr.responseText); } catch { /* keine JSON-Antwort */ }

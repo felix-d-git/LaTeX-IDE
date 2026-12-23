@@ -3,8 +3,9 @@
 import { publicOrigin, shareApi, getProjectId } from './api.js';
 import { askConfirm } from './dialogs.js';
 import { copyText } from './clipboard.js';
+import { t, locale } from './i18n.js';
 
-const ROLE_LABEL = { editor: 'Kann bearbeiten', reviewer: 'Kann kommentieren', viewer: 'Nur lesen' };
+const ROLE_LABEL = { editor: t('Kann bearbeiten'), reviewer: t('Kann kommentieren'), viewer: t('Nur lesen') };
 
 // Owner adds members (by username/e-mail or share link) with a role and can
 // change or remove them; a member can leave.
@@ -59,7 +60,7 @@ export function setupShareDialog({ currentUser, onLeft }) {
       const el = document.createElement('div');
       el.className = 'share-link';
       const name = document.createElement('span');
-      name.textContent = `Link: ${label}`;
+      name.textContent = t`Link: ${label}`;
       el.append(name);
       const link = links[role];
       if (link) {
@@ -67,25 +68,25 @@ export function setupShareDialog({ currentUser, onLeft }) {
         const input = document.createElement('input');
         input.readOnly = true;
         const url = freshLinks[role] && `${publicOrigin()}/?join=${freshLinks[role]}`;
-        input.value = url || 'Link nur bei Erstellung sichtbar – zum neuen Link deaktivieren und neu erstellen';
-        const tip = [link.maxUses && `${link.uses} von ${link.maxUses} Beitritten genutzt`, link.expiresAt && `gültig bis ${new Date(link.expiresAt).toLocaleString()}`].filter(Boolean).join(', ');
+        input.value = url || t('Link nur bei Erstellung sichtbar – zum neuen Link deaktivieren und neu erstellen');
+        const tip = [link.maxUses && t`${link.uses} von ${link.maxUses} Beitritten genutzt`, link.expiresAt && t`gültig bis ${new Date(link.expiresAt).toLocaleString(locale)}`].filter(Boolean).join(', ');
         if (tip) input.title = tip;
         input.addEventListener('focus', () => input.select());
         el.append(input);
-        if (url) el.append(button('Kopieren', () => copyText(url)));
-        el.append(button('Deaktivieren', () => { delete freshLinks[role]; run(() => shareApi.revokeLink(role)); }));
+        if (url) el.append(button(t('Kopieren'), () => copyText(url)));
+        el.append(button(t('Deaktivieren'), () => { delete freshLinks[role]; run(() => shareApi.revokeLink(role)); }));
       } else {
         const max = document.createElement('input');
         max.type = 'number';
         max.min = '0';
-        max.placeholder = 'max. Beitritte (leer = ∞)';
+        max.placeholder = t('max. Beitritte (leer = ∞)');
         max.className = 'share-link-max';
         const days = document.createElement('input');
         days.type = 'number';
         days.min = '0';
-        days.placeholder = 'Ablauf in Tagen (leer = 30)';
+        days.placeholder = t('Ablauf in Tagen (leer = 30)');
         days.className = 'share-link-max';
-        el.append(max, days, button('Link erstellen', () => run(async () => {
+        el.append(max, days, button(t('Link erstellen'), () => run(async () => {
           const info = await shareApi.createLink(role, max.value, days.value);
           if (info.newLink) freshLinks[info.newLink.role] = info.newLink.token;
           return info;
@@ -100,13 +101,13 @@ export function setupShareDialog({ currentUser, onLeft }) {
     linksEl.classList.toggle('hidden', !info.canManage);
     if (info.canManage) renderLinks(info.links || {});
     list.innerHTML = '';
-    const label = (u) => `${u.username}${u.id === currentUser.id ? ' (du)' : ''}`;
-    if (info.owner) list.append(row(label(info.owner), 'Eigentümer'));
+    const label = (u) => u.id === currentUser.id ? t`${u.username} (du)` : u.username;
+    if (info.owner) list.append(row(label(info.owner), t('Eigentümer')));
     for (const m of info.members) {
       if (info.canManage) {
-        list.append(row(label(m), '', roleControl(m), button('Entfernen', () => remove(m))));
+        list.append(row(label(m), '', roleControl(m), button(t('Entfernen'), () => remove(m))));
       } else {
-        list.append(row(label(m), ROLE_LABEL[m.role] || m.role, m.id === currentUser.id ? button('Verlassen', () => remove(m)) : null));
+        list.append(row(label(m), ROLE_LABEL[m.role] || m.role, m.id === currentUser.id ? button(t('Verlassen'), () => remove(m)) : null));
       }
     }
   }
@@ -123,7 +124,7 @@ export function setupShareDialog({ currentUser, onLeft }) {
   async function remove(m) {
     if (m.id === currentUser.id) {
       const pid = getProjectId();
-      const ok = await askConfirm({ title: 'Projekt verlassen', text: 'Projekt verlassen? Du verlierst den Zugriff.', okText: 'Verlassen', danger: true });
+      const ok = await askConfirm({ title: t('Projekt verlassen'), text: t('Projekt verlassen? Du verlierst den Zugriff.'), okText: t('Verlassen'), danger: true });
       if (!ok || getProjectId() !== pid) return; // inzwischen anderes Projekt offen
       try {
         await shareApi.remove(m.id);

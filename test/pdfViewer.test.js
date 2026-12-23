@@ -43,6 +43,7 @@ register(
     }
     // package.json sagt "commonjs", der Client-Code ist aber ESM (sonst bündelt ihn esbuild)
     export async function load(url, c, next) {
+      if (url.endsWith('/lang/en.json')) return { format: 'module', source: 'export default {}', shortCircuit: true }; // Tests laufen auf Deutsch
       if (url.includes('/client/src/')) return next(url, { ...c, format: 'module' });
       return next(url, c);
     }`)

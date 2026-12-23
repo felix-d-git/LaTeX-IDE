@@ -4,6 +4,8 @@
 // thin strip at the very top edge (click the strip to expand again).
 // Offline = any source says so: Yjs WebSocket ('collab'), HTTP answers ('http',
 // the desktop app marks cached/local answers with X-Offline) or the browser itself ('browser').
+import { t, tServer } from './i18n.js';
+
 const sources = { collab: false, http: false, browser: false };
 let minimized = false;
 
@@ -11,12 +13,13 @@ const el = document.createElement('div');
 el.id = 'offline-banner';
 el.className = 'hidden';
 el.setAttribute('role', 'status');
-el.innerHTML =
-  '<span class="offline-banner-text">Offline – du arbeitest mit der lokalen Kopie. Änderungen werden beim Wiederverbinden zusammengeführt; Konflikte erscheinen im Review.</span>' +
-  '<button class="offline-banner-close" title="Verkleinern" aria-label="Hinweis verkleinern">×</button>';
+el.innerHTML = '<span class="offline-banner-text"></span><button class="offline-banner-close">×</button>';
+const closeBtn = el.querySelector('.offline-banner-close');
+closeBtn.title = t('Verkleinern');
+closeBtn.setAttribute('aria-label', t('Hinweis verkleinern'));
 (document.getElementById?.('banners') || document.body).appendChild(el);
 
-el.querySelector('.offline-banner-close').addEventListener('click', (e) => {
+closeBtn.addEventListener('click', (e) => {
   e.stopPropagation();
   minimized = true;
   render();
@@ -30,17 +33,17 @@ el.addEventListener('click', () => {
 // Desktop app: "might be outdated" hint (no connection at start), text comes from /api/desktop/info (#212).
 let stale = '';
 const textEl = el.querySelector('.offline-banner-text');
-const defaultText = textEl.textContent;
+const defaultText = t('Offline – du arbeitest mit der lokalen Kopie. Änderungen werden beim Wiederverbinden zusammengeführt; Konflikte erscheinen im Review.');
 
 function isOffline() {
   return Object.values(sources).some(Boolean);
 }
 
 function render() {
-  textEl.textContent = stale || defaultText;
+  textEl.textContent = stale ? tServer(stale) : defaultText;
   el.classList.toggle('hidden', !isOffline() && !stale);
   el.classList.toggle('minimized', minimized);
-  el.title = minimized ? 'Offline – klicken zum Aufklappen' : '';
+  el.title = minimized ? t('Offline – klicken zum Aufklappen') : '';
 }
 
 export const offlineBanner = {

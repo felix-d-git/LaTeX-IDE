@@ -4,6 +4,7 @@
 import { copyText } from './clipboard.js';
 import { createPasswordForm } from './passwordForm.js';
 import { askConfirm, showMessage } from './dialogs.js';
+import { t, tServer, locale } from './i18n.js';
 
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -12,30 +13,34 @@ const el = (tag, cls, text) => {
   return e;
 };
 const note = (text) => el('p', 'settings-inert-note', text);
-const formatDate = (iso) => new Date(iso).toLocaleString('de-DE');
+const formatDate = (iso) => new Date(iso).toLocaleString(locale);
 const badge = (text, kind) => el('span', 'admin-badge' + (kind ? ' ' + kind : ''), text);
 const fail = (title, e) => showMessage({ title, text: e.message });
 
 const LIMIT_LABELS = {
-  userQuotaMb: 'Speicherkontingent pro Konto (MB, Admins ausgenommen)',
-  zipLimitMb: 'Max. Größe eines Zip-Uploads (MB)',
-  freeReserveMb: 'Freie-Speicher-Reserve des Servers (MB; darunter werden Schreib- und Compile-Vorgänge abgelehnt)',
-  commentMaxChars: 'Kommentar: max. Zeichen',
-  labelMaxChars: 'Verlauf-Bezeichnung: max. Zeichen',
-  maxLabeledEntries: 'Verlauf: max. geschützte Einträge (benannt/Wiederherstellung) pro Projekt',
+  userQuotaMb: t('Speicherkontingent pro Konto (MB, Admins ausgenommen)'),
+  zipLimitMb: t('Max. Größe eines Zip-Uploads (MB)'),
+  freeReserveMb: t('Freie-Speicher-Reserve des Servers (MB; darunter werden Schreib- und Compile-Vorgänge abgelehnt)'),
+  commentMaxChars: t('Kommentar: max. Zeichen'),
+  labelMaxChars: t('Verlauf-Bezeichnung: max. Zeichen'),
+  maxLabeledEntries: t('Verlauf: max. geschützte Einträge (benannt/Wiederherstellung) pro Projekt'),
 };
 
 // Server meldet „<Feldname>: …“ – angezeigt wird die Feldbeschriftung (#271).
-export const limitError = (msg) => msg.replace(/^(\w+):/, (m, k) => (Object.hasOwn(LIMIT_LABELS, k) ? `${LIMIT_LABELS[k]}:` : m));
+// msg = unübersetzter Servertext; erst den Feldnamen erkennen, dann übersetzen.
+export const limitError = (msg) => {
+  const key = (/^(\w+):/.exec(msg) || [])[1];
+  return Object.hasOwn(LIMIT_LABELS, key) ? `${LIMIT_LABELS[key]}:${tServer(msg).replace(/^\w+:/, '')}` : tServer(msg);
+};
 
 // Fehler der Release-Abfrage (GitHub) verständlich machen (#271).
 export function releaseError(msg) {
   const status = (/GitHub HTTP (\d{3})/.exec(msg) || [])[1];
-  if (status === '403' || status === '429') return 'GitHub lässt gerade keine weiteren Abfragen zu (Abfragelimit). Bitte später erneut versuchen.';
-  if (status === '404') return 'Zu dieser Server-Version gibt es auf GitHub kein Release.';
-  if (status) return 'GitHub meldet gerade einen Fehler. Bitte später erneut versuchen.';
-  if (/fetch failed|timeout|aborted/i.test(msg)) return 'Keine Verbindung zu GitHub. Bitte später erneut versuchen.';
-  return msg;
+  if (status === '403' || status === '429') return t('GitHub lässt gerade keine weiteren Abfragen zu (Abfragelimit). Bitte später erneut versuchen.');
+  if (status === '404') return t('Zu dieser Server-Version gibt es auf GitHub kein Release.');
+  if (status) return t('GitHub meldet gerade einen Fehler. Bitte später erneut versuchen.');
+  if (/fetch failed|timeout|aborted/i.test(msg)) return t('Keine Verbindung zu GitHub. Bitte später erneut versuchen.');
+  return tServer(msg);
 }
 
 // Account things (logout, password, desktop apps, delete account) -
@@ -57,9 +62,9 @@ export function setupProfileDialog({ currentUser, onLogout, onShowAdmin }) {
     const form = createPasswordForm({
       inputClass: 'settings-pw-input',
       noteClass: 'settings-inert-note',
-      onChanged: (msg) => (msg.textContent = 'Passwort geändert. Alle anderen Sitzungen wurden abgemeldet.'),
+      onChanged: (msg) => (msg.textContent = t('Passwort geändert. Alle anderen Sitzungen wurden abgemeldet.')),
     });
-    box.append(el('h4', null, 'Passwort ändern'), ...form.nodes);
+    box.append(el('h4', null, t('Passwort ändern')), ...form.nodes);
     return box;
   }
 
@@ -67,18 +72,18 @@ export function setupProfileDialog({ currentUser, onLogout, onShowAdmin }) {
   function renderDesktopSection() {
     const box = el('div');
     const list = el('div');
-    box.append(el('h4', null, 'Verbundene Desktop-Apps'), list);
+    box.append(el('h4', null, t('Verbundene Desktop-Apps')), list);
     async function refresh() {
       list.innerHTML = '';
       try {
         const { tokens } = await authApi.listDesktopTokens();
-        if (!tokens.length) return list.appendChild(note('Keine Desktop-App verbunden.'));
-        for (const t of tokens) {
+        if (!tokens.length) return list.appendChild(note(t('Keine Desktop-App verbunden.')));
+        for (const tk of tokens) {
           const row = el('div', 'invite-row');
-          const status = el('span', 'invite-status', `${t.label} – verbunden ${formatDate(t.createdAt)}${t.lastUsedAt ? `, zuletzt aktiv ${formatDate(t.lastUsedAt)}` : ''}`);
-          const revoke = el('button', 'danger', 'Trennen');
+          const status = el('span', 'invite-status', tk.lastUsedAt ? t`${tk.label} – verbunden ${formatDate(tk.createdAt)}, zuletzt aktiv ${formatDate(tk.lastUsedAt)}` : t`${tk.label} – verbunden ${formatDate(tk.createdAt)}`);
+          const revoke = el('button', 'danger', t('Trennen'));
           revoke.addEventListener('click', async () => {
-            await authApi.revokeDesktopToken(t.id);
+            await authApi.revokeDesktopToken(tk.id);
             refresh();
           });
           row.append(status, revoke);
@@ -98,16 +103,16 @@ export function setupProfileDialog({ currentUser, onLogout, onShowAdmin }) {
     const list = el('div');
     // Gleiche Version wie dieser Server, also gilt sein Quellcode-Link auch für die Installer.
     const link = (text, href) => Object.assign(el('a', null, text), { href, target: '_blank', rel: 'noopener' });
-    const legal = note('Freie Software (AGPL-3.0-only) · ');
-    legal.append(link('Quellcode', '/source'), ' · ', link('Lizenzen', '/licenses'));
-    box.append(el('h4', null, 'Desktop-App herunterladen'), list, legal);
+    const legal = note(t('Freie Software (AGPL-3.0-only) · '));
+    legal.append(link(t('Quellcode'), '/source'), ' · ', link(t('Lizenzen'), '/licenses'));
+    box.append(el('h4', null, t('Desktop-App herunterladen')), list, legal);
     authApi.desktopRelease().then(
       (rel) => {
         const links = [['windows', 'Windows'], ['macos', 'macOS']].filter(([os]) => rel[os]);
-        if (!links.length) return list.appendChild(note(rel.error ? releaseError(rel.error) : `Für Version ${rel.version} ist noch kein Installationspaket verfügbar.`));
-        list.appendChild(note(`Version ${rel.version}, mit der Adresse dieses Servers. Der erste Download kann etwas dauern.`));
+        if (!links.length) return list.appendChild(note(rel.error ? releaseError(rel.error) : t`Für Version ${rel.version} ist noch kein Installationspaket verfügbar.`));
+        list.appendChild(note(t`Version ${rel.version}, mit der Adresse dieses Servers. Der erste Download kann etwas dauern.`));
         for (const [os, label] of links) {
-          const btn = el('button', 'primary', `${label} herunterladen`);
+          const btn = el('button', 'primary', t`${label} herunterladen`);
           btn.addEventListener('click', () => (location.href = `/api/desktop/download/${os}`));
           list.appendChild(btn);
         }
@@ -120,17 +125,17 @@ export function setupProfileDialog({ currentUser, onLogout, onShowAdmin }) {
   // Deletes the account plus every project in the user's own folder (server side).
   function renderDeleteSection() {
     const box = el('div');
-    box.appendChild(el('h4', null, 'Konto löschen'));
+    box.appendChild(el('h4', null, t('Konto löschen')));
     if (currentUser.isAdmin) {
-      box.appendChild(note('Das Admin-Konto kann nicht gelöscht werden (es besitzt die Hauptprojekte).'));
+      box.appendChild(note(t('Das Admin-Konto kann nicht gelöscht werden (es besitzt die Hauptprojekte).')));
       return box;
     }
-    const password = pw('Passwort zur Bestätigung', 'current-password');
+    const password = pw(t('Passwort zur Bestätigung'), 'current-password');
     const msg = note('');
-    const btn = el('button', 'danger', 'Konto und alle eigenen Projekte endgültig löschen');
+    const btn = el('button', 'danger', t('Konto und alle eigenen Projekte endgültig löschen'));
     btn.addEventListener('click', async () => {
       msg.textContent = '';
-      if (!(await askConfirm({ title: 'Konto löschen', text: 'Konto, alle eigenen Projekte und Dateien endgültig löschen? Das lässt sich nicht rückgängig machen.', okText: 'Endgültig löschen', danger: true }))) return;
+      if (!(await askConfirm({ title: t('Konto löschen'), text: t('Konto, alle eigenen Projekte und Dateien endgültig löschen? Das lässt sich nicht rückgängig machen.'), okText: t('Endgültig löschen'), danger: true }))) return;
       try {
         await authApi.deleteAccount(password.value);
         location.reload();
@@ -138,25 +143,25 @@ export function setupProfileDialog({ currentUser, onLogout, onShowAdmin }) {
         msg.textContent = e.message;
       }
     });
-    box.append(note('Löscht dein Konto und alle Projekte, die dir gehören. Für dich freigegebene Projekte anderer bleiben erhalten.'), password, btn, msg);
+    box.append(note(t('Löscht dein Konto und alle Projekte, die dir gehören. Für dich freigegebene Projekte anderer bleiben erhalten.')), password, btn, msg);
     return box;
   }
 
   function render() {
     body.innerHTML = '';
     // 100 % lokal: kein Konto, also nichts zum Abmelden/Einladen/Löschen.
-    if (currentUser.localMode) return body.append(el('p', null, 'Lokaler Modus: nur dieser Rechner, ohne Anmeldung.'));
-    body.appendChild(el('p', null, `Angemeldet als ${currentUser.username} (${currentUser.email})${currentUser.isAdmin ? ' – Admin' : ''}.`));
-    const logoutBtn = el('button', 'danger', 'Abmelden');
+    if (currentUser.localMode) return body.append(el('p', null, t('Lokaler Modus: nur dieser Rechner, ohne Anmeldung.')));
+    body.appendChild(el('p', null, currentUser.isAdmin ? t`Angemeldet als ${currentUser.username} (${currentUser.email}) – Admin.` : t`Angemeldet als ${currentUser.username} (${currentUser.email}).`));
+    const logoutBtn = el('button', 'danger', t('Abmelden'));
     logoutBtn.addEventListener('click', () => onLogout && onLogout());
     body.appendChild(logoutBtn);
     body.appendChild(renderPasswordSection());
     body.appendChild(renderDownloadSection());
     body.appendChild(renderDesktopSection());
     if (currentUser.isAdmin) {
-      const adminBtn = el('button', null, 'Server-Verwaltung (Nutzer, Einladungen, Update) …');
+      const adminBtn = el('button', null, t('Server-Verwaltung (Nutzer, Einladungen, Update) …'));
       adminBtn.addEventListener('click', () => { hide(); onShowAdmin(); });
-      body.append(el('h4', null, 'Verwaltung'), adminBtn);
+      body.append(el('h4', null, t('Verwaltung')), adminBtn);
     }
     body.appendChild(renderDeleteSection());
   }
@@ -177,57 +182,57 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
   const modal = document.getElementById('admin-dialog');
   const body = document.getElementById('admin-body');
   const MODES = {
-    off: 'aus – keine Prüfung',
-    notify: 'nur Hinweis – Installation per scripts/server-update.sh auf dem Server',
-    button: 'per Button – Cron auf dem Server führt die Anforderung innerhalb einer Minute aus',
-    auto: 'automatisch – Cron installiert nachts (mit Backup)',
+    off: t('aus – keine Prüfung'),
+    notify: t('nur Hinweis – Installation per scripts/server-update.sh auf dem Server'),
+    button: t('per Button – Cron auf dem Server führt die Anforderung innerhalb einer Minute aus'),
+    auto: t('automatisch – Cron installiert nachts (mit Backup)'),
   };
-  const STATES = { running: 'läuft', done: 'fertig', failed: 'fehlgeschlagen' };
+  const STATES = { running: t('läuft'), done: t('fertig'), failed: t('fehlgeschlagen') };
 
   function renderUpdateSection() {
     const box = el('div');
-    box.appendChild(el('h4', null, 'Server-Version'));
-    const info = note('Lade …');
+    box.appendChild(el('h4', null, t('Server-Version')));
+    const info = note(t('Lade …'));
     box.appendChild(info);
     adminApi.updateStatus().then((u) => {
       info.remove();
       const ver = (x) => String(x || '').replace(/^v/, '');
-      const latest = u.error ? `nicht abrufbar (${u.error})` : u.version ? `${u.version}${u.available ? ' – Update verfügbar' : ' – aktuell'}` : '–';
+      const latest = u.error ? t`nicht abrufbar (${tServer(u.error)})` : u.version ? u.available ? t`${u.version} – Update verfügbar` : t`${u.version} – aktuell` : '–';
       const dl = el('dl', 'admin-facts');
       const win = u.installKind === 'windows';
-      for (const [k, v] of [['Installiert', u.current], ['Neueste', latest], ['Update-Modus', win ? 'Windows-Installation – Update per neuem Setup' : `${u.mode}: ${MODES[u.mode] || ''}`]]) dl.append(el('dt', null, k), el('dd', null, v));
+      for (const [k, v] of [[t('Installiert'), u.current], [t('Neueste'), latest], [t('Update-Modus'), win ? t('Windows-Installation – Update per neuem Setup') : `${u.mode}: ${MODES[u.mode] || ''}`]]) dl.append(el('dt', null, k), el('dd', null, v));
       if (win && u.setupUrl && u.available) {
         const dd = el('dd');
-        dd.appendChild(Object.assign(el('a', null, 'LatexIDE-Setup.exe herunterladen'), { href: u.setupUrl, rel: 'noopener' }));
-        dl.append(el('dt', null, 'Update'), dd);
+        dd.appendChild(Object.assign(el('a', null, t('LatexIDE-Setup.exe herunterladen')), { href: u.setupUrl, rel: 'noopener' }));
+        dl.append(el('dt', null, t('Update')), dd);
       }
       if (u.url) {
-        const a = Object.assign(el('a', null, 'Release-Notizen'), { href: u.url, target: '_blank', rel: 'noopener' });
+        const a = Object.assign(el('a', null, t('Release-Notizen')), { href: u.url, target: '_blank', rel: 'noopener' });
         const dd = el('dd');
         dd.appendChild(a);
         dl.append(el('dt'), dd);
       }
       const st = u.status;
-      if (st) dl.append(el('dt', null, 'Letzter Lauf'), el('dd', null, `${STATES[st.state] || st.state}${st.to ? ` (${ver(st.from) || '?'} → ${ver(st.to)})` : ''}, ${formatDate(st.at)}`));
+      if (st) dl.append(el('dt', null, t('Letzter Lauf')), el('dd', null, `${STATES[st.state] || st.state}${st.to ? ` (${ver(st.from) || '?'} → ${ver(st.to)})` : ''}, ${formatDate(st.at)}`));
       box.appendChild(dl);
       if (st && st.log) {
         const log = el('details');
-        log.append(el('summary', null, 'Protokoll des letzten Laufs'), el('pre', 'admin-log', st.log));
+        log.append(el('summary', null, t('Protokoll des letzten Laufs')), el('pre', 'admin-log', st.log));
         box.appendChild(log);
       }
       // Changing the mode means changing the host cron line, so it stays in the server .env.
-      if (!win) box.appendChild(note('Modus ändern: UPDATE_MODE in der .env des Servers setzen und die passende Cron-Zeile aus scripts/server-update.sh eintragen, dann Container neu starten.'));
+      if (!win) box.appendChild(note(t('Modus ändern: UPDATE_MODE in der .env des Servers setzen und die passende Cron-Zeile aus scripts/server-update.sh eintragen, dann Container neu starten.')));
       const busy = u.requested || (st && st.state === 'running');
       if (u.mode === 'button' && !win && u.available && !busy) {
-        const btn = el('button', 'primary', `Jetzt auf ${u.version} aktualisieren`);
+        const btn = el('button', 'primary', t`Jetzt auf ${u.version} aktualisieren`);
         btn.addEventListener('click', async () => {
           btn.disabled = true;
-          try { await adminApi.requestUpdate(); } catch (e) { btn.disabled = false; return fail('Update nicht angefordert', e); }
+          try { await adminApi.requestUpdate(); } catch (e) { btn.disabled = false; return fail(t('Update nicht angefordert'), e); }
           hide();
           onUpdateRequested();
         });
         box.appendChild(btn);
-      } else if (busy) box.appendChild(note('Update läuft bzw. ist angefordert – Fortschritt im Banner oben.'));
+      } else if (busy) box.appendChild(note(t('Update läuft bzw. ist angefordert – Fortschritt im Banner oben.')));
     }).catch((e) => { info.textContent = e.message; });
     return box;
   }
@@ -236,7 +241,7 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
     const box = el('div');
     const list = el('div');
     list.id = 'admin-user-list';
-    box.append(el('h4', null, 'Konten'), list);
+    box.append(el('h4', null, t('Konten')), list);
     async function refresh() {
       const { users } = await adminApi.listUsers();
       list.innerHTML = '';
@@ -244,24 +249,24 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
       for (const u of users) {
         const row = el('div', 'admin-row');
         const name = el('strong', null, u.username);
-        if (u.isAdmin) name.appendChild(badge('Admin', 'ok'));
-        if (!u.verified) name.appendChild(badge('E-Mail unbestätigt', 'warn'));
+        if (u.isAdmin) name.appendChild(badge(t('Admin'), 'ok'));
+        if (!u.verified) name.appendChild(badge(t('E-Mail unbestätigt'), 'warn'));
         const main = el('div', 'admin-row-main');
-        main.append(name, el('span', 'admin-row-meta', `${u.email} · seit ${formatDate(u.createdAt)}`));
+        main.append(name, el('span', 'admin-row-meta', t`${u.email} · seit ${formatDate(u.createdAt)}`));
         row.appendChild(main);
         if (!u.verified) {
-          const ver = el('button', null, 'E-Mail bestätigen');
+          const ver = el('button', null, t('E-Mail bestätigen'));
           ver.addEventListener('click', async () => {
-            try { await adminApi.verifyUser(u.id); } catch (e) { return fail('Nicht bestätigt', e); }
+            try { await adminApi.verifyUser(u.id); } catch (e) { return fail(t('Nicht bestätigt'), e); }
             refresh();
           });
           row.appendChild(ver);
         }
         if (!u.isAdmin) {
-          const del = el('button', 'danger', 'Löschen');
+          const del = el('button', 'danger', t('Löschen'));
           del.addEventListener('click', async () => {
-            if (!(await askConfirm({ title: 'Konto löschen', text: `Konto ${u.username} (${u.email}) mit allen eigenen Projekten endgültig löschen? Das lässt sich nicht rückgängig machen.`, okText: 'Löschen', danger: true }))) return;
-            try { await adminApi.deleteUser(u.id); } catch (e) { return fail('Konto nicht gelöscht', e); }
+            if (!(await askConfirm({ title: t('Konto löschen'), text: t`Konto ${u.username} (${u.email}) mit allen eigenen Projekten endgültig löschen? Das lässt sich nicht rückgängig machen.`, okText: t('Löschen'), danger: true }))) return;
+            try { await adminApi.deleteUser(u.id); } catch (e) { return fail(t('Konto nicht gelöscht'), e); }
             refresh();
           });
           row.appendChild(del);
@@ -277,7 +282,7 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
     const box = el('div');
     const status = note('');
     const form = el('div', 'admin-form');
-    box.append(el('h4', null, 'SMTP-Server'), status, form);
+    box.append(el('h4', null, t('SMTP-Server')), status, form);
     const field = (label, type = 'text', cls = '') => {
       const i = el('input');
       i.type = type;
@@ -287,25 +292,25 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
       form.appendChild(l);
       return i;
     };
-    const host = field('Server (Host)');
-    const port = field('Port', 'number');
-    const user = field('Benutzer');
-    const pass = field('Passwort', 'password');
-    const from = field('Absender', 'text', 'wide');
-    const secure = field('SSL/TLS von Anfang an (Port 465; sonst setzt Port 587 STARTTLS voraus)', 'checkbox', 'wide');
+    const host = field(t('Server (Host)'));
+    const port = field(t('Port'), 'number');
+    const user = field(t('Benutzer'));
+    const pass = field(t('Passwort'), 'password');
+    const from = field(t('Absender'), 'text', 'wide');
+    const secure = field(t('SSL/TLS von Anfang an (Port 465; sonst setzt Port 587 STARTTLS voraus)'), 'checkbox', 'wide');
     const mode = el('select');
-    for (const [v, t] of [['mail', 'per Mail (Bestätigungslink)'], ['admin', 'Admin bestätigt manuell'], ['auto', 'automatisch bei Einladung']]) {
-      const o = el('option', null, t);
+    for (const [v, text] of [['mail', t('per Mail (Bestätigungslink)')], ['admin', t('Admin bestätigt manuell')], ['auto', t('automatisch bei Einladung')]]) {
+      const o = el('option', null, text);
       o.value = v;
       mode.appendChild(o);
     }
     const ml = el('label', 'settings-field');
-    ml.append('Bestätigung neuer Konten', mode);
-    const saveBtn = el('button', 'primary', 'Speichern');
-    const testBtn = el('button', null, 'Testmail an mich senden');
+    ml.append(t('Bestätigung neuer Konten'), mode);
+    const saveBtn = el('button', 'primary', t('Speichern'));
+    const testBtn = el('button', null, t('Testmail an mich senden'));
     const actions = el('div', 'admin-actions');
     actions.append(saveBtn, testBtn);
-    box.append(el('h4', null, 'Kontobestätigung'), ml, actions);
+    box.append(el('h4', null, t('Kontobestätigung')), ml, actions);
     let loaded = null;
     // Stored password is only reused for the same host/port/user (#169).
     const needsPass = () => !!(loaded && loaded.smtp.passwordSet && host.value.trim() && (host.value.trim() !== loaded.smtp.host || (Number(port.value) || 587) !== (Number(loaded.smtp.port) || 587) || user.value.trim() !== loaded.smtp.user));
@@ -315,23 +320,23 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
       loaded = st;
       host.value = st.smtp.host; port.value = st.smtp.port; secure.checked = st.smtp.secure;
       user.value = st.smtp.user; from.value = st.smtp.from; pass.value = '';
-      pass.placeholder = st.smtp.passwordSet ? '(gesetzt – leer lassen zum Beibehalten; bei neuem Host/Port/Benutzer Pflicht)' : '';
+      pass.placeholder = st.smtp.passwordSet ? t('(gesetzt – leer lassen zum Beibehalten; bei neuem Host/Port/Benutzer Pflicht)') : '';
       syncPass();
       mode.value = st.verifyMode;
       mode.querySelector('option[value="mail"]').disabled = !st.smtpConfigured;
-      status.textContent = { ui: 'SMTP aus diesen Einstellungen.', env: 'SMTP aus der Server-.env (Host leeren/ausfüllen überschreibt).', none: 'Kein SMTP – Mails landen nur im mail-outbox.log; „per Mail“ nicht wählbar.' }[st.smtp.source];
+      status.textContent = { ui: t('SMTP aus diesen Einstellungen.'), env: t('SMTP aus der Server-.env (Host leeren/ausfüllen überschreibt).'), none: t('Kein SMTP – Mails landen nur im mail-outbox.log; „per Mail“ nicht wählbar.') }[st.smtp.source];
     };
     saveBtn.addEventListener('click', async () => {
       try {
         const smtp = { host: host.value, port: port.value, secure: secure.checked, user: user.value, from: from.value };
         if (pass.value) smtp.pass = pass.value;
-        else if (needsPass()) return showMessage({ title: 'SMTP-Passwort fehlt', text: 'Host, Port oder Benutzer geändert: Bitte das SMTP-Passwort neu eingeben.' });
+        else if (needsPass()) return showMessage({ title: t('SMTP-Passwort fehlt'), text: t('Host, Port oder Benutzer geändert: Bitte das SMTP-Passwort neu eingeben.') });
         apply(await adminApi.saveMail({ smtp, verifyMode: mode.value }));
-        showMessage({ title: 'Gespeichert' });
-      } catch (e) { fail('Nicht gespeichert', e); }
+        showMessage({ title: t('Gespeichert') });
+      } catch (e) { fail(t('Nicht gespeichert'), e); }
     });
     testBtn.addEventListener('click', async () => {
-      try { showMessage({ title: 'Testmail', text: `Testmail gesendet an ${(await adminApi.testMail()).to}.` }); } catch (e) { fail('Testmail fehlgeschlagen', e); }
+      try { showMessage({ title: t('Testmail'), text: t`Testmail gesendet an ${(await adminApi.testMail()).to}.` }); } catch (e) { fail(t('Testmail fehlgeschlagen'), e); }
     });
     adminApi.getMail().then(apply).catch((e) => { status.textContent = e.message; });
     return box;
@@ -340,7 +345,7 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
   function renderLimitsSection() {
     const box = el('div');
     const form = el('div', 'admin-form');
-    box.append(el('h4', null, 'Limits'), note('Werte wirken sofort ohne Neustart. Vorgabe = Wert aus der Server-.env bzw. eingebauter Standard.'), form);
+    box.append(el('h4', null, t('Limits')), note(t('Werte wirken sofort ohne Neustart. Vorgabe = Wert aus der Server-.env bzw. eingebauter Standard.')), form);
     const inputs = {};
     for (const [key, text] of Object.entries(LIMIT_LABELS)) {
       const i = el('input');
@@ -352,20 +357,20 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
       l.append(text, i);
       form.appendChild(l);
     }
-    const saveBtn = el('button', 'primary', 'Speichern');
+    const saveBtn = el('button', 'primary', t('Speichern'));
     const actions = el('div', 'admin-actions');
     actions.appendChild(saveBtn);
     box.appendChild(actions);
     const apply = ({ limits }) => {
-      for (const [k, i] of Object.entries(inputs)) { i.value = limits[k].value; i.max = limits[k].max; i.title = `Vorgabe: ${limits[k].default}`; }
+      for (const [k, i] of Object.entries(inputs)) { i.value = limits[k].value; i.max = limits[k].max; i.title = t`Vorgabe: ${limits[k].default}`; }
     };
     saveBtn.addEventListener('click', async () => {
       try {
         const body = {};
         for (const [k, i] of Object.entries(inputs)) body[k] = i.value;
         apply(await adminApi.saveLimits(body));
-        showMessage({ title: 'Gespeichert' });
-      } catch (e) { showMessage({ title: 'Limits nicht gespeichert', text: limitError(e.message) }); }
+        showMessage({ title: t('Gespeichert') });
+      } catch (e) { showMessage({ title: t('Limits nicht gespeichert'), text: limitError(e.data?.error ?? e.message) }); }
     });
     adminApi.getLimits().then(apply).catch((e) => box.appendChild(note(e.message)));
     return box;
@@ -375,22 +380,22 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
     const box = el('div');
     const filter = el('select');
     const list = el('div', 'admin-list');
-    box.append(el('h4', null, 'Sicherheitsereignisse'), note('Letzte 200 Einträge des Audit-Logs (audit.log im Datenordner). Es enthält keine Passwörter oder Tokens.'), filter, list);
+    box.append(el('h4', null, t('Sicherheitsereignisse')), note(t('Letzte 200 Einträge des Audit-Logs (audit.log im Datenordner). Es enthält keine Passwörter oder Tokens.')), filter, list);
     let known = new Set(['']);
     const load = () => adminApi.getAudit(filter.value).then(({ entries }) => {
       for (const e of entries) known.add(e.event);
       if (filter.options.length !== known.size) {
         const cur = filter.value;
         filter.innerHTML = '';
-        for (const ev of known) filter.appendChild(Object.assign(el('option', null, ev || 'Alle Ereignisse'), { value: ev }));
+        for (const ev of known) filter.appendChild(Object.assign(el('option', null, ev || t('Alle Ereignisse')), { value: ev }));
         filter.value = cur;
       }
       list.innerHTML = '';
-      if (!entries.length) return list.appendChild(note('Keine Einträge.'));
+      if (!entries.length) return list.appendChild(note(t('Keine Einträge.')));
       for (const e of entries) {
         const row = el('div', 'admin-row');
         const main = el('div', 'admin-row-main');
-        main.append(el('strong', null, e.event), el('span', 'admin-row-meta', [formatDate(e.t), e.ip, e.user && `Nutzer ${e.userName || e.user}`, e.login, e.tool, e.path].filter(Boolean).join(' · ')));
+        main.append(el('strong', null, e.event), el('span', 'admin-row-meta', [formatDate(e.t), e.ip, e.user && t`Nutzer ${e.userName || e.user}`, e.login, e.tool, e.path].filter(Boolean).join(' · ')));
         row.appendChild(main);
         list.appendChild(row);
       }
@@ -402,25 +407,25 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
 
   function renderInviteSection() {
     const box = el('div');
-    const createBtn = el('button', 'primary', '+ Neue Einladung erstellen');
+    const createBtn = el('button', 'primary', t('+ Neue Einladung erstellen'));
     const list = el('div', 'admin-list');
-    const empty = note('Noch keine Einladungen erstellt.');
+    const empty = note(t('Noch keine Einladungen erstellt.'));
     // Neuer Link bleibt sichtbar und markierbar, auch wenn das Kopieren nicht geht.
     const link = Object.assign(el('input'), { type: 'text', readOnly: true });
-    link.setAttribute('aria-label', 'Neuer Einladungslink');
+    link.setAttribute('aria-label', t('Neuer Einladungslink'));
     link.style.cssText = 'flex:1;min-width:0';
     link.addEventListener('focus', () => link.select());
-    const copyBtn = Object.assign(el('button', 'btn-secondary', 'Kopieren'), { type: 'button' });
+    const copyBtn = Object.assign(el('button', 'btn-secondary', t('Kopieren')), { type: 'button' });
     copyBtn.addEventListener('click', async () => {
       const ok = await copyText(link.value);
-      copyBtn.textContent = ok ? 'Kopiert' : 'Markiert – Strg+C drücken';
+      copyBtn.textContent = ok ? t('Kopiert') : t('Markiert – Strg+C drücken');
       if (!ok) link.focus();
     });
     const linkRow = el('div', 'admin-row hidden');
     linkRow.append(link, copyBtn);
     box.append(
-      el('h4', null, 'Einladungen'),
-      note('Ein Link ist 7 Tage gültig und einmal verwendbar. Er wird nicht automatisch versendet – selbst an die Person schicken (Mail, Messenger …).'),
+      el('h4', null, t('Einladungen')),
+      note(t('Ein Link ist 7 Tage gültig und einmal verwendbar. Er wird nicht automatisch versendet – selbst an die Person schicken (Mail, Messenger …).')),
       createBtn,
       linkRow,
       list
@@ -433,17 +438,17 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
       for (const invite of invites) {
         const row = el('div', 'admin-row');
         const [label, kind, meta] = invite.usedByEmail
-          ? ['Verwendet', 'ok', `von ${invite.usedByEmail} am ${formatDate(invite.usedAt || invite.createdAt)}`]
+          ? [t('Verwendet'), 'ok', t`von ${invite.usedByEmail} am ${formatDate(invite.usedAt || invite.createdAt)}`]
           : invite.expired
-            ? ['Abgelaufen', '', `erstellt ${formatDate(invite.createdAt)}`]
-            : ['Offen', 'warn', `gültig bis ${formatDate(invite.expiresAt)}`];
+            ? [t('Abgelaufen'), '', t`erstellt ${formatDate(invite.createdAt)}`]
+            : [t('Offen'), 'warn', t`gültig bis ${formatDate(invite.expiresAt)}`];
         const main = el('div', 'admin-row-main');
-        const title = el('strong', null, 'Einladung');
+        const title = el('strong', null, t('Einladung'));
         title.appendChild(badge(label, kind));
         main.append(title, el('span', 'admin-row-meta', meta));
         row.appendChild(main);
         if (!invite.usedByEmail && !invite.expired) {
-          const revokeBtn = el('button', 'danger', 'Widerrufen');
+          const revokeBtn = el('button', 'danger', t('Widerrufen'));
           revokeBtn.addEventListener('click', async () => {
             await adminApi.revokeInvite(invite.id);
             refresh();
@@ -458,11 +463,11 @@ export function setupAdminDialog({ currentUser, onUpdateRequested }) {
         const { token, url: serverUrl } = await adminApi.createInvite();
         link.value = serverUrl || `${location.origin}/?invite=${token}`; // #151: server without PUBLIC_URL
         linkRow.classList.remove('hidden');
-        copyBtn.textContent = 'Kopieren';
+        copyBtn.textContent = t('Kopieren');
         link.focus();
         await refresh();
       } catch (e) {
-        fail('Einladung nicht erstellt', e);
+        fail(t('Einladung nicht erstellt'), e);
       }
     });
     refresh();

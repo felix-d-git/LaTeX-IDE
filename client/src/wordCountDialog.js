@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { api } from './api.js';
+import { t } from './i18n.js';
 
 export function setupWordCountDialog({ getTexts }) {
   const modal = document.getElementById('word-count-dialog');
@@ -9,15 +10,15 @@ export function setupWordCountDialog({ getTexts }) {
 
   async function show() {
     modal.classList.remove('hidden');
-    body.textContent = 'Loading…';
+    body.textContent = t('Wird geladen…');
     try {
       const stats = await api.getWordCount(getTexts());
       body.innerHTML = '';
       const rows = [
-        ['Total Words', stats.words],
-        ['Headers', stats.headers],
-        ['Math Inline', stats.mathInline],
-        ['Math Display', stats.mathDisplay],
+        [t('Wörter gesamt'), stats.words],
+        [t('Überschriften'), stats.headers],
+        [t('Formeln im Text'), stats.mathInline],
+        [t('Abgesetzte Formeln'), stats.mathDisplay],
       ];
       for (const [label, value] of rows) {
         const row = document.createElement('div');

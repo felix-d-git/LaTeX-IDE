@@ -3,8 +3,10 @@
 // Ersatz für prompt/confirm/alert (Electron kennt kein prompt, #250): ein einziges Dialog-Element
 // (#app-dialog). Fokusfalle und Esc liefert modals.js, Enter = OK über das Formular.
 
+import { t } from './i18n.js';
+
 const $ = (id) => document.getElementById(id);
-const required = (v) => (v.trim() ? '' : 'Bitte etwas eingeben.');
+const required = (v) => (v.trim() ? '' : t('Bitte etwas eingeben.'));
 let queue = Promise.resolve(); // parallele Aufrufe nacheinander
 
 function open({ title, text = '', label, value = '', validate, okText = 'OK', cancel = true, danger = false }) {

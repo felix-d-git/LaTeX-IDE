@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { authApi } from './api.js';
 import { createPasswordForm } from './passwordForm.js';
+import { t, tServer } from './i18n.js';
 
 function input(type, placeholder, autocomplete) {
   const el = document.createElement('input');
@@ -41,9 +42,9 @@ function submitOnEnter(fields, btn) {
 // Überschrift und Text nach der Registrierung (#270). needsVerification ohne Mail = Admin-Bestätigung
 // oder fehlgeschlagener Versand: dann nennt die Servermeldung den Grund, ein Link-Hinweis wäre falsch.
 export function registerResult({ needsVerification, message }) {
-  if (!needsVerification) return { title: 'Konto angelegt', text: 'Konto angelegt, du kannst dich jetzt anmelden.' };
-  if (!message.includes('Bestätigungsmail an ')) return { title: 'Bestätigung erforderlich', text: message };
-  return { title: 'Bitte E-Mail bestätigen', text: `${message} Erst nach dem Klick auf den Link darin kannst du dich anmelden.` };
+  if (!needsVerification) return { title: t('Konto angelegt'), text: t('Konto angelegt, du kannst dich jetzt anmelden.') };
+  if (!message.includes('Bestätigungsmail an ')) return { title: t('Bestätigung erforderlich'), text: tServer(message) };
+  return { title: t('Bitte E-Mail bestätigen'), text: t`${tServer(message)} Erst nach dem Klick auf den Link darin kannst du dich anmelden.` };
 }
 
 // Handles the logged-out state of the app: login, invite-gated
@@ -62,7 +63,7 @@ export function setupAuthView({ onAuthenticated }) {
   const link = (label, href) => Object.assign(document.createElement('a'), { textContent: label, href, target: '_blank', rel: 'noopener' });
   const legal = note('AGPL-3.0-only · ');
   legal.classList.add('auth-legal');
-  legal.append(link('Quellcode', '/source'), ' · ', link('Lizenzen', '/licenses'));
+  legal.append(link(t('Quellcode'), '/source'), ' · ', link(t('Lizenzen'), '/licenses'));
   body.after(legal);
 
   const params = new URLSearchParams(location.search);
@@ -114,20 +115,20 @@ export function setupAuthView({ onAuthenticated }) {
   }
 
   function renderLogin() {
-    title.textContent = desktopPort ? 'Anmelden – Desktop-App verbinden' : 'Anmelden';
-    const login = input('text', 'Benutzername oder E-Mail', 'username');
+    title.textContent = desktopPort ? t('Anmelden – Desktop-App verbinden') : t('Anmelden');
+    const login = input('text', t('Benutzername oder E-Mail'), 'username');
     login.value = lastLogin;
-    const password = input('password', 'Passwort');
+    const password = input('password', t('Passwort'));
     const rememberRow = document.createElement('label');
     rememberRow.className = 'auth-checkbox-row';
     const rememberInput = document.createElement('input');
     rememberInput.type = 'checkbox';
     rememberInput.checked = true;
-    rememberRow.append(rememberInput, document.createTextNode(' Angemeldet bleiben'));
+    rememberRow.append(rememberInput, document.createTextNode(` ${t('Angemeldet bleiben')}`));
     const resendBox = document.createElement('div');
 
     const submit = button(
-      'Anmelden',
+      t('Anmelden'),
       async () => {
         lastLogin = login.value.trim();
         resendBox.innerHTML = '';
@@ -139,9 +140,9 @@ export function setupAuthView({ onAuthenticated }) {
         if (err && err.data && err.data.unverified) {
           const msg = note();
           resendBox.append(
-            button('Bestätigungsmail erneut senden', () =>
+            button(t('Bestätigungsmail erneut senden'), () =>
               withErrorHandling(async () => {
-                msg.textContent = (await authApi.resendVerification(lastLogin)).message;
+                msg.textContent = tServer((await authApi.resendVerification(lastLogin)).message);
               })
             ),
             msg
@@ -153,7 +154,7 @@ export function setupAuthView({ onAuthenticated }) {
     submitOnEnter([login, password], submit);
 
     if (info) body.append(note(info));
-    body.append(login, password, rememberRow, submit, resendBox, linkRow('Passwort vergessen?', () => go('forgot')));
+    body.append(login, password, rememberRow, submit, resendBox, linkRow(t('Passwort vergessen?'), () => go('forgot')));
     info = '';
     login.focus();
   }
@@ -161,94 +162,94 @@ export function setupAuthView({ onAuthenticated }) {
   // Verbrauchte oder ungültige Links zeigen kein Formular (#294). Andere Fehler (Limit, Netz): Formular,
   // die Registrierung prüft ohnehin selbst.
   function renderRegister() {
-    title.textContent = 'Konto erstellen (per Einladungslink)';
-    const wait = note('Einladungslink wird geprüft …');
+    title.textContent = t('Konto erstellen (per Einladungslink)');
+    const wait = note(t('Einladungslink wird geprüft …'));
     body.append(wait);
     authApi.checkInvite(inviteToken).then(() => true, (e) => e.status !== 400).then((usable) => {
       if (!wait.isConnected) return; // inzwischen andere Ansicht
       body.innerHTML = '';
       if (usable) return renderRegisterForm();
       clearQueryParams();
-      title.textContent = 'Einladung ungültig';
-      body.append(note('Der Einladungslink ist ungültig, abgelaufen oder bereits verwendet. Bitte einen neuen Link anfordern.'), linkRow('Zur Anmeldung', () => go('login')));
+      title.textContent = t('Einladung ungültig');
+      body.append(note(t('Der Einladungslink ist ungültig, abgelaufen oder bereits verwendet. Bitte einen neuen Link anfordern.')), linkRow(t('Zur Anmeldung'), () => go('login')));
     });
   }
 
   function renderRegisterForm() {
-    const username = input('text', 'Benutzername (3–32 Zeichen)', 'username');
-    const email = input('email', 'E-Mail');
-    const password = input('password', 'Passwort (mind. 8 Zeichen)', 'new-password');
-    const passwordConfirm = input('password', 'Passwort wiederholen', 'new-password');
+    const username = input('text', t('Benutzername (3–32 Zeichen)'), 'username');
+    const email = input('email', t('E-Mail'));
+    const password = input('password', t('Passwort (mind. 8 Zeichen)'), 'new-password');
+    const passwordConfirm = input('password', t('Passwort wiederholen'), 'new-password');
 
     const submit = button(
-      'Konto erstellen',
+      t('Konto erstellen'),
       () =>
         withErrorHandling(async () => {
-          if (!inviteToken) throw new Error('Registrierung nur mit Einladungslink möglich.');
-          if (password.value !== passwordConfirm.value) throw new Error('Passwörter stimmen nicht überein.');
+          if (!inviteToken) throw new Error(t('Registrierung nur mit Einladungslink möglich.'));
+          if (password.value !== passwordConfirm.value) throw new Error(t('Passwörter stimmen nicht überein.'));
           const res = await authApi.register(inviteToken, username.value.trim(), email.value.trim(), password.value);
           clearQueryParams();
           const done = registerResult(res);
           title.textContent = done.title;
           body.innerHTML = '';
-          body.append(note(done.text), linkRow('Zur Anmeldung', () => go('login')));
+          body.append(note(done.text), linkRow(t('Zur Anmeldung'), () => go('login')));
         }),
       true
     );
     submitOnEnter([username, email, password, passwordConfirm], submit);
 
-    body.append(username, email, password, passwordConfirm, submit, linkRow('Schon ein Konto? Anmelden', () => go('login')));
+    body.append(username, email, password, passwordConfirm, submit, linkRow(t('Schon ein Konto? Anmelden'), () => go('login')));
   }
 
   function renderVerify() {
-    title.textContent = 'E-Mail-Adresse bestätigen';
-    const msg = note('Wird bestätigt …');
+    title.textContent = t('E-Mail-Adresse bestätigen');
+    const msg = note(t('Wird bestätigt …'));
     body.append(msg);
     withErrorHandling(async () => {
       const { message } = await authApi.verify(verifyToken);
       clearQueryParams();
-      info = message;
+      info = tServer(message);
       go('login');
     }).then((err) => {
       if (!err) return;
       msg.textContent = '';
       clearQueryParams();
-      body.append(linkRow('Zur Anmeldung', () => go('login')));
+      body.append(linkRow(t('Zur Anmeldung'), () => go('login')));
     });
   }
 
   function renderForgot() {
-    title.textContent = 'Passwort vergessen';
-    const login = input('text', 'Benutzername oder E-Mail', 'username');
+    title.textContent = t('Passwort vergessen');
+    const login = input('text', t('Benutzername oder E-Mail'), 'username');
     login.value = lastLogin;
     const msg = note();
 
     const submit = button(
-      'Link anfordern',
+      t('Link anfordern'),
       () =>
         withErrorHandling(async () => {
-          msg.textContent = (await authApi.forgotPassword(login.value.trim())).message;
+          msg.textContent = tServer((await authApi.forgotPassword(login.value.trim())).message);
         }),
       true
     );
     submitOnEnter([login], submit);
 
-    body.append(login, submit, msg, linkRow('Zurück zur Anmeldung', () => go('login')));
+    body.append(login, submit, msg, linkRow(t('Zurück zur Anmeldung'), () => go('login')));
   }
 
   function renderReset() {
-    title.textContent = 'Neues Passwort vergeben';
-    const password = input('password', 'Neues Passwort (mind. 8 Zeichen)', 'new-password');
-    const passwordConfirm = input('password', 'Passwort wiederholen', 'new-password');
+    title.textContent = t('Neues Passwort vergeben');
+    const password = input('password', t('Neues Passwort (mind. 8 Zeichen)'), 'new-password');
+    const passwordConfirm = input('password', t('Passwort wiederholen'), 'new-password');
 
     const submit = button(
-      'Passwort setzen',
+      t('Passwort setzen'),
       () =>
         withErrorHandling(async () => {
-          if (password.value !== passwordConfirm.value) throw new Error('Passwörter stimmen nicht überein.');
+          if (password.value !== passwordConfirm.value) throw new Error(t('Passwörter stimmen nicht überein.'));
           await authApi.resetPassword(resetToken, password.value);
           clearQueryParams();
-          info = 'Passwort geändert. Alle anderen Sitzungen wurden abgemeldet.';
+          info = t('Passwort geändert. Alle anderen Sitzungen wurden abgemeldet.');
           go('login');
         }),
       true
@@ -274,18 +275,17 @@ export function setupAuthView({ onAuthenticated }) {
     appEl.classList.add('hidden');
     setError('');
     body.innerHTML = '';
-    title.textContent = 'Desktop-App verbinden';
+    title.textContent = t('Desktop-App verbinden');
     const cancel = () => {
       window.history.replaceState({}, '', location.pathname);
       location.reload();
     };
     body.append(
       note(
-        `Die LaTeX-IDE-Desktop-App auf diesem Rechner (Port ${desktopPort}) möchte sich mit deinem Konto „${user.username}“ verbinden. ` +
-          'Sie darf dann in deinem Namen Projekte öffnen und bearbeiten. Verbindungen kannst du jederzeit in den Einstellungen widerrufen.'
+        t`Die LaTeX-IDE-Desktop-App auf diesem Rechner (Port ${desktopPort}) möchte sich mit deinem Konto „${user.username}“ verbinden. Sie darf dann in deinem Namen Projekte öffnen und bearbeiten. Verbindungen kannst du jederzeit in den Einstellungen widerrufen.`
       ),
       button(
-        'Verbinden',
+        t('Verbinden'),
         () =>
           withErrorHandling(async () => {
             const label = `Desktop-App (${navigator.platform || 'Rechner'}, ${new Date().toLocaleDateString('de-DE')})`;
@@ -294,7 +294,7 @@ export function setupAuthView({ onAuthenticated }) {
           }),
         true
       ),
-      linkRow('Abbrechen', cancel)
+      linkRow(t('Abbrechen'), cancel)
     );
     return true;
   }
@@ -308,20 +308,19 @@ export function setupAuthView({ onAuthenticated }) {
     appEl.classList.add('hidden');
     setError('');
     body.innerHTML = '';
-    title.textContent = 'Eigenes Passwort festlegen';
+    title.textContent = t('Eigenes Passwort festlegen');
     const form = createPasswordForm({ noteClass: 'auth-note', onChanged: () => location.reload(), onError: setError });
-    form.current.placeholder = 'Einmal-Passwort';
+    form.current.placeholder = t('Einmal-Passwort');
     const logout = async () => {
       await authApi.logout().catch(() => {});
       location.reload();
     };
     body.append(
       note(
-        `Angemeldet als „${user.username}“ mit dem Einmal-Passwort aus der Datei initial-admin-password.txt. ` +
-          'Bitte jetzt ein eigenes Passwort festlegen, vorher ist nichts anderes möglich. Die Datei wird danach gelöscht.'
+        t`Angemeldet als „${user.username}“ mit dem Einmal-Passwort aus der Datei initial-admin-password.txt. Bitte jetzt ein eigenes Passwort festlegen, vorher ist nichts anderes möglich. Die Datei wird danach gelöscht.`
       ),
       ...form.nodes,
-      linkRow('Abmelden', logout)
+      linkRow(t('Abmelden'), logout)
     );
     form.current.focus();
     return true;
