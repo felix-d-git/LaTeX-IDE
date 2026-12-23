@@ -2382,13 +2382,28 @@ app.delete('/api/comments/:id/replies/:rid', (req, res) => {
   commentResult(res, root, relPath, comments.removeReply(root, relPath, req.params.id, req.params.rid, (c) => mayChange(req.user, root, c)));
 });
 
+// Annehmen eines Vorschlags reservieren: nur wer den Zuschlag hat, schreibt ihn in die Datei.
+const claimed = new Map(); // comment id -> gueltig bis
+app.post('/api/comments/:id/claim', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  if (!canWriteRoot(req.user, root)) return res.status(403).json({ error: 'Nur mit Schreibrecht.' });
+  const { id } = req.params;
+  if (req.body.release) claimed.delete(id);
+  else if (claimed.get(id) > Date.now() || comments.authorIdOf(root, req.body.path, id) === undefined) {
+    return res.status(409).json({ error: 'Der Vorschlag wird oder wurde bereits von jemand anderem bearbeitet.' });
+  } else claimed.set(id, Date.now() + 30000);
+  res.json({ ok: true });
+});
+
 app.delete('/api/comments/:id', (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
   const relPath = req.query.path;
   if (!relPath) return res.status(400).json({ error: 'path ist erforderlich.' });
   // Altkommentare ohne Autor bleiben fuer alle loeschbar (wie bisher).
-  const ok = comments.remove(root, relPath, req.params.id, (c) => !c.author || mayChange(req.user, root, c));
+  // Vorschlaege darf jeder mit Schreibrecht annehmen/ablehnen.
+  const ok = comments.remove(root, relPath, req.params.id, (c) => !c.author || mayChange(req.user, root, c) || (c.suggestion && canWriteRoot(req.user, root)));
   if (ok === null) return res.status(403).json({ error: 'Nur eigene Kommentare (oder der Eigentuemer) duerfen geloescht werden.' });
   if (ok) broadcast(root, { type: 'commentsChanged', path: relPath });
   res.json({ ok });

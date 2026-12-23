@@ -501,7 +501,7 @@ function editTracked(root, rel, pick, user) {
       if (ins) ytext.insert(i, ins);
       const review = ydoc.getMap('review');
       const at = Date.now();
-      if (old) review.set(id(), { type: 'delete', f: relOf(i), text: old, user, at });
+      if (old) review.set(id(), { type: 'delete', f: relOf(i, -1), text: old, user, at });
       if (ins) review.set(id(), { type: 'insert', f: relOf(i), t: relOf(i + ins.length, -1), user, at });
     }, 'ai');
     if (entry.timer) persist(entry);

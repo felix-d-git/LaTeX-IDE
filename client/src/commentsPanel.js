@@ -135,17 +135,7 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
           if (accept.disabled) return;
           accept.disabled = true;
           try {
-            // Aktuelle Position ueber den Anker, kein Suchen im ganzen Dokument.
-            const cur = commentsManager.getForFile(path).find((x) => x.id === c.id);
-            const old = c.suggestion.oldText;
-            const doc = editorMgr.view.state.doc;
-            if (!cur || cur.to > doc.length || doc.sliceString(cur.from, cur.to) !== old) {
-              alert('Die Textstelle wurde inzwischen geändert - Vorschlag kann nicht mehr angewendet werden.');
-              return;
-            }
-            // Erst Kommentar entfernen (Server prueft die Berechtigung), dann Text aendern.
-            await commentsManager.removeComment(path, c.id);
-            editorMgr.view.dispatch({ changes: { from: cur.from, to: cur.to, insert: c.suggestion.newText } });
+            await commentsManager.acceptSuggestion(path, c.id);
             editorMgr.refreshCommentsForPath(path, commentsManager.getForFile(path));
           } catch (err) {
             alert(err.message);
@@ -158,8 +148,12 @@ export function setupCommentsPanel({ commentsManager, editorMgr, currentUser, ge
         reject.className = 'danger';
         reject.addEventListener('click', async (e) => {
           e.stopPropagation();
-          await commentsManager.removeComment(path, c.id);
-          editorMgr.refreshCommentsForPath(path, commentsManager.getForFile(path));
+          try {
+            await commentsManager.removeComment(path, c.id);
+            editorMgr.refreshCommentsForPath(path, commentsManager.getForFile(path));
+          } catch (err) {
+            alert(err.message);
+          }
           renderList();
         });
         bar.append(accept, ' ', reject);
