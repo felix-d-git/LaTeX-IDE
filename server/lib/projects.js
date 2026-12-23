@@ -84,6 +84,10 @@ function childOf(dir, name) {
   return abs;
 }
 
+// Projektname als Text in \title{…} (#254).
+const TEX_WORDS = { '\\': '\\textbackslash{}', '^': '\\textasciicircum{}', '~': '\\textasciitilde{}' };
+const escapeTex = (s) => s.replace(/[\\{}$&#^_~%]/g, (c) => TEX_WORDS[c] || `\\${c}`);
+
 function createProject(projectsDir, name) {
   const safeName = assertValidName(name);
   const root = path.join(projectsDir, safeName);
@@ -96,7 +100,7 @@ function createProject(projectsDir, name) {
 \\usepackage[T1]{fontenc}
 \\usepackage[ngerman]{babel}
 
-\\title{${safeName}}
+\\title{${escapeTex(safeName)}}
 \\author{}
 \\date{\\today}
 
