@@ -16,6 +16,9 @@ export const reviewerReadOnly = [
 
 const CURSOR = '${|}';
 
+// Code-Check-Rand: LanguageTool-Treffer werden nur unterstrichen. markerFilter bekommt und liefert Listen.
+export const codeCheckMarkers = (diagnostics) => diagnostics.filter((d) => d.source !== 'LanguageTool');
+
 export function insertAtCursor(view, text, { selectInner } = {}) {
   if (view.state.readOnly) return;
   const marker = text.indexOf(CURSOR); // Snippets: Marker = Cursorposition
