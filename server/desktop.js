@@ -21,7 +21,7 @@ const synctex = require('./lib/synctex');
 const wordcount = require('./lib/wordcount');
 const { safeErrors } = require('./lib/errors');
 const { buildTree, pickStartFile, isTextFile } = require('./lib/fsTree');
-const { syncFolder, moveDir, conflictName, sha1, syncTargets, flushAll, staleNotice } = require('./lib/localSync');
+const { syncFolder, moveDir, conflictName, sha1, syncTargets, flushAll, staleNotice, writeAtomic } = require('./lib/localSync');
 const legal = require('./lib/legal');
 const { resolveOpenPath } = require('./lib/openPath');
 const { checkUrl, verifyDownload, updateSource } = require('./lib/desktopAssets');
@@ -338,6 +338,21 @@ function newer(a, b) {
 
 const UPDATE_OS = { win32: 'windows', darwin: 'macos' }[process.platform];
 
+// Erst wenn der neue Prozess wirklich läuft, darf sich die App beenden (#282).
+async function launch(cmd, args) {
+  try {
+    await new Promise((resolve, reject) => {
+      const child = spawn(cmd, args, { detached: true, stdio: 'ignore' });
+      child.once('error', reject).once('spawn', () => {
+        child.unref();
+        resolve();
+      });
+    });
+  } catch (e) {
+    throw new Error(`Das Update konnte nicht gestartet werden (${e.code || 'unbekannter Fehler'}). Die App läuft weiter.`);
+  }
+}
+
 let latest = null; // version offered by the server
 let installing = false;
 app.get('/api/desktop/update', ah(async (req, res) => {
@@ -369,6 +384,9 @@ app.post('/api/desktop/update/install', ah(async (req, res) => {
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
     const buf = Buffer.from(await r.arrayBuffer());
     verifyDownload(buf, r.headers.get('x-content-sha256')); // corrupt/truncated/swapped → abort before writing (#147)
+    // Wie beim Schließen des Fensters: erst alle lokalen Änderungen zum Server (#282). Was dabei nicht
+    // durchgeht, bleibt in der lokalen Kopie und wird beim nächsten Start abgeglichen.
+    await flushForQuit();
     if (process.platform === 'darwin') {
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'latexide-update-'));
       const zip = path.join(tmp, 'update.zip');
@@ -382,13 +400,13 @@ app.post('/api/desktop/update/install', ah(async (req, res) => {
       }
       fs.rmSync(tmp, { recursive: true, force: true });
       const starter = path.join(appDir, '..', 'LatexIDE.command');
-      spawn('/bin/bash', ['-c', 'sleep 2; exec /bin/bash "$0"', starter], { detached: true, stdio: 'ignore' }).unref();
+      await launch('/bin/bash', ['-c', 'sleep 2; exec /bin/bash "$0"', starter]);
       res.json({ ok: true });
       return setTimeout(() => process.exit(0), 500);
     }
     const exe = path.join(os.tmpdir(), `LatexIDE-Setup-${latest}.exe`);
     fs.writeFileSync(exe, buf);
-    spawn(exe, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], { detached: true, stdio: 'ignore' }).unref();
+    await launch(exe, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART']);
     res.json({ ok: true });
     setTimeout(() => process.exit(0), 500);
   } catch (e) {
@@ -656,7 +674,7 @@ async function syncMirror(want) {
         if (!res.ok) throw new Error(`Download fehlgeschlagen: ${f.path} (HTTP ${res.status})`);
         const abs = inside(dir, f.path);
         fs.mkdirSync(path.dirname(abs), { recursive: true });
-        fs.writeFileSync(abs, Buffer.from(await res.arrayBuffer()));
+        writeAtomic(abs, Buffer.from(await res.arrayBuffer()));
         index[f.path] = f.sha1;
       })
     );

@@ -35,10 +35,14 @@ function makeVault(dataKey, vaultDir) {
   let state = null; // { gen, entries: {name: sha256} }
   function saveManifest() {
     const gen = state.gen;
+    state.dirty = true; // bleibt stehen, wenn das Schreiben scheitert (flush holt es nach, #282)
     const f = MANIFEST + '.tmp';
     fs.writeFileSync(f, JSON.stringify({ gen, entries: state.entries, mac: macOf(gen, state.entries) }));
     fs.renameSync(f, MANIFEST);
+    state.dirty = false;
   }
+  // Sonst fehlt nach einem gescheiterten del() der Eintrag nur im Ordner -> Start-Abbruch "geloescht".
+  const saveIfDirty = () => { if (state && state.dirty) saveManifest(); };
   const bump = () => { state.gen++; saveManifest(); };
   const hasManifest = () => fs.existsSync(MANIFEST);
   // Prueft Signatur + Konsistenz mit dem Ordnerinhalt; wirft bei jeder Abweichung.
@@ -126,7 +130,7 @@ function makeVault(dataKey, vaultDir) {
       || /\.(tmp|lock|swp)$/.test(parts[parts.length - 1]);
   }
 
-  return { put, del, decrypt, excluded, nameOf, hasManifest, loadManifest, initEmpty };
+  return { put, del, saveIfDirty, decrypt, excluded, nameOf, hasManifest, loadManifest, initEmpty };
 }
 
 // Vault -> Klartextordner. Jeder defekte Eintrag bricht ab (sonst Datenverlust beim spaeteren Spiegeln).
@@ -247,7 +251,7 @@ function start() {
   active = {
     flush() {
       for (const [r, t] of [...timers]) { clearTimeout(t); sync(r); }
-      try { sweep(); } catch (e) { console.error('[vault] Abschluss-Sync fehlgeschlagen:', e.message); }
+      try { sweep(); v.saveIfDirty(); } catch (e) { console.error('[vault] Abschluss-Sync fehlgeschlagen:', e.message); }
       return watcher.close();
     },
     // Synchroner Write-Through fuer sicherheitskritische Dateien (#161): wirft, wenn der Spiegel fehlschlaegt.

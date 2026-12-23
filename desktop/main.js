@@ -12,7 +12,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { fileArg } = require('./lib/args');
 const mcpStdio = require('./lib/mcpStdio');
-const { createSaver, guardQuit } = require('./lib/quit');
+const { createSaver, guardQuit, guardSessionEnd } = require('./lib/quit');
 const { isOwnServer } = require('./lib/running');
 const { installUpdate } = require('./lib/update');
 const { WEB_PREFERENCES, isOwnOrigin, externalTarget } = require('./lib/security');
@@ -34,6 +34,7 @@ const REMOTE = String(process.env.REMOTE_URL || readServerJson().remoteUrl || ''
 let win = null;
 let server = null; // exports of server/desktop.js (nur mit Server)
 let save = null; // nur ohne Server: offene Eingaben auf die Platte, false = Nutzer will nicht beenden
+let flushLocal = null; // nur ohne Server: collab.flushAll() läuft darin synchron
 let quitting = false;
 let pendingFile = fileArg(process.argv.slice(1), process.cwd());
 
@@ -100,6 +101,7 @@ async function startServer() {
     process.env.LOCAL_MODE = '1';
     process.env.DATA_DIR = DATA;
     const { flushAll } = require(path.join(ROOT, 'server', 'index.js'));
+    flushLocal = flushAll;
     save = createSaver({ flush: flushAll, confirm: confirmUnsaved });
     guardQuit(app, save, () => !quitting);
   }
@@ -178,6 +180,9 @@ async function start() {
   app.on('web-contents-created', (_e, wc) => lockDown(wc));
   win = new BrowserWindow({ width: 1400, height: 900, title: 'LaTeX-IDE', autoHideMenuBar: true, webPreferences: WEB_PREFERENCES });
   win.on('close', onClose);
+  // Mit Server nicht nötig: Eingaben gehen per Yjs direkt dorthin, die lokale Kopie liegt schon auf der Platte
+  // und wird beim nächsten Start abgeglichen.
+  if (flushLocal) guardSessionEnd(win, flushLocal);
   win.on('closed', () => (win = null));
   // Anmeldung im Systembrowser abgeschlossen -> Fenster neu laden
   process.on('lide-login', () => win && win.loadURL(`http://localhost:${PORT}/`));

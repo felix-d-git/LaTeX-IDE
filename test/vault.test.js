@@ -158,3 +158,32 @@ test('Vault #162: Alt-Vault ohne AAD/Manifest wird migriert, danach strikt', () 
   assert.strictEqual(v2.decrypt(fs.readFileSync(path.join(vault, v.nameOf(rel))), v.nameOf(rel)).rel, rel);
   assert.throws(() => v2.decrypt(fs.readFileSync(path.join(vault, v.nameOf(rel))), null));
 });
+
+test('Vault: gescheitertes Manifest nach dem Löschen wird beim Beenden nachgeholt (#282)', () => {
+  const root = tmp();
+  const data = path.join(root, 'data');
+  const vault = path.join(root, 'vault');
+  fs.mkdirSync(data);
+  fs.writeFileSync(path.join(data, 'a.tex'), 'x');
+  const code = `
+    const fs = require('fs');
+    const path = require('path');
+    const v = require(${JSON.stringify(VAULT)});
+    v.start();
+    setTimeout(() => {
+      const orig = fs.renameSync;
+      fs.renameSync = function (a, b) {
+        if (String(b).endsWith('.manifest')) { fs.renameSync = orig; throw new Error('ENOSPC'); }
+        return orig.call(this, a, b);
+      };
+      fs.rmSync(path.join(process.env.DATA_DIR, 'a.tex'));
+      setTimeout(async () => { await v.flush(); process.exit(0); }, 1500);
+    }, 1500);
+  `;
+  const env = { ...process.env, DATA_KEY: KEY, DATA_DIR: data, VAULT_DIR: vault };
+  const first = spawnSync(process.execPath, ['-e', code], { env, encoding: 'utf8', timeout: 20000 });
+  assert.strictEqual(first.status, 0, first.stderr);
+  assert.match(first.stderr, /ENOSPC/);
+  const again = run(data, vault);
+  assert.strictEqual(again.status, 0, again.stderr);
+});
