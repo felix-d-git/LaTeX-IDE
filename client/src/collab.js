@@ -141,17 +141,18 @@ function newProvider(pid, path, epoch, ydoc, opts = {}) {
 }
 
 // Unsynced offline edits would vanish with the old cache (4404 renamed/deleted, 4409 new epoch):
-// keep the local text as <name>.offline-konflikt<ext> (same name as server/lib/localSync.js).
+// keep the local text as <name>.offline-konflikt<ext> (like server/lib/localSync.js). No overwrite:
+// the server picks a free name, so an earlier rescue survives.
 async function rescueOffline(path, text) {
   const i = path.lastIndexOf('/');
   const base = path.slice(i + 1);
   const dot = base.lastIndexOf('.');
   const name = (dot > 0 ? base.slice(0, dot) : base) + '.offline-konflikt' + (dot > 0 ? base.slice(dot) : '');
   try {
-    await api.uploadFile(path.slice(0, Math.max(i, 0)), name, btoa(unescape(encodeURIComponent(text))), true);
-    alert(`Offline-Änderungen an "${path}" konnten nicht mehr zusammengeführt werden und wurden als "${name}" gesichert.`);
+    const saved = await api.uploadFile(path.slice(0, Math.max(i, 0)), name, btoa(unescape(encodeURIComponent(text))), false);
+    alert(`Offline-Änderungen an "${path}" konnten nicht mehr zusammengeführt werden und wurden als "${saved.path.split(/[\\/]/).pop()}" gesichert.`);
   } catch (e) {
-    alert(`Offline-Änderungen an "${path}" gingen verloren (Sicherung fehlgeschlagen: ${e.message}).`);
+    offerText(`Offline-Änderungen an "${path}" konnten nicht gesichert werden (${e.message}). Bitte kopieren:`, text);
   }
 }
 
@@ -238,6 +239,8 @@ async function createSession(path) {
   provider.on('connection-close', (ev) => {
     const code = ev && ev.code;
     if ((code === 4409 || code === 4404) && s.pending.length) rescueOffline(path, ytext.toString());
+    // 4415: the server dropped its unsaved state too, so very recent edits count as well.
+    if (code === 4415 && unsynced(s)) rescueOffline(path, ytext.toString());
     if (code === 4403) offerText(`Deine Änderungen an "${path}" wurden nicht übernommen, du darfst hier nur kommentieren. Deine Fassung zum Kopieren:`, ytext.toString());
     if (code === 1008 && ev.reason === 'access revoked') {
       hooks.onRevoked();

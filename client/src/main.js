@@ -1046,7 +1046,7 @@ let projectGoneNotice = null;
 // Offline = the banner, nothing else: alerts that only say "server unreachable" are dropped.
 const nativeAlert = window.alert.bind(window);
 window.alert = (msg) => {
-  if (offlineBanner.isOffline() && /offline|nicht erreichbar|Failed to fetch/i.test(String(msg)) && !/noch nie geöffnet/.test(String(msg))) return; // that one explains why a click does nothing
+  if (offlineBanner.isOffline() && /offline|nicht erreichbar|Failed to fetch/i.test(String(msg)) && !/noch nie geöffnet|offline-konflikt/.test(String(msg))) return; // those two must reach the user
   nativeAlert(msg);
 };
 
