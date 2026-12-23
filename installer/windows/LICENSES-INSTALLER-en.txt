@@ -11,8 +11,8 @@ Source code of this version: https://github.com/{{REPO}}/tree/{{TAG}}
 
 Node.js
 -------
-Bundled as a prebuilt binary (folder "node\"). License: MIT (Node.js
-itself); node\LICENSE also contains the licenses of its built-in
+Node.js {{NODE}}, bundled as a prebuilt binary (folder "node\").
+License: MIT (Node.js itself); node\LICENSE also contains the licenses of its built-in
 components, including OpenSSL (Apache-2.0), ICU (Unicode License V3), V8,
 libuv and npm (Artistic License 2.0).
 
