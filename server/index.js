@@ -461,10 +461,42 @@ function searchAllowed(user) {
 // Resource limits (#158): env = default, admin values from auth-data.json apply immediately.
 limits.setOverrides(auth.getSettings().limits);
 // 413 (quota) / 507 (free space) as error with status; the surrounding catch passes e.status on.
-function checkSpace(req, addBytes) {
-  const dir = userProjectsDir(req.user);
-  limits.checkQuota(req.user, dir, addBytes);
-  limits.checkFree(PROJECTS_DIR, addBytes);
+// The one quota + free space check before writing. Growth only: making files smaller or deleting
+// must work over the quota too.
+function checkSpace(user, addBytes) {
+  if (addBytes > 0) limits.checkQuota(user, userProjectsDir(user), addBytes);
+  limits.checkFree(PROJECTS_DIR, Math.max(0, addBytes));
+}
+
+// Space in a project counts for its owner, whoever writes (#253).
+function checkRootSpace(root, addBytes) {
+  const owner = auth.findUserById(ownerIdOf(root));
+  if (owner) checkSpace(owner, addBytes);
+}
+
+// Bytes a write replaces.
+function fileSize(abs) {
+  try {
+    const st = fs.statSync(abs);
+    return st.isFile() ? st.size : 0;
+  } catch {
+    return 0;
+  }
+}
+
+// Live edits are never refused (typed text must not get lost), the windows only get a hint.
+// ponytail: walks the owner's folder at most once a minute; cache sizes if that gets slow.
+const quotaChecked = new Map(); // ownerId -> time of the last check
+function warnQuota(root) {
+  const id = ownerIdOf(root);
+  if (Date.now() - (quotaChecked.get(id) || 0) < 60000) return;
+  quotaChecked.set(id, Date.now());
+  const owner = auth.findUserById(id);
+  try {
+    if (owner) limits.checkQuota(owner, userProjectsDir(owner), 0);
+  } catch (e) {
+    broadcast(root, { type: 'quotaExceeded', message: `${e.message} Änderungen an geöffneten Dateien werden weiterhin gespeichert.` });
+  }
 }
 // Local mode has no mail and only one login-free account: these routes have nothing to do there.
 const notLocal = (req, res, next) => (authMw.LOCAL_MODE ? res.status(404).json({ error: 'Im lokalen Modus nicht verfügbar.' }) : next());
@@ -817,7 +849,7 @@ const mcpTokenFirst = (req, res, next) => {
   audit('mcp_auth_fail', req);
   res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'Ungültiger oder widerrufener Token.' });
 };
-const mcp = createMcp({ searchAllowed, PROJECTS_DIR, version: APP_VERSION, state, mcpProjects, projectIdOf, canAccessRoot, roleOf, runCompile, compileAllowed, broadcast, pathMoved, mustChangePassword: authMw.mustChangePassword });
+const mcp = createMcp({ searchAllowed, PROJECTS_DIR, version: APP_VERSION, state, mcpProjects, projectIdOf, canAccessRoot, roleOf, runCompile, compileAllowed, broadcast, pathMoved, mustChangePassword: authMw.mustChangePassword, checkSpace: checkRootSpace });
 app.post('/mcp', limitMcp, mcpTokenFirst, bigJson, ah(mcp));
 app.get('/mcp', (req, res) => res.status(405).set('Allow', 'POST').json({ error: 'Nur POST.' }));
 
@@ -1300,7 +1332,7 @@ app.put('/api/collab/raw', express.raw({ type: () => true, limit: '200mb' }), (r
     const abs = assertUserPath(root, rel);
     if (!checkSyncBase(req, root, abs)) return res.status(409).json({ error: 'Die Datei wurde inzwischen geändert.', conflict: true });
     const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-    checkSpace(req, buf.length);
+    checkRootSpace(root, buf.length - fileSize(abs));
     if (isTextFile(rel)) state.markSelfWrite(abs, buf);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     fs.writeFileSync(abs, buf);
@@ -1364,9 +1396,10 @@ app.post('/api/import/project-file', (req, res) => {
     collab.flushRoot(src);
     const data = fs.readFileSync(safeResolve(src, req.body.path));
     const name = req.body.name || path.posix.basename(req.body.path);
+    checkRootSpace(root, data.length);
     res.json({ path: treeOps.uploadFile(root, req.body.dir, name, data.toString('base64')) });
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    res.status(e.status || 400).json({ error: e.message });
   }
 });
 
@@ -1391,9 +1424,10 @@ app.post('/api/import/url', limitImport, ah(async (req, res) => {
   try {
     const { data, finalUrl, headers } = await fetchUrl(req.body.url);
     const name = String(req.body.name || '').trim() || nameFromUrl(finalUrl, headers);
+    checkRootSpace(root, data.length);
     res.json({ path: treeOps.uploadFile(root, req.body.dir, name, data.toString('base64')) });
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    res.status(e.status || 400).json({ error: e.message });
   }
 }));
 
@@ -1409,13 +1443,15 @@ function appendOrUpload(root, dir, name, text, replace = false) {
     const relPath = path.relative(root, abs).split(path.sep).join('/');
     const old = replace ? '' : decodeText(fs.readFileSync(abs));
     if (old === null) throw new Error(NOT_UTF8_MSG);
-    safeSnapshot(root, { trigger: 'import', label: `Vor Literatur-Import: ${relPath}` });
     const content = replace ? text : old.replace(/\s*$/, '\n\n') + text;
+    checkRootSpace(root, Buffer.byteLength(content) - fileSize(abs));
+    safeSnapshot(root, { trigger: 'import', label: `Vor Literatur-Import: ${relPath}` });
     state.markSelfWrite(abs, content);
     fs.writeFileSync(abs, content, 'utf8');
     collab.applyExternalText(root, relPath, content);
     return relPath;
   }
+  checkRootSpace(root, Buffer.byteLength(text));
   return treeOps.uploadFile(root, dir, name, Buffer.from(text).toString('base64'));
 }
 
@@ -1430,7 +1466,7 @@ app.post('/api/import/doi', limitImport, ah(async (req, res) => {
     if (!bib.startsWith('@')) throw new Error('doi.org lieferte kein BibTeX.');
     res.json({ path: appendOrUpload(root, req.body.dir, req.body.name || 'references.bib', bib + '\n') });
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    res.status(e.status || 400).json({ error: e.message });
   }
 }));
 
@@ -1495,7 +1531,7 @@ app.post('/api/import/zotero', limitImport, ah(async (req, res) => {
     }
     res.json({ path: appendOrUpload(root, dir, name, parts.filter(Boolean).join('\n\n') + '\n', true) });
   } catch (e) {
-    res.status(400).json({ error: 'Zotero: ' + e.message });
+    res.status(e.status || 400).json({ error: 'Zotero: ' + e.message });
   }
 }));
 
@@ -1583,7 +1619,7 @@ app.post('/api/projects/open', (req, res) => {
 app.post('/api/projects/create', (req, res) => {
   try {
     const projectsDir = userProjectsDir(req.user);
-    checkSpace(req, 1024); // main.tex template
+    checkSpace(req.user, 1024); // main.tex template
     const root = projects.createProject(projectsDir, req.body.name || '');
     projectFresh(req, projectsDir, root);
     res.json({ root, projectId: projectIdOf(root) });
@@ -1613,7 +1649,7 @@ app.post('/api/projects/copy', (req, res) => {
     const projectsDir = userProjectsDir(req.user);
     const src = projects.childOf(projectsDir, req.body.name); // validated before anything walks the path (#283)
     collab.flushRoot(src); // live edits into the copy
-    checkSpace(req, limits.dirSize(src)); // upper bound (copy skips history)
+    checkSpace(req.user, limits.dirSize(src)); // upper bound (copy skips history)
     const root = projects.copyProject(projectsDir, req.body.name, req.body.newName);
     projectFresh(req, projectsDir, root);
     state.copyRoot(path.join(projectsDir, req.body.name), root);
@@ -1655,7 +1691,7 @@ app.post('/api/projects/upload-zip', zipBody, (req, res) => {
   if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Keine Zip-Datei empfangen.' });
   try {
     const projectsDir = userProjectsDir(req.user);
-    const root = projects.importZip(projectsDir, String(req.query.name || ''), req.body, (total) => checkSpace(req, total));
+    const root = projects.importZip(projectsDir, String(req.query.name || ''), req.body, (total) => checkSpace(req.user, total));
     projectFresh(req, projectsDir, root);
     res.json({ root, projectId: projectIdOf(root) });
   } catch (e) {
@@ -1943,7 +1979,9 @@ app.post('/api/tree/upload', bigJson, (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
   try {
-    checkSpace(req, Math.floor(String(req.body.content || '').length * 0.75));
+    // Überschreiben zählt nur den Zuwachs.
+    const replaced = req.body.overwrite ? fileSize(safeResolve(root, path.join(String(req.body.dir || ''), String(req.body.name || '')))) : 0;
+    checkRootSpace(root, Math.floor(String(req.body.content || '').length * 0.75) - replaced);
     const relPath = treeOps.uploadFile(root, req.body.dir, req.body.name, req.body.content, !!req.body.overwrite);
     // Überschriebene Textdatei: offene Editoren live auf den neuen Inhalt setzen
     if (req.body.overwrite && isTextFile(relPath)) {
@@ -2477,6 +2515,7 @@ collab.setHooks({
   onPersist: (root) => {
     safeSnapshot(root, { trigger: 'autosave' });
     maybeAutocompile(root, null);
+    warnQuota(root);
   },
   // Disk write failed (retried with backoff) / works again: tell the windows on this project.
   onSaveState: (root, rel, failed) => broadcast(root, { type: 'saveFailed', path: rel, failed }),

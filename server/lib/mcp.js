@@ -336,12 +336,15 @@ function createMcp(ctx) {
         if (args.encoding === 'base64') {
           const abs = safeResolve(root, rel);
           if (fs.existsSync(abs)) throw new Error('Datei existiert bereits.');
+          const data = Buffer.from(String(args.content || ''), 'base64');
+          ctx.checkSpace?.(root, data.length);
           fs.mkdirSync(path.dirname(abs), { recursive: true });
-          fs.writeFileSync(abs, Buffer.from(String(args.content || ''), 'base64'));
+          fs.writeFileSync(abs, data);
           return `${rel} hochgeladen (${fs.statSync(abs).size} B).`;
         }
         if (args.encoding && args.encoding !== 'utf8') throw new Error('encoding: "utf8" oder "base64".');
         textPath(root, rel);
+        ctx.checkSpace?.(root, Buffer.byteLength(String(args.content || '')));
         treeOps.createFile(root, rel);
         if (args.content) collab.editText(root, rel, () => String(args.content));
         return `${rel} angelegt.`;

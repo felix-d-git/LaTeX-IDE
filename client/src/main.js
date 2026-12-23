@@ -643,6 +643,15 @@ async function loadProject(projectName, projectId) {
   await Promise.all([loadTree(), commentsManager.loadAll(), applyRole()]);
 }
 
+function showToast(text, error) {
+  const el = document.createElement('div');
+  el.setAttribute('role', 'alert');
+  el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;max-width:90vw;padding:10px 16px;border-radius:6px;color:#fff;font:14px sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.35);background:' + (error ? '#b3261e' : '#0b6985');
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), error ? 15000 : 4000);
+}
+
 // Server says this window's project is gone (moved, archived, deleted, share revoked).
 function showProjectGone() {
   if (document.getElementById('project-switched') || !activeProjectRoot) return;
@@ -1256,15 +1265,14 @@ connectWs(forThisProject({
     if (msg.projectId === currentProjectId) showProjectGone();
   },
   saveFailed: (msg) => {
-    const el = document.createElement('div');
-    el.setAttribute('role', 'alert');
-    el.style.cssText = 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:99999;max-width:90vw;padding:10px 16px;border-radius:6px;color:#fff;font:14px sans-serif;box-shadow:0 2px 12px rgba(0,0,0,.35);background:' + (msg.failed ? '#b3261e' : '#0b6985');
-    el.textContent = msg.failed
-      ? `Speichern von ${msg.path} auf dem Server fehlgeschlagen – der Server versucht es erneut. Tab nicht schließen.`
-      : `${msg.path} wurde wieder gespeichert.`;
-    document.body.appendChild(el);
-    setTimeout(() => el.remove(), msg.failed ? 15000 : 4000);
+    showToast(
+      msg.failed
+        ? `Speichern von ${msg.path} auf dem Server fehlgeschlagen – der Server versucht es erneut. Tab nicht schließen.`
+        : `${msg.path} wurde wieder gespeichert.`,
+      msg.failed,
+    );
   },
+  quotaExceeded: (msg) => showToast(msg.message, true),
   commentsChanged: async (msg) => {
     await commentsManager.loadAll();
     editorMgr.refreshCommentsForPath(msg.path, commentsManager.getForFile(msg.path));
