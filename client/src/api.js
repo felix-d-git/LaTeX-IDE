@@ -173,6 +173,9 @@ export const api = {
   getSettings: () => req('GET', '/api/settings'),
   saveSettings: (patch) => req('POST', '/api/settings', patch),
   getHistory: () => req('GET', '/api/history'),
+  getTrash: () => req('GET', '/api/history/trash'),
+  restoreTrash: (id) => req('POST', '/api/history/trash/restore', { id }),
+  emptyTrash: () => req('DELETE', '/api/history/trash'),
   addHistoryLabel: (id, name) => req('POST', '/api/history/label', { id, name }),
   getHistoryDiff: (id, to, file) =>
     req('GET', `/api/history/diff?id=${encodeURIComponent(id)}&to=${encodeURIComponent(to)}&file=${encodeURIComponent(file)}`),

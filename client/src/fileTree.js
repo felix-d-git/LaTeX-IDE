@@ -94,7 +94,8 @@ function renderNodes(nodes, ctx, container) {
 
     const label = document.createElement('span');
     label.className = 'tree-label';
-    label.textContent = node.name + (node.path === ctx.mainFile ? '  ★' : '');
+    label.textContent = node.name + (node.path === ctx.mainFile ? '  ★' : '') + (node.deleted ? ' (gelöscht)' : '');
+    if (node.deleted) row.classList.add('tree-deleted');
     label.title = node.name;
     details.appendChild(label);
     row.appendChild(details);

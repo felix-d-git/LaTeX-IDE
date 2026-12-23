@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 const fs = require('fs');
 const path = require('path');
-const { safeResolve, resolveEntry, assertUserPath, sameEntry } = require('./fsTree');
+const { safeResolve, resolveEntry, assertUserPath, sameEntry, isIgnored } = require('./fsTree');
 
 const INVALID_NAME_RE = /[\\/:*?"<>|]/;
 
@@ -122,39 +122,115 @@ function deletePath(root, relPath) {
 // a sync gone wrong must not destroy files for all members, binaries have no history.
 // Dated buckets (.trash/deleted-<YYYY-MM-DD>/<rel>; the prefix keeps an old entry named like a date from counting as one) because rename keeps the mtime, which says nothing about the delete.
 const trashDay = (now) => `deleted-${new Date(now).toISOString().slice(0, 10)}`;
+const BUCKET_RE = /^deleted-(\d{4}-\d{2}-\d{2})(?:_\d+)?$/;
 
+// true: no symlink/junction on the way from base down to abs (a missing tail is fine).
+function noLinks(base, abs) {
+  let p = base;
+  for (const seg of path.relative(base, abs).split(path.sep).filter(Boolean)) {
+    p = path.join(p, seg);
+    const st = fs.lstatSync(p, { throwIfNoEntry: false });
+    if (!st) return true;
+    if (st.isSymbolicLink()) return false;
+    if (!st.isDirectory()) return true;
+  }
+  return true;
+}
+
+// <root>/.trash only if it is a real folder: nothing is listed, moved or deleted through a link.
+function realTrash(root) {
+  const trash = path.join(root, '.trash');
+  return fs.lstatSync(trash, { throwIfNoEntry: false })?.isDirectory() ? trash : null;
+}
+
+// The layout <bucket>/<original path> is what restoreTrash reads, so a taken slot gets a further
+// bucket (deleted-<day>_2) instead of a renamed file.
 function trashPath(root, relPath, now = Date.now()) {
   const abs = safeResolve(root, relPath);
   if (!fs.existsSync(abs) || abs === path.resolve(root)) throw new Error('Nicht gefunden.');
-  const bucket = path.join(root, '.trash', trashDay(now));
-  let dir = path.dirname(safeResolve(bucket, toRel(root, abs)));
-  try {
-    fs.mkdirSync(dir, { recursive: true });
-  } catch {
-    // Im Papierkorb liegt schon eine Datei, wo ein Ordner hin müsste (erst Datei „a“, dann „a/b“ gelöscht).
-    dir = uniqueDest(bucket, 'doppelt');
-    fs.mkdirSync(dir, { recursive: true });
+  if (fs.lstatSync(path.join(root, '.trash'), { throwIfNoEntry: false }) && !realTrash(root)) throw new Error('Der Papierkorb ist kein Ordner.');
+  for (let n = 1; ; n++) {
+    const dest = safeResolve(path.join(root, '.trash', trashDay(now) + (n > 1 ? `_${n}` : '')), toRel(root, abs));
+    try {
+      if (fs.existsSync(dest) || !noLinks(root, path.dirname(dest))) throw new Error('belegt');
+      fs.mkdirSync(path.dirname(dest), { recursive: true }); // wirft, wenn eine Datei einen Ordnernamen belegt
+    } catch (e) {
+      if (n >= 1000) throw e;
+      continue;
+    }
+    fs.renameSync(abs, dest);
+    return dest;
   }
-  const dest = uniqueDest(dir, path.basename(abs));
-  fs.renameSync(abs, dest);
-  return dest;
 }
 
 // Removes buckets past the deadline. Entries from before the buckets have no date:
 // they move to today's bucket, so an update never deletes anything right away.
 function purgeTrash(root, maxAgeDays = 30, now = Date.now()) {
-  const trash = path.join(root, '.trash');
-  if (!fs.existsSync(trash)) return;
+  const trash = realTrash(root);
+  if (!trash) return;
   for (const entry of fs.readdirSync(trash, { withFileTypes: true })) {
     const abs = path.join(trash, entry.name);
-    if (entry.isDirectory() && /^deleted-\d{4}-\d{2}-\d{2}$/.test(entry.name)) {
-      if (now - Date.parse(entry.name.slice(8)) > maxAgeDays * 86400000) fs.rmSync(abs, { recursive: true, force: true });
+    const bucket = BUCKET_RE.exec(entry.name);
+    if (entry.isDirectory() && bucket) {
+      if (now - Date.parse(bucket[1]) > maxAgeDays * 86400000) fs.rmSync(abs, { recursive: true, force: true });
     } else {
       const dir = path.join(trash, trashDay(now));
+      if (!noLinks(trash, dir)) continue;
       fs.mkdirSync(dir, { recursive: true });
       fs.renameSync(abs, uniqueDest(dir, entry.name));
     }
   }
+}
+
+// Files in the trash: id = path below .trash, path = where it was, deletedAt = day or null.
+// Links are neither followed nor listed; build files (never restorable) are left out.
+function listTrash(root) {
+  const trash = realTrash(root);
+  if (!trash) return [];
+  const out = [];
+  const walk = (rel) => {
+    for (const e of fs.readdirSync(path.join(trash, rel), { withFileTypes: true })) {
+      const id = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(id);
+      if (!e.isFile()) continue;
+      const slash = id.indexOf('/');
+      const bucket = slash > 0 && BUCKET_RE.exec(id.slice(0, slash));
+      const orig = bucket ? id.slice(slash + 1) : id;
+      if (orig.split('/').some((s) => isIgnored(s) || s.toLowerCase().startsWith('.latex-ide'))) continue;
+      out.push({ id, path: orig, deletedAt: bucket ? bucket[1] : null, size: fs.statSync(path.join(trash, id)).size });
+    }
+  };
+  walk('');
+  return out.sort((a, b) => (b.deletedAt || '').localeCompare(a.deletedAt || '') || a.path.localeCompare(b.path));
+}
+
+// Back to the original path, never over something that exists (err.conflict -> HTTP 409).
+function restoreTrash(root, id) {
+  const item = listTrash(root).find((e) => e.id === id); // only names that are really in the list
+  if (!item) throw new Error('Nicht im Papierkorb gefunden.');
+  const dest = assertUserPath(root, item.path);
+  const conflict = (msg) => Object.assign(new Error(msg), { conflict: true });
+  if (!noLinks(root, path.dirname(dest))) throw new Error('Der Zielordner ist eine Verknüpfung, es wurde nichts geändert.');
+  try {
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+  } catch {
+    throw conflict(`Für „${item.path}“ liegt inzwischen eine Datei dort, wo ein Ordner hin müsste. Bitte zuerst umbenennen oder löschen.`);
+  }
+  if (fs.lstatSync(dest, { throwIfNoEntry: false })) throw conflict(`„${item.path}“ ist inzwischen wieder vorhanden. Bitte die vorhandene Datei zuerst umbenennen oder löschen.`);
+  const trash = path.join(root, '.trash');
+  const src = path.join(trash, item.id);
+  fs.renameSync(src, dest);
+  for (let dir = path.dirname(src); dir !== trash; dir = path.dirname(dir)) {
+    try { fs.rmdirSync(dir); } catch { break; } // nicht leer
+  }
+  return item.path;
+}
+
+// Permanent. rmSync removes links inside the trash, not what they point to.
+function emptyTrash(root) {
+  const trash = realTrash(root);
+  if (!trash) return;
+  for (const name of fs.readdirSync(trash)) fs.rmSync(path.join(trash, name), { recursive: true, force: true });
 }
 
 // Used both by drag&drop upload from the OS and by (future) file-picker upload.
@@ -171,4 +247,4 @@ function uploadFile(root, relDir, name, contentBase64, overwrite = false) {
   return toRel(root, dest);
 }
 
-module.exports = { createFolder, createFile, renamePath, movePath, deletePath, trashPath, purgeTrash, uploadFile };
+module.exports = { createFolder, createFile, renamePath, movePath, deletePath, trashPath, purgeTrash, listTrash, restoreTrash, emptyTrash, noLinks, uploadFile };
