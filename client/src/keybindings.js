@@ -61,7 +61,15 @@ export function setCombosForAction(actionId, combos) {
   saveUserBindings(userOverrides);
 }
 
-export function resetAction(actionId) {
+// Zurücksetzen prüft Konflikte wie das Belegen (#292): confirmClash(combo, label) === false bricht ab.
+export function resetAction(actionId, confirmClash) {
+  const def = DEFAULT_BINDINGS[actionId];
+  const clashes = Object.entries(getEffectiveBindings()).filter(([id, d]) => id !== actionId && d.scope === def.scope
+    && d.combos.some((c) => def.combos.includes(c)));
+  for (const [, d] of clashes) {
+    if (!confirmClash(d.combos.find((c) => def.combos.includes(c)), d.label)) return;
+  }
+  for (const [id, d] of clashes) setCombosForAction(id, d.combos.filter((c) => !def.combos.includes(c)));
   const next = { ...userOverrides };
   delete next[actionId];
   userOverrides = next;
