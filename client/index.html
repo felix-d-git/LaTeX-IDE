@@ -4,6 +4,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>LaTeX-IDE</title>
   <script src="/theme-init.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
@@ -78,7 +79,7 @@
     </div>
   </div>
 
-  <div id="app">
+  <div id="app" data-view="code">
     <!-- R1/R2/R3: EINE 40px-Toolbar mit drei Gruppen (links Menü, Mitte
          Projekttitel, rechts Aktionen) statt der bisherigen zwei Zeilen. -->
     <nav id="topbar">
@@ -108,6 +109,13 @@
           </button>
         </div>
       </div>
+    </nav>
+
+    <!-- #269: nur unter 800 px sichtbar (style.css) -->
+    <nav id="view-switch" aria-label="Ansicht">
+      <button type="button" data-view="files" aria-pressed="false">Dateien</button>
+      <button type="button" data-view="code" aria-pressed="true">Code</button>
+      <button type="button" data-view="pdf" aria-pressed="false">PDF</button>
     </nav>
 
     <div id="main">
@@ -375,6 +383,7 @@
     <!-- R8: Dashboard „All projects" -->
     <section id="projects-view" class="hidden">
       <nav class="dash-nav">
+        <button type="button" id="btn-dash-menu" aria-label="Seitenleiste ein- oder ausblenden" aria-expanded="false" aria-controls="dash-sidebar">☰</button>
         <img class="dash-logo" src="/logo.svg" alt="" width="28" height="28">
         <span class="dash-nav-title">LaTeX-IDE</span>
         <div class="dash-nav-actions">
@@ -385,7 +394,7 @@
         </div>
       </nav>
       <div class="dash-body">
-        <aside class="dash-sidebar">
+        <aside class="dash-sidebar" id="dash-sidebar">
           <div class="dash-sidebar-group">
             <div class="dash-sidebar-heading">Projekte</div>
             <button id="tab-projects" class="dash-link active">Alle Projekte</button>

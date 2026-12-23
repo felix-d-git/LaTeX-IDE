@@ -1500,3 +1500,95 @@ body.pdf-native #pdf-search-btn, body.pdf-native #pdf-search{ display: none; }
 /* Panel-Titel: Dateiname unter dem Titel statt abgeschnitten */
 #review-panel .rail-panel-header strong, #comments-panel .rail-panel-header strong{ display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 #review-file-label, #comments-file-label{ font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------------------------------------------------------------
+   #269 — Schmale Fenster: immer nur eine Ansicht (Dateien | Code | PDF).
+   Die verdeckten Ansichten liegen deckungsgleich darunter (visibility, nicht display):
+   so behalten CodeMirror und pdf.js Maße und Scrollposition. Ab 800 px wirkt hier nichts;
+   die inline gesetzten Spaltenanteile (resizers.js) bleiben dafür erhalten.
+   --------------------------------------------------------------- */
+
+#view-switch, #btn-dash-menu, .project-actions .row-more{ display: none; }
+
+@media (max-width: 799.98px){
+  #view-switch{ display: flex; flex: 0 0 auto; gap: 4px; padding: 4px; background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); }
+  #view-switch button{ flex: 1 1 0; min-height: 44px; border: 1px solid var(--ui-border); border-radius: var(--ui-r-sm); background: var(--ui-surface); color: var(--ui-text); font-size: var(--ui-fs-base); cursor: pointer; }
+  #view-switch button[aria-pressed="true"]{ background: var(--ui-accent-bg); color: var(--ui-accent-fg); font-weight: 700; }
+
+  #main{ position: relative; overflow: hidden; }
+  #main .horizontal-resize-handle{ display: none; }
+  #app[data-view] #rail{ display: none; flex-basis: 52px; width: 52px; }
+  #app[data-view="files"] #rail{ display: flex; }
+  #rail .rail-tab{ width: 44px; height: 44px; }
+  #app[data-view] #sidebar:not(.is-collapsed){ display: flex; position: absolute; inset: 0 0 0 52px; visibility: hidden; }
+  #editor-and-pdf{ position: absolute; inset: 0; }
+  /* überstimmt auch die Layout-Modi (editor-only, pdf-only, Fokus) */
+  #app[data-view] #editor-pane{ display: flex; position: absolute; inset: 0; visibility: hidden; }
+  #app[data-view] #pdf-pane{ display: block; position: absolute; inset: 0; visibility: hidden; }
+  #app[data-view="files"] #sidebar:not(.is-collapsed),
+  #app[data-view="code"] #editor-pane,
+  #app[data-view="pdf"] #pdf-pane{ visibility: visible; }
+  #app.layout-focus #topbar{ display: flex; }
+
+  /* SyncTeX: in Code- und PDF-Ansicht je der Knopf, der hinüberführt */
+  #sync-bar{ left: auto; top: auto; right: 8px; bottom: 8px; }
+  #app[data-view="code"] #sync-bar{ visibility: visible; }
+  #app[data-view="code"] #btn-sync-to-code, #app[data-view="pdf"] #btn-sync-to-pdf{ display: none; }
+  #btn-sync-to-pdf, #btn-sync-to-code{ width: 44px; height: 44px; }
+
+  /* Leisten umbrechen oder scrollen in sich */
+  #topbar{ flex-wrap: wrap; height: auto; }
+  #menubar, #menubar-menus{ flex-wrap: wrap; min-width: 0; }
+  #project-selector{ flex: 1 1 120px; }
+  #topbar-actions{ margin-left: auto; }
+  #btn-layout{ display: none; }
+  #pdf-toolbar{ overflow-x: auto; overflow-y: hidden; }
+  .ui-dropdown{ max-width: calc(100vw - 8px); max-height: calc(100vh - 8px); overflow-y: auto; }
+  .ui-dropend > .ui-dropdown{ position: static; box-shadow: none; padding-left: 16px; }
+
+  /* Eingaben: unter 16 px zoomt iOS beim Fokussieren */
+  input, select, textarea{ font-size: 16px !important; }
+  .cm-editor .cm-scroller{ font-size: max(16px, 1em); }
+
+  /* Dialoge */
+  .dialog-box{ width: calc(100% - 16px); margin: 8px auto; }
+  #settings-dialog .dialog-body, #help-dialog .dialog-body, #admin-dialog .dialog-body{ flex-direction: column; height: calc(100vh - 100px); }
+  #settings-tabs, #help-tabs, #admin-tabs{ flex: 0 0 auto; flex-direction: row; min-width: 0; overflow-x: auto; }
+  #settings-tabs .tab-btn, #help-tabs .tab-btn, #admin-tabs .tab-btn{ flex: 0 0 auto; width: auto; }
+  #settings-tab-body, #help-body, #admin-body{ min-height: 0; overflow: auto; padding: 12px; }
+  #new-file-tabs{ overflow-x: auto; }
+  #new-file-tab-body{ min-width: 0; overflow-x: auto; }
+  #share-invite-row, .share-link{ flex-wrap: wrap; }
+  .hotkey-label{ flex-basis: 100%; }
+
+  /* Verlauf: Spalten untereinander */
+  #history-view-header{ flex-wrap: wrap; height: auto; gap: 8px; padding: 8px; }
+  #history-body{ flex-direction: column; }
+  #history-file-tree{ width: auto; max-height: 25%; border-right: 0; border-bottom: 1px solid var(--ui-border); }
+  #history-diff-pane{ min-height: 0; }
+  #history-snapshot-list{ width: auto; max-height: 30%; border-left: 0; border-top: 1px solid var(--ui-border); }
+
+  /* Dashboard */
+  #projects-view #btn-dash-menu{ display: block; width: 44px; height: 44px; border: 0; background: transparent; color: var(--ui-text); font-size: 20px; cursor: pointer; }
+  #projects-view .dash-body{ flex-direction: column; }
+  #projects-view .dash-sidebar{ display: none; }
+  #projects-view.dash-open .dash-sidebar{ display: flex; flex: 0 0 auto; max-height: 55%; padding: 8px 0; border-bottom: 1px solid var(--ui-border); }
+  .dash-sidebar .dash-link{ height: auto; min-height: 44px; }
+  #projects-view .dash-content{ min-height: 0; padding: 12px 8px 24px; }
+  .dash-toolbar, #projects-bulk{ flex-wrap: wrap; gap: 8px; }
+  .dash-search-wrap{ flex: 1 1 200px; }
+  #projects-table col.c-owner{ width: 20%; }
+  #projects-table col.c-modified{ width: 28%; }
+  #projects-table col.c-actions{ width: 60px; }
+  #projects-table td, #projects-table th{ padding: 6px 4px; overflow-wrap: anywhere; }
+  .project-actions button:not(.row-more){ display: none; }
+  .project-actions .row-more{ display: grid; width: 44px; height: 44px; font-size: 20px; }
+}
+
+@media (max-width: 559.98px){
+  #projects-table{ table-layout: fixed; }
+  #projects-table col.c-select{ width: 32px; }
+  #projects-table col.c-owner, #projects-table col.c-modified{ width: 0; }
+  #projects-table th:nth-child(3), #projects-table td:nth-child(3),
+  #projects-table th:nth-child(4), #projects-table td:nth-child(4){ display: none; }
+}
