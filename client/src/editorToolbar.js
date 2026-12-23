@@ -6,6 +6,9 @@ import { insertAtCursor, wrapSelection, insertAtLineStart, SNIPPETS } from './ed
 
 // R5: 32px-Formatierungsleiste über dem Text, Buttons 24x24 mit 4px Radius,
 // links Formatierung, Mitte der Code/Visual-Umschalter, rechts Werkzeuge.
+// Der Editor, wenn er zu sehen ist: hinter Bild-/PDF-Vorschau darf nichts hineingeschrieben werden.
+export const visibleView = (paneKind, view) => (paneKind === 'text' ? view : null);
+
 export function setupEditorToolbar({ getView, onFind, onFindInProject, onAddComment, onSetVisual, isVisual }) {
   const bar = document.getElementById('editor-toolbar');
   const left = bar.querySelector('.ui-toolbar-left');

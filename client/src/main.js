@@ -35,7 +35,7 @@ import { registerAction, initGlobalHotkeys } from './keybindings.js';
 import { setupRail } from './rail.js';
 import { setupResizers } from './resizers.js';
 import { setupOutline } from './outline.js';
-import { setupEditorToolbar } from './editorToolbar.js';
+import { setupEditorToolbar, visibleView } from './editorToolbar.js';
 import { openDropdown, openDropdownAt, closeDropdown, isDropdownOpenFor } from './dropdown.js';
 import { setupModals } from './modals.js';
 import { offlineBanner } from './offlineBanner.js';
@@ -272,7 +272,12 @@ function showPane(kind) {
   activePaneKind = kind;
   els.editorContainer.classList.toggle('hidden', kind !== 'text');
   els.previewContainer.classList.toggle('hidden', kind !== 'preview');
+  // style statt .hidden: die Klasse merkt sich, ob der Nutzer die Leiste ausgeblendet hat
+  document.getElementById('editor-toolbar').style.display = kind === 'text' ? '' : 'none';
 }
+
+const getVisibleView = () => visibleView(activePaneKind, editorMgr.view);
+const addComment = () => getVisibleView() && commentsPanel.triggerAddComment();
 
 function getActiveOpenPath() {
   return activePaneKind === 'text' ? editorMgr.getActivePath() : previewMgr.getActivePath();
@@ -434,6 +439,7 @@ async function openLegacyFile(path, message) {
   showPane('preview');
   renderTabbar();
   refreshTreeHighlight();
+  if (outline) outline.render();
 }
 
 // `to` given (rename/move): tabs follow to the new path; otherwise (delete) they close.
@@ -613,6 +619,7 @@ async function loadTree() {
     closeAllSessions();
     setCollabProject(projectId);
     currentProjectId = projectId;
+    showPane('text');
     renderTabbar();
     // PDF, log, code-check marks and outline of the old project must not linger.
     pdfViewer.clear();
@@ -892,21 +899,21 @@ const helpDialog = setupHelpDialog();
 
 outline = setupOutline({
   editorMgr,
-  getActivePath: () => editorMgr.getActivePath(),
+  getActivePath: getActiveOpenPath,
 });
 outline.render();
 
 const editorToolbar = setupEditorToolbar({
-  getView: () => editorMgr.view,
+  getView: getVisibleView,
   onFind: () => editorMgr.openSearch(),
   onFindInProject: () => searchPanelApi.toggle(),
-  onAddComment: () => commentsPanel.triggerAddComment(),
+  onAddComment: addComment,
   onSetVisual: (on) => editorMgr.setVisual(on),
   isVisual: () => editorMgr.isVisual(),
 });
 
 const menuCtx = {
-  getView: () => editorMgr.view,
+  getView: getVisibleView,
   onFind: () => editorMgr.openSearch(),
   onFindInProject: () => searchPanelApi.toggle(),
   onShowHistory: () => historyView.show(),
@@ -915,7 +922,7 @@ const menuCtx = {
   onShowSettings: () => settingsDialog.show(),
   onShowHelp: () => helpDialog.show(),
   onShowAbout: () => helpDialog.showAbout(),
-  onAddComment: () => commentsPanel.triggerAddComment(),
+  onAddComment: addComment,
   getPdfPath: () => pdfViewer.getCurrentPath(),
   onZoom: (delta) => pdfViewer.zoom(delta),
   onLayout: (mode) => applyLayout(mode),
@@ -1012,7 +1019,7 @@ registerAction('toggleHistory', () => historyView.toggle());
 registerAction('closeTab', () => closeActiveTab());
 registerAction('nextTab', () => cycleTab(1));
 registerAction('prevTab', () => cycleTab(-1));
-registerAction('addComment', () => commentsPanel.triggerAddComment());
+registerAction('addComment', addComment);
 registerAction('syncToPdf', () => syncTex.syncToPdf());
 initGlobalHotkeys();
 
