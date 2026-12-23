@@ -55,12 +55,14 @@ const log = (...a) => console.log('[demo]', ...a);
 
 // --- Wegwerf-Server -------------------------------------------------------------------------
 
+let dataRoot; // DATA_DIR des Demo-Servers
 async function startServer() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lide-demo-'));
   for (const d of ['server', 'client']) fs.cpSync(path.join(REPO, d), path.join(dir, d), { recursive: true });
   fs.copyFileSync(path.join(REPO, 'package.json'), path.join(dir, 'package.json'));
   const dataDir = path.join(dir, 'data');
   fs.mkdirSync(dataDir);
+  dataRoot = dataDir;
   const env = {
     ...process.env, PORT, DATA_DIR: dataDir, LATEX_IDE_LOCAL: path.join(dir, 'local'),
     NODE_PATH: path.join(REPO, 'node_modules'), ADMIN_PASSWORD: PASSWORD, ADMIN_USERNAME: 'alice', ADMIN_EMAIL: 'alice@example.test',
@@ -269,9 +271,9 @@ const finish = async (ctx, page, created, mark) => {
 };
 
 async function newProject(alice, name, tex) {
-  const { root } = await alice.call('POST', '/api/projects/create', { name });
-  fs.writeFileSync(path.join(root, 'main.tex'), tex);
-  return root;
+  const { projectId } = await alice.call('POST', '/api/projects/create', { name });
+  fs.writeFileSync(path.join(dataRoot, 'projects', projectId, 'main.tex'), tex);
+  return projectId;
 }
 
 const scenes = {
@@ -355,8 +357,8 @@ const scenes = {
 
   // 4) Echtzeit-Kollaboration: Alice und Bob in zwei Fenstern nebeneinander
   async collab(rec, env) {
-    const root = await newProject(env.alice, 'Gemeinsamer Bericht', COLLAB_TEX);
-    const opened = await env.alice.call('POST', '/api/projects/open', { root });
+    const projectId = await newProject(env.alice, 'Gemeinsamer Bericht', COLLAB_TEX);
+    const opened = await env.alice.call('POST', '/api/projects/open', { projectId });
     await env.alice.call('POST', '/api/share', { login: 'bob', role: 'editor' }, { 'X-Project-Id': opened.projectId });
     const size = { width: 720, height: 600, layout: 'editor-only' };
     const A = await rec.open(env.alice.jar, size);

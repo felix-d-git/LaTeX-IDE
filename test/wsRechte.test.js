@@ -11,7 +11,7 @@ const Y = require('yjs');
 const syncProtocol = require('y-protocols/sync');
 const encoding = require('lib0/encoding');
 const decoding = require('lib0/decoding');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 
 let srv;
 test.before(async () => {
@@ -60,7 +60,7 @@ let n = 0;
 async function sharedSession() {
   const name = `bob${++n}`;
   const { admin, user, userId } = await adminAndUser(srv, name);
-  const root = (await admin.call('POST', '/api/projects/create', { name: `Rechte${n}` })).body.root;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: `Rechte${n}` })).body);
   await admin.call('POST', '/api/projects/open', { root });
   assert.strictEqual((await admin.call('POST', '/api/share', { login: name })).status, 200);
   const projectId = (await user.call('POST', '/api/projects/open', { root })).body.projectId;

@@ -4,7 +4,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const WebSocket = require('ws');
-const { startServer, adminAndUser, client } = require('./_server');
+const { startServer, adminAndUser, client, rootOf } = require('./_server');
 const { loadCollab } = require('./_collabClient');
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -18,7 +18,7 @@ test('/ws: roleChanged und projectGone gehen nur an die Verbindungen des Betroff
   await carol.call('GET', '/api/auth/me');
   await carol.call('POST', '/api/auth/register', { token, username: 'carol', email: 'carol@example.test', password: 'geheim-passwort-123' });
   await carol.login('carol', 'geheim-passwort-123');
-  const root = (await admin.call('POST', '/api/projects/create', { name: 'Rollen' })).body.root;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Rollen' })).body);
   await admin.call('POST', '/api/projects/open', { root });
   for (const login of ['bob', 'carol']) assert.strictEqual((await admin.call('POST', '/api/share', { login })).status, 200);
   const projectId = (await user.call('POST', '/api/projects/open', { root })).body.projectId;

@@ -16,6 +16,7 @@ const comments = require('./comments');
 const treeOps = require('./treeOps');
 const { buildTree, isTextFile, safeResolve, isIgnored, canonRel } = require('./fsTree');
 const { searchProject } = require('./search');
+const { errorText } = require('./errors');
 const { findMainCandidate } = require('./compile');
 const legal = require('./legal');
 
@@ -395,7 +396,7 @@ function createMcp(ctx) {
       if (t.perm && !permsAt(a, resolveRoot(a, args)).includes(t.perm)) return denied(' in diesem Projekt');
       return { content: [{ type: 'text', text: await t.run(a, args) }] };
     } catch (e) {
-      return { isError: true, content: [{ type: 'text', text: e.message }] };
+      return { isError: true, content: [{ type: 'text', text: errorText(e.message) }] };
     }
   }
 
@@ -425,7 +426,7 @@ function createMcp(ctx) {
       if (method === 'tools/call') return ok(await callTool(a, params));
       return { jsonrpc: '2.0', id, error: { code: -32601, message: `Methode nicht unterstützt: ${method}` } };
     } catch (e) {
-      return { jsonrpc: '2.0', id, error: { code: e.rpc || -32603, message: e.message } };
+      return { jsonrpc: '2.0', id, error: { code: e.rpc || -32603, message: errorText(e.message) } };
     }
   }
 

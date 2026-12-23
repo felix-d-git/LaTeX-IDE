@@ -31,6 +31,7 @@ const { compile, findMainCandidate, mainPathError, OUT_DIR, BACKEND, pdfNameFor 
 // tectonic has no openin_any=p: a document could \input other users' projects or auth-data.json.
 if (BACKEND !== 'latexmk') throw new Error('TEX_BACKEND=tectonic ist nur für die Desktop-App erlaubt (liest Dateien außerhalb des Projekts).');
 const { searchProject, collectRefs } = require('./lib/search');
+const { errorText, safeErrors } = require('./lib/errors');
 const { startWatcher } = require('./lib/watcher');
 const projects = require('./lib/projects');
 const treeOps = require('./lib/treeOps');
@@ -103,6 +104,7 @@ app.use((req, res, next) => {
 });
 // CSP, X-Frame-Options, nosniff, Referrer-Policy on every answer (#115); CSP_REPORT_ONLY=1 = only report.
 app.use(securityHeaders());
+app.use(safeErrors); // #256: keine Serverpfade in Fehlermeldungen
 // Container-Healthcheck: vor der Session-Middleware, damit die Probe keine Sitzungen anlegt.
 app.get('/healthz', (req, res) => res.type('text/plain').send('ok'));
 const launchKey = require('./lib/launchKey');
@@ -1568,6 +1570,8 @@ app.post('/api/languagetool', bigJson, ah(async (req, res) => {
 // Lists never carry absolute server paths: clients address projects by projectId.
 const idOrNull = (root) => (root ? projectIdOf(root) : null);
 const publicEntry = ({ root, ...p }) => ({ ...p, id: projectIdOf(root) });
+// #256: den absoluten Pfad erfährt nur der lokale Modus, Clients adressieren per projectId.
+const projectRef = (root) => ({ projectId: projectIdOf(root), ...(authMw.LOCAL_MODE && { root }) });
 
 app.get('/api/projects/list', (req, res) => {
   const projectsDir = userProjectsDir(req.user);
@@ -1627,7 +1631,7 @@ app.post('/api/projects/create', (req, res) => {
     checkSpace(req.user, 1024); // main.tex template
     const root = projects.createProject(projectsDir, req.body.name || '');
     projectFresh(req, projectsDir, root);
-    res.json({ root, projectId: projectIdOf(root) });
+    res.json(projectRef(root));
   } catch (e) {
     res.status(e.status || 400).json({ error: e.message });
   }
@@ -1643,7 +1647,7 @@ app.post('/api/projects/rename', (req, res) => {
     const newRoot = projects.renameProject(projectsDir, oldName, newName);
     collab.closeRoot(root);
     projectMoved(req, projectsDir, root, path.resolve(newRoot));
-    res.json({ root: newRoot });
+    res.json(projectRef(newRoot));
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
@@ -1658,7 +1662,7 @@ app.post('/api/projects/copy', (req, res) => {
     const root = projects.copyProject(projectsDir, req.body.name, req.body.newName);
     projectFresh(req, projectsDir, root);
     state.copyRoot(path.join(projectsDir, req.body.name), root);
-    res.json({ root, projectId: projectIdOf(root) });
+    res.json(projectRef(root));
   } catch (e) {
     res.status(e.status || 400).json({ error: e.message });
   }
@@ -1684,7 +1688,7 @@ app.post('/api/projects/unarchive', (req, res) => {
     const projectsDir = userProjectsDir(req.user);
     const root = projects.unarchiveProject(projectsDir, req.body.name);
     projectMoved(req, projectsDir, path.resolve(projectsDir, projects.ARCHIVE_DIRNAME, req.body.name), path.resolve(root));
-    res.json({ root });
+    res.json(projectRef(root));
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
@@ -1698,7 +1702,7 @@ app.post('/api/projects/upload-zip', zipBody, (req, res) => {
     const projectsDir = userProjectsDir(req.user);
     const root = projects.importZip(projectsDir, String(req.query.name || ''), req.body, (total) => checkSpace(req.user, total));
     projectFresh(req, projectsDir, root);
-    res.json({ root, projectId: projectIdOf(root) });
+    res.json(projectRef(root));
   } catch (e) {
     res.status(e.status || 400).json({ error: e.message });
   }
@@ -1732,7 +1736,7 @@ app.get('/api/projects/download/zip', (req, res) => {
   res.setHeader('Content-Disposition', 'attachment; filename="projekte.zip"');
   setUserContentHeaders(res, 'application/zip');
   const archive = new ZipArchive({ zlib: { level: 9 } });
-  archive.on('error', (err) => res.status(500).end(err.message));
+  archive.on('error', (err) => res.status(500).end(errorText(err.message)));
   archive.pipe(res);
   const used = new Set();
   for (const root of list) {
@@ -1806,7 +1810,7 @@ app.get('/api/projects/:name/download/zip', (req, res) => {
   res.attachment(`${req.params.name}.zip`); // RFC 5987 filename*: names outside Latin-1 no longer make setHeader throw
   setUserContentHeaders(res, 'application/zip');
   const archive = new ZipArchive({ zlib: { level: 9 } });
-  archive.on('error', (err) => res.status(500).end(err.message));
+  archive.on('error', (err) => res.status(500).end(errorText(err.message)));
   archive.pipe(res);
   archive.directory(root, false, (entry) => {
     const parts = entry.name.split('/');
@@ -1862,7 +1866,7 @@ app.post('/api/projects/restore', (req, res) => {
     const projectsDir = userProjectsDir(req.user);
     const root = projects.restoreProject(projectsDir, req.body.name);
     projectMoved(req, projectsDir, path.resolve(projectsDir, projects.TRASH_DIRNAME, req.body.name), path.resolve(root));
-    res.json({ root });
+    res.json(projectRef(root));
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
@@ -2141,7 +2145,7 @@ app.get('/api/wordcount', (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
   const stats = wordCountByOut.get(path.join(root, outRelFor(root, req.user.id)));
-  if (!stats) return res.status(404).json({ error: 'File not found or not readable.' });
+  if (!stats) return res.status(404).json({ error: 'Datei nicht gefunden oder nicht lesbar.' });
   res.json(stats);
 });
 
@@ -2230,7 +2234,7 @@ app.get('/api/download/zip', (req, res) => {
   res.attachment(`${name}.zip`);
   setUserContentHeaders(res, 'application/zip');
   const archive = new ZipArchive({ zlib: { level: 9 } });
-  archive.on('error', (err) => res.status(500).end(err.message));
+  archive.on('error', (err) => res.status(500).end(errorText(err.message)));
   archive.pipe(res);
   archive.directory(root, false, (entry) => {
     const parts = entry.name.split('/');
@@ -2499,6 +2503,7 @@ app.post('/api/file/convert-utf8', (req, res) => {
 });
 
 // Last middleware: thrown/rejected route errors answer 500 instead of crashing the server.
+const BODY_ERRORS = { 'entity.too.large': 'Die Anfrage ist zu groß.', 'entity.parse.failed': 'Ungültige Anfrage.' };
 app.use((err, req, res, next) => {
   const ref = crypto.randomBytes(4).toString('hex');
   if (!err.status || err.status >= 500) {
@@ -2507,7 +2512,7 @@ app.use((err, req, res, next) => {
   }
   if (res.headersSent) return next(err);
   // Node errors carry absolute paths: never hand them to the client.
-  res.status(err.status || 500).json({ error: err.status && err.status < 500 ? err.message : `Interner Fehler (Referenz ${ref}).` });
+  res.status(err.status || 500).json({ error: err.status && err.status < 500 ? BODY_ERRORS[err.type] || err.message : `Interner Fehler (Referenz ${ref}).` });
 });
 
 const server = http.createServer(app);

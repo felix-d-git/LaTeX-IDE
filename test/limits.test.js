@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 const limits = require('../server/lib/limits');
 const history = require('../server/lib/history');
 const { extractZip } = require('../server/lib/unzip');
@@ -120,7 +120,7 @@ test('Server: Admin-Route, Zip-Limit, Quota, Längenlimits, Wirkung ohne Neustar
     // Längenlimits
     const created = await admin.call('POST', '/api/projects/create', { name: 'lim' });
     assert.strictEqual(created.status, 200);
-    await admin.call('POST', '/api/projects/open', { root: created.body.root });
+    await admin.call('POST', '/api/projects/open', { root: rootOf(srv, created.body) });
     const cm = (text) => admin.call('POST', '/api/comments', { path: 'main.tex', from: 0, to: 1, text });
     assert.strictEqual((await cm('123456')).status, 413);
     assert.strictEqual((await cm('12345')).status, 200);

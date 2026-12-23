@@ -4,7 +4,7 @@
 // (Express routes case-insensitively by default, the lock compared case-sensitively).
 const test = require('node:test');
 const assert = require('node:assert');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 
 let srv;
 test.before(async () => {
@@ -14,7 +14,7 @@ test.after(() => srv && srv.stop());
 
 test('#146: Kommentierender kann über abweichende Schreibweise keine Dateien anlegen', async () => {
   const { admin, user } = await adminAndUser(srv, 'kommentator');
-  const { root } = (await admin.call('POST', '/api/projects/create', { name: 'Review' })).body;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Review' })).body);
   const projectId = (await admin.call('POST', '/api/projects/open', { root })).body.projectId;
   const pid = { 'X-Project-Id': projectId };
   assert.strictEqual((await admin.call('POST', '/api/share', { login: 'kommentator', role: 'reviewer' }, pid)).status, 200);

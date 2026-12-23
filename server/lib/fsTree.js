@@ -86,7 +86,7 @@ function safeResolve(root, relPath) {
   const abs = path.resolve(root, relPath);
   const rootResolved = path.resolve(root);
   if (abs !== rootResolved && !abs.startsWith(rootResolved + path.sep)) {
-    throw new Error('Path escapes project root');
+    throw new Error('Pfad liegt außerhalb des Projekts.');
   }
   return abs;
 }

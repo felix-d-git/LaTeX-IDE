@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { startServer, client, ADMIN_PASSWORD } = require('./_server');
+const { startServer, client, ADMIN_PASSWORD, rootOf } = require('./_server');
 const comments = require('../server/lib/comments');
 const synctex = require('../server/lib/synctex');
 
@@ -16,7 +16,7 @@ test('synctex-Routen: ungültige Parameter -> 400 ohne Pfad', async () => {
     const admin = client(srv.base);
     await admin.login('admin', ADMIN_PASSWORD);
     const created = await admin.call('POST', '/api/projects/create', { name: 'sx' });
-    await admin.call('POST', '/api/projects/open', { root: created.body.root });
+    await admin.call('POST', '/api/projects/open', { root: rootOf(srv, created.body) });
     const urls = [
       '/api/synctex/forward?file=main.tex&line=1:2:/etc/x',
       '/api/synctex/forward?file=main.tex&line=-1',
@@ -48,7 +48,7 @@ test('POST /api/comments: reservierte/ungültige path -> 400, gültiger -> 200',
     const admin = client(srv.base);
     await admin.login('admin', ADMIN_PASSWORD);
     const created = await admin.call('POST', '/api/projects/create', { name: 'cm' });
-    await admin.call('POST', '/api/projects/open', { root: created.body.root });
+    await admin.call('POST', '/api/projects/open', { root: rootOf(srv, created.body) });
     const post = (b) => admin.call('POST', '/api/comments', { from: 0, to: 1, text: 'x', ...b });
     for (const p of ['_orphaned', '__proto__', 'constructor', 'prototype', 'gibtsnicht.tex', 42, ['main.tex'], '../x.tex', 'main.png']) {
       assert.strictEqual((await post({ path: p })).status, 400, String(p));

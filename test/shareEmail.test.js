@@ -3,7 +3,7 @@
 // #170: E-Mail-Adressen nur für Verwalter sichtbar, Rate-Limit für Freigaben.
 const test = require('node:test');
 const assert = require('node:assert');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 
 let srv;
 test.before(async () => {
@@ -13,7 +13,7 @@ test.after(() => srv && srv.stop());
 
 test('#170: Mitglied sieht nur eigene E-Mail, Verwalter alle; POST liefert Ziel-E-Mail nicht', async () => {
   const { admin, user } = await adminAndUser(srv, 'carol');
-  const { root } = (await admin.call('POST', '/api/projects/create', { name: 'Mail' })).body;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Mail' })).body);
   const pid = { 'X-Project-Id': (await admin.call('POST', '/api/projects/open', { root })).body.projectId };
   const add = await admin.call('POST', '/api/share', { login: 'carol', role: 'reviewer' }, pid);
   assert.strictEqual(add.status, 200);
@@ -27,7 +27,7 @@ test('#170: Mitglied sieht nur eigene E-Mail, Verwalter alle; POST liefert Ziel-
 
 test('#170: Rate-Limit nach 30 Fehlversuchen', async () => {
   const { admin } = await adminAndUser(srv, 'dave');
-  const { root } = (await admin.call('POST', '/api/projects/create', { name: 'Limit' })).body;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Limit' })).body);
   const pid = { 'X-Project-Id': (await admin.call('POST', '/api/projects/open', { root })).body.projectId };
   let last;
   for (let i = 0; i < 31; i++) last = await admin.call('POST', '/api/share', { login: 'nobody' + i, role: 'editor' }, pid);

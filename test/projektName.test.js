@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 
 let srv;
 test.before(async () => {
@@ -35,7 +35,7 @@ test('100 Zeichen gehen, 101 ergeben 400 ohne Serverpfad', async () => {
 
   // Bestehendes Projekt mit längerem Namen: öffnen und umbenennen geht weiter.
   const long = 'x'.repeat(130);
-  const short = (await user.call('POST', '/api/projects/create', { name: 'alt' })).body.root;
+  const short = rootOf(srv, (await user.call('POST', '/api/projects/create', { name: 'alt' })).body);
   const longRoot = path.join(path.dirname(short), long);
   fs.renameSync(short, longRoot);
   assert.strictEqual((await user.call('POST', '/api/projects/open', { root: longRoot })).status, 200);
