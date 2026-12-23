@@ -56,3 +56,9 @@
 - ⬜ #270 Verlauf ohne Auswahl: „Links eine Datei und rechts eine Version auswählen, um einen Diff zu sehen.“
 - ⬜ #276 „Mit KI erklären“: Häkchen für Kompilierfehler bleibt danach gesetzt.
 - ⬜ #282 CI extra vor dem nächsten Release einmal von Hand starten (`gh workflow run ci-extra.yml`, erst nach Merge auf master möglich): Jobs „TeX unter Ubuntu“ und „macOS“ sind grün.
+- ⬜ #271 Frisches Konto ohne Projekte: Einstiegstext und „Erstes Projekt anlegen“ sichtbar, der Knopf öffnet den Anlegen-Dialog; Suche ohne Treffer zeigt „Keine Projekte gefunden.“ ohne Knopf.
+- ⬜ #294 „Geteilt mit mir“, Archiv, Papierkorb und ein Label anklicken: Überschrift folgt.
+- ⬜ #294 Einladungslink verwenden, abmelden, denselben Link erneut öffnen: „Einladung ungültig“ mit „Zur Anmeldung“; ein frischer Link zeigt das Formular.
+- ⬜ #271 Projekt in den Papierkorb (einzeln und mehrere), Label löschen, Token widerrufen: Rückfrage erscheint im App-Dialog über dem offenen Fenster, Abbrechen ändert nichts.
+- ⬜ #271 Tastenkürzel ohne Zusatztaste und mit Konflikt belegen: Meldung bzw. Rückfrage erscheint, danach lässt sich weiter belegen.
+- ⬜ #294 Angemeldet einen widerrufenen Beitrittslink öffnen: Meldung erscheint.
