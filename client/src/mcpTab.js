@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { publicOrigin, authApi, getProjectId } from './api.js';
 import { copyText } from './clipboard.js';
+import { askConfirm, showMessage } from './dialogs.js';
 
 // Settings tab "MCP": tokens for external AI tools (Claude, Codex, Cursor) with single rights per project.
 const DOCS_URL = 'https://github.com/felix-d-git/LaTeX-IDE/blob/master/docs/MCP.md';
@@ -140,6 +141,7 @@ export function renderMcpTab() {
   wrap.appendChild(el('p')).appendChild(link);
 
   const created = el('div');
+  let createdId = null; // Token, dessen Klartext gerade unter „created“ steht
   const list = el('div');
   const name = el('input', 'settings-pw-input');
   name.placeholder = 'Name (z. B. Claude Code)';
@@ -176,8 +178,13 @@ export function renderMcpTab() {
           }
         });
         revoke.addEventListener('click', async () => {
-          if (!confirm(`Token „${t.name}“ widerrufen? Verbundene Tools verlieren sofort den Zugriff.`)) return;
-          await authApi.revokeMcpToken(t.id);
+          if (!(await askConfirm({ title: 'Token widerrufen', text: `Token „${t.name}“ widerrufen? Verbundene Tools verlieren sofort den Zugriff.`, okText: 'Widerrufen', danger: true }))) return;
+          try {
+            await authApi.revokeMcpToken(t.id);
+          } catch (e) {
+            return showMessage({ title: 'Nicht widerrufen', text: e.message });
+          }
+          if (t.id === createdId) created.innerHTML = '';
           refresh();
         });
         box.append(el('strong', null, t.name), note(`erstellt ${formatDate(t.createdAt)}${t.lastUsedAt ? `, zuletzt benutzt ${formatDate(t.lastUsedAt)}` : ''}`), ed, save, revoke, state);
@@ -192,7 +199,8 @@ export function renderMcpTab() {
     msg.textContent = '';
     try {
       const { perms, projects } = editor.get();
-      const { token } = await authApi.createMcpToken(name.value, perms, projects);
+      const { token, id } = await authApi.createMcpToken(name.value, perms, projects);
+      createdId = id;
       name.value = '';
       created.innerHTML = '';
       created.append(

@@ -55,12 +55,12 @@ test('Zurücksetzen prüft Konflikte wie das Belegen (#292)', async () => {
   kb.setCombosForAction(b[0], [combo]); // Standard von a ist jetzt anderweitig vergeben
 
   const asked = [];
-  kb.resetAction(a[0], (c, label) => { asked.push([c, label]); return false; });
+  await kb.resetAction(a[0], (c, label) => { asked.push([c, label]); return false; });
   assert.deepEqual(asked, [[combo, b[1].label]]);
   assert.deepEqual(kb.getEffectiveBindings()[a[0]].combos, ['ctrl+alt+9'], 'Abbruch ändert nichts');
   assert.deepEqual(kb.getEffectiveBindings()[b[0]].combos, [combo]);
 
-  kb.resetAction(a[0], () => true);
+  await kb.resetAction(a[0], () => true);
   assert.deepEqual(kb.getEffectiveBindings()[a[0]].combos, a[1].combos);
   assert.ok(!kb.getEffectiveBindings()[b[0]].combos.includes(combo), 'dort entfernt');
   delete globalThis.localStorage;

@@ -162,7 +162,7 @@ export function setupNewFileDialog({ onCreated, onUpload }) {
         hide();
         onCreated && onCreated(path);
       } catch (e) {
-        alert('Fehler: ' + e.message);
+        showMessage({ title: 'Fehler', text: e.message });
       } finally {
         btn.disabled = false;
       }
@@ -186,12 +186,12 @@ export function setupNewFileDialog({ onCreated, onUpload }) {
       const { files } = await api.importFiles(project.value);
       for (const f of files) file.add(new Option(f, f));
     };
-    project.addEventListener('change', () => loadFiles().catch((e) => alert(e.message)));
+    project.addEventListener('change', () => loadFiles().catch((e) => showMessage({ title: 'Dateien nicht geladen', text: e.message })));
     api.importProjects().then(({ projects }) => {
       if (!projects.length) wrap.prepend(note('Keine anderen Projekte, auf die du Zugriff hast.'));
       for (const p of projects) project.add(new Option(p.name, p.id));
       return loadFiles();
-    }).catch((e) => alert(e.message));
+    }).catch((e) => showMessage({ title: 'Projekte nicht geladen', text: e.message }));
     return wrap;
   }
 
@@ -281,7 +281,7 @@ export function setupNewFolderDialog({ onCreated }) {
     modal.classList.add('hidden');
   }
 
-  async function confirm() {
+  async function create() {
     const name = input.value.trim();
     if (!name) return;
     try {
@@ -296,9 +296,9 @@ export function setupNewFolderDialog({ onCreated }) {
 
   btnClose.addEventListener('click', hide);
   btnCancel.addEventListener('click', hide);
-  btnConfirm.addEventListener('click', confirm);
+  btnConfirm.addEventListener('click', create);
   input.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') confirm();
+    if (e.key === 'Enter') create();
     if (e.key === 'Escape') hide();
   });
 

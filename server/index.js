@@ -526,6 +526,12 @@ function sendVerifyMail(req, user) {
   });
 }
 
+// Nur gültig/ungültig, damit die Anmeldeseite bei verbrauchten Links kein Formular zeigt (#294).
+app.post('/api/auth/invite-check', notLocal, limitToken, (req, res) => {
+  if (!auth.getValidInvite(String(req.body.token || ''))) return res.status(400).json({ error: 'Der Einladungslink ist ungültig, abgelaufen oder bereits verwendet.' });
+  res.json({ ok: true });
+});
+
 // Registration stays invite-gated: without a valid admin token nobody gets an account.
 app.post('/api/auth/register', limitRegister, ah(async (req, res) => {
   const { token, username, email, password } = req.body;
@@ -834,7 +840,10 @@ app.post('/api/admin/update', authMw.requireAuth, authMw.requireAdmin, (req, res
 app.get('/api/admin/audit', authMw.requireAuth, authMw.requireAdmin, (req, res) => {
   const limit = Math.max(1, Math.min(1000, parseInt(req.query.limit, 10) || 200));
   const event = typeof req.query.event === 'string' && req.query.event ? req.query.event : undefined;
-  res.json({ entries: auditRecent({ limit, event }), warning: auditWarning() });
+  // Namen statt Kennungen in der Anzeige (#271); gespeichert bleibt die Kennung.
+  const userName = (id) => auth.findUserById(id)?.username || `gelöschtes Konto (${String(id).slice(0, 8)})`;
+  const entries = auditRecent({ limit, event }).map((e) => (e.user ? { ...e, userName: userName(e.user) } : e));
+  res.json({ entries, warning: auditWarning() });
 });
 
 // --- MCP endpoint for external AI tools (own Bearer tokens, see lib/mcp.js) ---
@@ -1085,7 +1094,7 @@ app.post('/api/auth/mcp-token', (req, res) => {
   try {
     const token = auth.createMcpToken(req.user.id, { name: req.body.name, ...newMcpScope(req) });
     audit('mcp_token_created', req, { name: clip(req.body.name, 64) });
-    res.json({ token });
+    res.json({ token, id: auth.listMcpTokens(req.user.id).at(-1).id });
   } catch (e) {
     res.status(e.status || 400).json({ error: e.message });
   }
@@ -1771,9 +1780,19 @@ function labelFields(body, partial) {
   return out;
 }
 
+// Je Nutzer jeder Name nur einmal, ohne Groß-/Kleinschreibung (Randleerzeichen entfernt labelFields, #271).
+function assertLabelNameFree(userId, name, id) {
+  const key = (n) => String(n).trim().normalize('NFC').toLowerCase();
+  const { labels } = state.getLabels(userId);
+  const own = labels.find((l) => l.id === id);
+  if (own && key(own.name) === key(name)) return; // Bestandsdubletten bleiben änderbar (z. B. Farbe)
+  if (labels.some((l) => l.id !== id && key(l.name) === key(name))) throw new Error(`Ein Label „${name}“ gibt es schon.`);
+}
+
 app.post('/api/labels', (req, res) => {
   try {
     const f = labelFields(req.body, false);
+    assertLabelNameFree(req.user.id, f.name);
     res.json(state.addLabel(req.user.id, f.name, f.color));
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -1782,7 +1801,9 @@ app.post('/api/labels', (req, res) => {
 
 app.put('/api/labels/:id', (req, res) => {
   try {
-    const l = state.updateLabel(req.user.id, req.params.id, labelFields(req.body, true));
+    const f = labelFields(req.body, true);
+    if (f.name !== undefined) assertLabelNameFree(req.user.id, f.name, req.params.id);
+    const l = state.updateLabel(req.user.id, req.params.id, f);
     if (!l) return res.status(404).json({ error: 'Label nicht gefunden.' });
     res.json(l);
   } catch (e) {

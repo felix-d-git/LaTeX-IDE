@@ -397,7 +397,7 @@
           </div>
         </aside>
         <div class="dash-content">
-          <h1>Alle Projekte</h1>
+          <h1 id="dash-title">Alle Projekte</h1>
           <div class="dash-toolbar">
             <div class="dash-search-wrap">
               <svg class="ui-icon dash-search-icon"><use href="#i-search"></use></svg>
@@ -441,7 +441,10 @@
               </thead>
               <tbody id="projects-table-body"></tbody>
             </table>
-            <div id="projects-empty" class="hidden">Keine Projekte gefunden.</div>
+            <div id="projects-empty" class="hidden">
+              <p id="projects-empty-text">Keine Projekte gefunden.</p>
+              <button id="projects-empty-new" class="btn-new-project hidden">Erstes Projekt anlegen</button>
+            </div>
           </div>
         </div>
       </div>

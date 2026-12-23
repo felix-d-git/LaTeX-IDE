@@ -7,6 +7,7 @@ import {
   comboFromEvent,
   requiresModifier,
 } from './keybindings.js';
+import { askConfirm, showMessage } from './dialogs.js';
 
 function comboLabel(combo) {
   return combo
@@ -15,7 +16,7 @@ function comboLabel(combo) {
     .join(' + ');
 }
 
-const confirmClash = (combo, label) => confirm(`„${combo}" ist schon „${label}" zugeordnet. Dort entfernen und hier verwenden?`);
+const confirmClash = (combo, label) => askConfirm({ title: 'Tastenkürzel belegt', text: `„${combo}" ist schon „${label}" zugeordnet. Dort entfernen und hier verwenden?`, okText: 'Übernehmen' });
 
 // Feste CodeMirror-Kürzel (nicht über die Hotkey-Einstellungen änderbar).
 const EDITOR_DEFAULTS = {
@@ -120,8 +121,8 @@ export function setupHotkeySettings() {
 
       const resetBtn = document.createElement('button');
       resetBtn.textContent = 'Zurücksetzen';
-      resetBtn.addEventListener('click', () => {
-        resetAction(id, confirmClash);
+      resetBtn.addEventListener('click', async () => {
+        await resetAction(id, confirmClash);
         render();
       });
       row.appendChild(resetBtn);
@@ -130,7 +131,7 @@ export function setupHotkeySettings() {
     }
   }
 
-  list.addEventListener('keydown', (e) => {
+  list.addEventListener('keydown', async (e) => {
     if (!capturingFor) return;
     e.preventDefault();
     e.stopPropagation();
@@ -142,22 +143,20 @@ export function setupHotkeySettings() {
     const combo = comboFromEvent(e);
     if (!combo) return; // just a bare modifier key, keep waiting
     if (!requiresModifier(combo)) {
-      alert('Hotkeys benötigen mindestens eine Modifikatortaste (Strg/Alt/Cmd), damit normales Tippen nicht blockiert wird.');
+      await showMessage({ title: 'Modifikatortaste fehlt', text: 'Hotkeys benötigen mindestens eine Modifikatortaste (Strg/Alt/Cmd), damit normales Tippen nicht blockiert wird.' });
+      list.querySelector(`.hotkey-add[data-action-id="${capturingFor}"]`)?.focus(); // weiter aufnehmen
       return;
     }
+    const target = capturingFor;
+    capturingFor = null; // während der Rückfrage nichts aufnehmen
     const bindings = getEffectiveBindings();
-    const def = bindings[capturingFor];
-    const clash = Object.entries(bindings).find(([id, d]) => id !== capturingFor && d.scope === def.scope && d.combos.includes(combo));
-    if (clash && !confirmClash(combo, clash[1].label)) {
-      capturingFor = null;
-      render();
-      return;
-    }
+    const def = bindings[target];
+    const clash = Object.entries(bindings).find(([id, d]) => id !== target && d.scope === def.scope && d.combos.includes(combo));
+    if (clash && !(await confirmClash(combo, clash[1].label))) return render();
     if (clash) setCombosForAction(clash[0], clash[1].combos.filter((c) => c !== combo));
     if (!def.combos.includes(combo)) {
-      setCombosForAction(capturingFor, [...def.combos, combo]);
+      setCombosForAction(target, [...def.combos, combo]);
     }
-    capturingFor = null;
     render();
   });
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { api } from './api.js';
-import { askText } from './dialogs.js';
+import { askText, askConfirm, showMessage } from './dialogs.js';
 
 function formatLastModified(ms) {
   if (!ms) return '–';
@@ -15,6 +15,30 @@ function formatLastModified(ms) {
   if (diffD < 30) return `vor ${diffD} Tag${diffD === 1 ? '' : 'en'}`;
   return new Date(ms).toLocaleDateString('de-DE', { year: 'numeric', month: 'short', day: 'numeric' });
 }
+
+// Erster freier Name „X (Copy)“, „X (Copy 2)“, … innerhalb der 100 Zeichen des Servers (#271).
+export function copyName(name, existing) {
+  const taken = new Set(existing.map((n) => n.toLowerCase()));
+  for (let i = 1; ; i++) {
+    const suffix = i === 1 ? ' (Copy)' : ` (Copy ${i})`;
+    const candidate = name.slice(0, 100 - suffix.length) + suffix;
+    if (!taken.has(candidate.toLowerCase())) return candidate;
+  }
+}
+
+const VIEW_TITLES = { projects: 'Alle Projekte', shared: 'Geteilt mit mir', archive: 'Archiviert', trash: 'Papierkorb' };
+export const dashTitle = (mode, label) => (label ? `${VIEW_TITLES[mode]} – ${label}` : VIEW_TITLES[mode]);
+
+// Text der leeren Liste; create = Knopf zum Anlegen. hasOther: es gibt Archiviertes oder Gelöschtes.
+export function emptyState(mode, filtering, hasOther) {
+  if (filtering) return { text: 'Keine Projekte gefunden.', create: false };
+  if (mode === 'projects') {
+    return { text: hasOther ? 'Keine aktiven Projekte.' : 'Du hast noch kein Projekt. Lege dein erstes an – oder lade über „Neues Projekt“ ein Zip hoch.', create: true };
+  }
+  return { text: { shared: 'Noch keine Projekte mit dir geteilt.', archive: 'Keine archivierten Projekte.', trash: 'Der Papierkorb ist leer.' }[mode], create: false };
+}
+
+const fail = (title, e) => showMessage({ title, text: e.message });
 
 function triggerDownload(url, filename) {
   const a = document.createElement('a');
@@ -46,6 +70,8 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
   const tabTrash = document.getElementById('tab-trash');
   const tbody = document.getElementById('projects-table-body');
   const emptyEl = document.getElementById('projects-empty');
+  const emptyNew = document.getElementById('projects-empty-new');
+  const titleEl = document.getElementById('dash-title');
   const btnAllProjects = document.getElementById('btn-all-projects');
   const btnNewProject = document.getElementById('btn-new-project');
   const sortHeaders = document.querySelectorAll('#projects-table th.sortable');
@@ -140,6 +166,11 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
 
     tbody.innerHTML = '';
     emptyEl.classList.toggle('hidden', filtered.length > 0);
+    const empty = emptyState(mode, !!(q || labelFilter), !!(cache.archivedProjects.length || cache.trashedProjects.length));
+    document.getElementById('projects-empty-text').textContent = empty.text;
+    emptyNew.classList.toggle('hidden', !empty.create);
+    const activeLabel = cache.labels.labels.find((l) => l.id === labelFilter);
+    titleEl.textContent = dashTitle(mode, activeLabel && activeLabel.name);
 
     visibleKeys = filtered.map(keyOf);
     const existing = new Set([...cache.localProjects, ...(cache.sharedProjects || []), ...cache.trashedProjects, ...(cache.archivedProjects || [])].map(keyOf));
@@ -244,8 +275,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
   // Nur eigene Projekte (Ordnername) - geteilte sind Root-Pfade.
   const ownedSelected = () => [...selected].filter((k) => !k.startsWith('/') && !/^[A-Za-z]:/.test(k));
 
-  async function bulkRun(label, fn) {
-    const names = ownedSelected();
+  async function bulkRun(label, fn, names = ownedSelected()) {
     const errors = [];
     for (const n of names) {
       try {
@@ -256,11 +286,15 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
     }
     selected.clear();
     await refresh();
-    if (errors.length) alert(`${label} fehlgeschlagen:\n${errors.join('\n')}`);
+    if (errors.length) await showMessage({ title: `${label} fehlgeschlagen`, text: errors.join('\n') });
   }
 
-  bulkTrash.addEventListener('click', () => {
-    if (confirm(`${ownedSelected().length} Projekt(e) in den Papierkorb verschieben?`)) bulkRun('In Papierkorb', (n) => api.trashProject(n, mode === 'archive' ? 'archive' : undefined));
+  bulkTrash.addEventListener('click', async () => {
+    // Auswahl und Ansicht vor der Rückfrage festhalten.
+    const names = ownedSelected();
+    const from = mode === 'archive' ? 'archive' : undefined;
+    const ok = await askConfirm({ title: 'In Papierkorb', text: `${names.length} Projekt(e) in den Papierkorb verschieben?`, okText: 'Verschieben', danger: true });
+    if (ok) bulkRun('In Papierkorb', (n) => api.trashProject(n, from), names);
   });
   bulkArchive.addEventListener('click', () => {
     if (mode === 'archive') bulkRun('Wiederherstellen', (n) => api.unarchiveProject(n));
@@ -302,7 +336,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
           cache.labels = await api.assignLabel(keys, l.id, cb.checked);
           render();
         } catch (e) {
-          alert('Fehler: ' + e.message);
+          fail('Label nicht zugewiesen', e);
         }
       });
       row.append(cb, chip(l));
@@ -344,13 +378,13 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
       del.textContent = '×';
       del.title = 'Label löschen';
       del.addEventListener('click', async () => {
-        if (!confirm(`Label "${l.name}" löschen?`)) return;
+        if (!(await askConfirm({ title: 'Label löschen', text: `Label "${l.name}" löschen?`, okText: 'Löschen', danger: true }))) return;
         try {
           await api.deleteLabel(l.id);
           if (labelFilter === l.id) labelFilter = null;
           await refresh();
         } catch (e) {
-          alert('Fehler: ' + e.message);
+          fail('Label nicht gelöscht', e);
         }
       });
       row.append(b, edit, del);
@@ -390,7 +424,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
       labelForm.classList.add('hidden');
       await refresh();
     } catch (err) {
-      alert('Fehler: ' + err.message);
+      fail('Label nicht gespeichert', err);
     }
   });
 
@@ -409,7 +443,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
         desktopInfo.localOnly = (await r.json()).localOnly;
         render();
       } catch (err) {
-        alert('Fehler: ' + err.message);
+        fail('Synchronisierung nicht geändert', err);
       }
     });
     btn.title = only ? 'Dieses Projekt wird nicht mit dem Server synchronisiert - klicken, um die Synchronisierung einzuschalten' : 'Wird mit dem Server synchronisiert - klicken für "nur lokal"';
@@ -454,7 +488,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
       onOpenProject(projectId);
       hide();
     } catch (e) {
-      alert('Zip-Upload fehlgeschlagen: ' + e.message);
+      fail('Zip-Upload fehlgeschlagen', e);
     } finally {
       wrap.classList.add('hidden');
     }
@@ -481,7 +515,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
       onOpenProject(projectId);
       hide();
     } catch (e) {
-      alert('Fehler beim Anlegen: ' + e.message);
+      fail('Fehler beim Anlegen', e);
     }
   }
 
@@ -492,16 +526,19 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
       await api.renameProject(oldName, newName);
       await refresh();
     } catch (e) {
-      alert('Fehler beim Umbenennen: ' + e.message);
+      fail('Fehler beim Umbenennen', e);
     }
   }
 
   // "Copy project" modal: name field pre-filled with
   // "<name> (Copy)", confirming navigates straight into the new project
   // instead of just refreshing the dashboard row.
-  function showCopyDialogFor(name) {
+  async function showCopyDialogFor(name) {
+    // Frisch laden: der Aufruf aus dem Projektmenü kommt ohne aktuelle Übersicht.
+    const data = await api.listProjects().catch(() => cache);
+    const taken = ['localProjects', 'archivedProjects', 'trashedProjects'].flatMap((k) => (data[k] || []).map((p) => p.name));
     pendingCopySource = name;
-    copyNameInput.value = `${name.slice(0, 93)} (Copy)`;
+    copyNameInput.value = copyName(name, taken);
     copyDialogEl.classList.remove('hidden');
     setTimeout(() => {
       copyNameInput.focus();
@@ -525,7 +562,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
       onOpenProject(projectId);
       hide();
     } catch (e) {
-      alert('Fehler beim Kopieren: ' + e.message);
+      fail('Fehler beim Kopieren', e);
     }
   }
 
@@ -548,7 +585,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
       triggerDownload(blobUrl, `${name}.pdf`);
       setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
     } catch (e) {
-      alert(e.message);
+      fail('Download fehlgeschlagen', e);
     }
   }
 
@@ -557,7 +594,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
       await api.archiveProject(name);
       await refresh();
     } catch (e) {
-      alert('Fehler: ' + e.message);
+      fail('Archivieren fehlgeschlagen', e);
     }
   }
 
@@ -566,17 +603,17 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
       await api.unarchiveProject(name);
       await refresh();
     } catch (e) {
-      alert('Fehler: ' + e.message);
+      fail('Wiederherstellen fehlgeschlagen', e);
     }
   }
 
   async function trashProject(name, from) {
-    if (!confirm(`"${name}" in den Papierkorb verschieben?`)) return;
+    if (!(await askConfirm({ title: 'In Papierkorb', text: `"${name}" in den Papierkorb verschieben?`, okText: 'Verschieben', danger: true }))) return;
     try {
       await api.trashProject(name, from);
       await refresh();
     } catch (e) {
-      alert('Fehler: ' + e.message);
+      fail('Verschieben fehlgeschlagen', e);
     }
   }
 
@@ -585,17 +622,17 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
       await api.restoreProject(name);
       await refresh();
     } catch (e) {
-      alert('Fehler: ' + e.message);
+      fail('Wiederherstellen fehlgeschlagen', e);
     }
   }
 
   async function deletePermanently(name) {
-    if (!confirm(`"${name}" endgültig und unwiderruflich löschen?`)) return;
+    if (!(await askConfirm({ title: 'Endgültig löschen', text: `"${name}" endgültig und unwiderruflich löschen?`, okText: 'Löschen', danger: true }))) return;
     try {
       await api.deleteProjectPermanently(name);
       await refresh();
     } catch (e) {
-      alert('Fehler: ' + e.message);
+      fail('Löschen fehlgeschlagen', e);
     }
   }
 
@@ -615,6 +652,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
   if (btnAllProjects) btnAllProjects.addEventListener('click', show);
   btnNewProject.addEventListener('click', () => newMenu.classList.toggle('hidden'));
   document.getElementById('btn-new-empty').addEventListener('click', newProject);
+  emptyNew.addEventListener('click', newProject);
   document.getElementById('btn-new-zip').addEventListener('click', () => {
     newMenu.classList.add('hidden');
     zipInput.click();
