@@ -38,6 +38,14 @@ function submitOnEnter(fields, btn) {
   for (const f of fields) f.addEventListener('keydown', (e) => e.key === 'Enter' && btn.click());
 }
 
+// Überschrift und Text nach der Registrierung (#270). needsVerification ohne Mail = Admin-Bestätigung
+// oder fehlgeschlagener Versand: dann nennt die Servermeldung den Grund, ein Link-Hinweis wäre falsch.
+export function registerResult({ needsVerification, message }) {
+  if (!needsVerification) return { title: 'Konto angelegt', text: 'Konto angelegt, du kannst dich jetzt anmelden.' };
+  if (!message.includes('Bestätigungsmail an ')) return { title: 'Bestätigung erforderlich', text: message };
+  return { title: 'Bitte E-Mail bestätigen', text: `${message} Erst nach dem Klick auf den Link darin kannst du dich anmelden.` };
+}
+
 // Handles the logged-out state of the app: login, invite-gated
 // self-registration with e-mail verification, forgot/reset password, and the
 // desktop-app connect confirmation. Query params pick the first form:
@@ -162,11 +170,12 @@ export function setupAuthView({ onAuthenticated }) {
         withErrorHandling(async () => {
           if (!inviteToken) throw new Error('Registrierung nur mit Einladungslink möglich.');
           if (password.value !== passwordConfirm.value) throw new Error('Passwörter stimmen nicht überein.');
-          const { message } = await authApi.register(inviteToken, username.value.trim(), email.value.trim(), password.value);
+          const res = await authApi.register(inviteToken, username.value.trim(), email.value.trim(), password.value);
           clearQueryParams();
-          title.textContent = 'Bitte E-Mail bestätigen';
+          const done = registerResult(res);
+          title.textContent = done.title;
           body.innerHTML = '';
-          body.append(note(`${message} Erst nach dem Klick auf den Link darin kannst du dich anmelden.`), linkRow('Zur Anmeldung', () => go('login')));
+          body.append(note(done.text), linkRow('Zur Anmeldung', () => go('login')));
         }),
       true
     );

@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 const fs = require('fs');
 const path = require('path');
-const { safeResolve, resolveEntry, assertUserPath, sameEntry, isIgnored } = require('./fsTree');
+const { safeResolve, resolveEntry, assertUserPath, assertNewNames, sameEntry, isIgnored } = require('./fsTree');
 
 const INVALID_NAME_RE = /[\\/:*?"<>|]/;
 
@@ -34,6 +34,7 @@ function uniqueDest(dir, name) {
 function createFolder(root, relPath) {
   const abs = assertUserPath(root, relPath);
   if (fs.existsSync(abs)) throw new Error('Ordner existiert bereits.');
+  assertNewNames(root, abs);
   fs.mkdirSync(abs, { recursive: true });
   return toRel(root, abs);
 }
@@ -41,6 +42,7 @@ function createFolder(root, relPath) {
 function createFile(root, relPath) {
   const abs = assertUserPath(root, relPath);
   if (fs.existsSync(abs)) throw new Error('Datei existiert bereits.');
+  assertNewNames(root, abs);
   fs.mkdirSync(path.dirname(abs), { recursive: true });
   fs.writeFileSync(abs, '', 'utf8');
   return toRel(root, abs);
@@ -55,6 +57,7 @@ function renamePath(root, relPath, newName) {
   assertUserPath(root, path.relative(root, dest));
   // Nur Groß-/Kleinschreibung geändert: auf case-insensitiven Dateisystemen existiert dest (= abs) schon.
   if (fs.existsSync(dest) && !sameEntry(abs, dest)) throw new Error('Am Ziel existiert bereits eine Datei/ein Ordner mit diesem Namen.');
+  assertNewNames(root, dest);
   fs.renameSync(abs, dest);
   return toRel(root, dest);
 }
@@ -240,9 +243,10 @@ function uploadFile(root, relDir, name, contentBase64, overwrite = false) {
   const safeName = assertValidName(name);
   const dirAbs = assertUserPath(root, relDir || '', { allowRoot: true });
   assertUserPath(root, path.relative(root, path.join(dirAbs, safeName)));
-  fs.mkdirSync(dirAbs, { recursive: true });
   const exact = path.join(dirAbs, safeName);
   const dest = overwrite && !(fs.existsSync(exact) && fs.statSync(exact).isDirectory()) ? exact : uniqueDest(dirAbs, safeName);
+  assertNewNames(root, dest);
+  fs.mkdirSync(dirAbs, { recursive: true });
   fs.writeFileSync(dest, Buffer.from(contentBase64, 'base64'));
   return toRel(root, dest);
 }

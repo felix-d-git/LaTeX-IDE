@@ -385,9 +385,11 @@ async function openFile(path, line) {
   if (!openOrder.includes(path)) openOrder.push(path);
 
   if (kind === 'text') {
+    const pid = currentProjectId;
     try {
       await openSession(path);
     } catch (e) {
+      if (pid !== currentProjectId) return; // Projekt gewechselt: Fehler gehört zum alten
       if (e.status === 415) return openLegacyFile(path, e.data && e.data.error);
       alert(`Datei kann nicht geöffnet werden: ${path}\n${e.message}`);
       openOrder = openOrder.filter((p) => p !== path);

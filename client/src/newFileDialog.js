@@ -3,6 +3,13 @@
 import { api } from './api.js';
 
 import { referencePrefs } from './latexCompletions.js';
+import { showMessage } from './dialogs.js';
+
+// Ohne Endung legt der Server die Datei an, der Editor öffnet sie aber nicht (#270).
+export function newFileNameError(name) {
+  const base = name.split('/').pop();
+  return /\.[^.]+$/.test(base) || base.toLowerCase() === 'latexmkrc' ? '' : 'Bitte eine Endung angeben, z. B. .tex, .bib oder .txt.';
+}
 
 export function setupNewFileDialog({ onCreated, onUpload }) {
   const modal = document.getElementById('new-file-dialog');
@@ -32,6 +39,14 @@ export function setupNewFileDialog({ onCreated, onUpload }) {
     input.value = 'name.tex';
     label.appendChild(input);
     wrap.appendChild(label);
+    const error = document.createElement('p');
+    error.className = 'field-error';
+    error.setAttribute('role', 'alert');
+    wrap.appendChild(error);
+    const setError = (msg) => {
+      error.textContent = msg;
+      input.setAttribute('aria-invalid', String(!!msg));
+    };
     // Only "name" is pre-selected so typing immediately replaces it, ".tex" stays untouched.
     setTimeout(() => {
       input.focus();
@@ -49,17 +64,20 @@ export function setupNewFileDialog({ onCreated, onUpload }) {
     create.disabled = true;
     input.addEventListener('input', () => {
       create.disabled = !input.value.trim() || input.value === 'name.tex';
+      setError('');
     });
     const doCreate = async () => {
       const name = input.value.trim();
       if (create.disabled) return;
+      const invalid = newFileNameError(name);
+      if (invalid) return setError(invalid);
       try {
         const relPath = targetDir ? `${targetDir}/${name}` : name;
         const { path } = await api.createFile(relPath);
         hide();
         onCreated && onCreated(path);
       } catch (e) {
-        alert('Fehler beim Anlegen: ' + e.message);
+        setError(e.message);
       }
     };
     create.onclick = doCreate;
@@ -272,7 +290,7 @@ export function setupNewFolderDialog({ onCreated }) {
       hide();
       onCreated && onCreated();
     } catch (e) {
-      alert('Fehler beim Anlegen: ' + e.message);
+      showMessage({ title: 'Fehler beim Anlegen', text: e.message });
     }
   }
 

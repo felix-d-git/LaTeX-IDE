@@ -6,6 +6,7 @@ import { renderMcpTab } from './mcpTab.js';
 import { renderAiTab } from './aiPanel.js';
 import { REFERENCES_KEY, referencePrefs } from './latexCompletions.js';
 import { normalizeLtUrl, testLanguageTool } from './languageTool.js';
+import { FONT_SIZE, fontSizePx } from './fontSize.js';
 
 const APPEARANCE_KEY = 'latex-ide-appearance-v1';
 const SPELLING_KEY = 'latex-ide-spelling-v1';
@@ -38,6 +39,7 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
   const body = document.getElementById('settings-tab-body');
 
   let appearance = loadJson(APPEARANCE_KEY, DEFAULT_APPEARANCE);
+  appearance.fontSize = fontSizePx(appearance.fontSize);
   let spelling = loadJson(SPELLING_KEY, DEFAULT_SPELLING);
   let editorPrefs = loadJson(EDITOR_KEY, DEFAULT_EDITOR);
   let references = referencePrefs();
@@ -428,13 +430,16 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
         applyEditorPrefs();
       })
     );
-    wrap.appendChild(
-      textField('Editor font size', appearance.fontSize, (value) => {
-        appearance = { ...appearance, fontSize: value };
-        saveJson(APPEARANCE_KEY, appearance);
-        editorMgr && editorMgr.setFontSettings(appearance);
-      })
-    );
+    const size = Object.assign(document.createElement('input'), {
+      type: 'number', min: FONT_SIZE.min, max: FONT_SIZE.max, step: FONT_SIZE.step, value: parseFloat(appearance.fontSize),
+    });
+    size.addEventListener('change', () => {
+      appearance = { ...appearance, fontSize: fontSizePx(size.value) };
+      size.value = parseFloat(appearance.fontSize);
+      saveJson(APPEARANCE_KEY, appearance);
+      editorMgr && editorMgr.setFontSettings(appearance);
+    });
+    wrap.appendChild(field('Editor font size (px)', size));
     wrap.appendChild(
       textField('Editor font family', appearance.fontFamily, (value) => {
         appearance = { ...appearance, fontFamily: value };

@@ -14,7 +14,7 @@ const collab = require('./collab');
 const mcpAuthor = (a) => ({ id: a.user.id, name: `${auth.toPublicUser(a.user).username} (KI: ${a.name})`, via: 'mcp' });
 const comments = require('./comments');
 const treeOps = require('./treeOps');
-const { buildTree, isTextFile, safeResolve, isIgnored, canonRel } = require('./fsTree');
+const { buildTree, isTextFile, safeResolve, isIgnored, canonRel, assertNewNames } = require('./fsTree');
 const { searchProject } = require('./search');
 const { errorText } = require('./errors');
 const { findMainCandidate } = require('./compile');
@@ -334,6 +334,7 @@ function createMcp(ctx) {
       async (a, args) => {
         const root = resolveRoot(a, args);
         const rel = anyPath(root, args.path);
+        assertNewNames(root, safeResolve(root, rel));
         if (args.encoding === 'base64') {
           const abs = safeResolve(root, rel);
           if (fs.existsSync(abs)) throw new Error('Datei existiert bereits.');
@@ -376,6 +377,7 @@ function createMcp(ctx) {
         if (!fs.existsSync(absFrom)) throw new Error('Nicht gefunden.');
         if (fs.existsSync(absTo)) throw new Error('Am Ziel existiert bereits eine Datei/ein Ordner.');
         if (absTo.startsWith(absFrom + path.sep)) throw new Error('Ein Ordner kann nicht in sich selbst verschoben werden.');
+        assertNewNames(root, absTo, path.basename(absFrom));
         collab.flushRoot(root);
         fs.mkdirSync(path.dirname(absTo), { recursive: true });
         fs.renameSync(absFrom, absTo);
