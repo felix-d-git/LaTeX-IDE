@@ -5,6 +5,7 @@
 // Zeile trägt die Hervorhebung (die Sektion an der Cursorposition).
 
 import { verbatimRanges } from './latexLint.js';
+import { t } from './i18n.js';
 
 const LEVELS = ['part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph'];
 const SECTION_RE = /^\s*\\(part|chapter|section|subsection|subsubsection|paragraph)\*?\s*/;
@@ -48,8 +49,8 @@ function skipOptional(text, i) {
 }
 
 // Anzeigetext: Logos ausschreiben, \{ \} als Zeichen behalten, übrige Befehle weg.
-function cleanTitle(t) {
-  return t
+function cleanTitle(title) {
+  return title
     .replace(/\\(LaTeX|TeX|BibTeX)(?![a-zA-Z])(\{\})?/g, '$1')
     .replace(/\\([{}])/g, (_, c) => (c === '{' ? '\x01' : '\x02'))
     .replace(/\\([%&_#$ ])/g, '$1')
@@ -108,19 +109,23 @@ export function setupOutline({ editorMgr, getActivePath }) {
     return view.state.doc.lineAt(view.state.selection.main.head).number;
   }
 
+  function showEmpty(text) {
+    body.replaceChildren(Object.assign(document.createElement('div'), { className: 'outline-empty', textContent: text }));
+  }
+
   function render() {
     const path = getActivePath && getActivePath();
     body.innerHTML = '';
     // path kann eine Vorschau sein; dann gehört der Editorinhalt nicht dazu
     if (!path || path !== editorMgr.getActivePath() || !/\.(tex|ltx|sty|cls)$/i.test(path)) {
       items = [];
-      body.innerHTML = '<div class="outline-empty">Keine .tex-Datei geöffnet.</div>';
+      showEmpty(t('Keine .tex-Datei geöffnet.'));
       renderCrumbs(path, -1);
       return;
     }
     items = parseOutline(editorMgr.view.state.doc);
     if (items.length === 0) {
-      body.innerHTML = '<div class="outline-empty">Keine Gliederungsebenen gefunden.</div>';
+      showEmpty(t('Keine Gliederungsebenen gefunden.'));
       renderCrumbs(path, -1);
       return;
     }

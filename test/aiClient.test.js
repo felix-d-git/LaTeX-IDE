@@ -6,8 +6,10 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 
-const src = fs.readFileSync(path.join(__dirname, '../client/src/ai.js'), 'utf8');
-const load = () => import('data:text/javascript,' + encodeURIComponent(src));
+const load = async () => {
+  const { outputFiles } = await require('esbuild').build({ entryPoints: [path.join(__dirname, '../client/src/ai.js')], bundle: true, format: 'esm', write: false });
+  return import('data:text/javascript,' + encodeURIComponent(outputFiles[0].text));
+};
 const S = { baseUrl: 'http://localhost:11434/v1/', model: 'm', apiKey: 'k' };
 const realFetch = globalThis.fetch;
 test.afterEach(() => (globalThis.fetch = realFetch));

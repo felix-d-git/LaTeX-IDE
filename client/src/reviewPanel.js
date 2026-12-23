@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { listChanges, acceptChange, rejectChange, onReviewChanged } from './trackChanges.js';
 import { listConflicts, resolveConflict } from './collab.js';
+import { t } from './i18n.js';
 
 function snippetOf(text, max = 80) {
   const clean = text.replace(/\s+/g, ' ').trim();
@@ -41,7 +42,7 @@ export function setupReviewPanel({ editorMgr, getActivePath }) {
     list.innerHTML = '';
 
     if (!path) {
-      emptyEl.textContent = 'Keine Datei geöffnet.';
+      emptyEl.textContent = t('Keine Datei geöffnet.');
       emptyEl.classList.remove('hidden');
       return;
     }
@@ -56,15 +57,15 @@ export function setupReviewPanel({ editorMgr, getActivePath }) {
       el.className = 'review-item type-conflict';
       const type = document.createElement('div');
       type.className = 'review-item-type';
-      type.textContent = `⚠ Konflikt · Zeile ${l1 === l2 ? l1 : `${l1}–${l2}`}`;
+      const range = l1 === l2 ? l1 : `${l1}–${l2}`;
+      type.textContent = t`⚠ Konflikt · Zeile ${range}`;
       const text = document.createElement('div');
       text.className = 'review-item-text';
-      text.textContent =
-        'Du hast hier offline geändert, während jemand anderes dieselben Zeilen bearbeitet hat. Beide Änderungen wurden zusammengeführt – bitte prüfen.';
+      text.textContent = t('Du hast hier offline geändert, während jemand anderes dieselben Zeilen bearbeitet hat. Beide Änderungen wurden zusammengeführt – bitte prüfen.');
       const actions = document.createElement('div');
       actions.className = 'review-item-actions';
       const doneBtn = document.createElement('button');
-      doneBtn.textContent = 'Erledigt';
+      doneBtn.textContent = t('Erledigt');
       doneBtn.className = 'primary';
       doneBtn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -79,7 +80,7 @@ export function setupReviewPanel({ editorMgr, getActivePath }) {
     const items = listChanges(path);
     emptyEl.classList.toggle('hidden', items.length + conflicts.length > 0);
     if (items.length === 0) {
-      emptyEl.textContent = 'Keine nachverfolgten Änderungen in dieser Datei.';
+      emptyEl.textContent = t('Keine nachverfolgten Änderungen in dieser Datei.');
       return;
     }
 
@@ -90,25 +91,25 @@ export function setupReviewPanel({ editorMgr, getActivePath }) {
 
       const type = document.createElement('div');
       type.className = 'review-item-type';
-      type.textContent = `${item.type === 'insert' ? '+ Einfügung' : '– Löschung'}${item.user ? ' · ' + item.user.name : ''}`;
+      type.textContent = `${item.type === 'insert' ? t('+ Einfügung') : t('– Löschung')}${item.user ? ' · ' + item.user.name : ''}`;
       el.appendChild(type);
 
       const text = document.createElement('div');
       text.className = 'review-item-text';
-      text.textContent = snippetOf(item.text) || '(leer)';
+      text.textContent = snippetOf(item.text) || t('(leer)');
       el.appendChild(text);
 
       const actions = document.createElement('div');
       actions.className = 'review-item-actions';
       const acceptBtn = document.createElement('button');
-      acceptBtn.textContent = 'Accept';
+      acceptBtn.textContent = t('Annehmen');
       acceptBtn.className = 'primary';
       acceptBtn.addEventListener('click', (e) => {
         e.stopPropagation();
         acceptChange(path, item.id);
       });
       const rejectBtn = document.createElement('button');
-      rejectBtn.textContent = 'Reject';
+      rejectBtn.textContent = t('Ablehnen');
       rejectBtn.className = 'danger';
       rejectBtn.addEventListener('click', (e) => {
         e.stopPropagation();
