@@ -27,7 +27,7 @@ sudo usermod -aG docker "$USER"   # danach ab- und wieder anmelden
 ```bash
 git clone https://github.com/felix-d-git/LaTeX-IDE.git
 cd LaTeX-IDE
-git checkout "$(git describe --tags --abbrev=0)"   # neuestes Release statt Entwicklungsstand
+git checkout "$(git tag --sort=-v:refname | head -n 1)"  # neuestes Release statt Entwicklungsstand
 cp .env.example .env
 nano .env                                          # PUBLIC_URL, ADMIN_EMAIL, ADMIN_PASSWORD
 mkdir -p data && sudo chown 1000:1000 data         # vorher anlegen; der Container läuft als uid 1000, sonst Neustartschleife
