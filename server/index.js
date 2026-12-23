@@ -857,8 +857,11 @@ app.get('/mcp', (req, res) => res.status(405).set('Allow', 'POST').json({ error:
 app.use('/api', authMw.requireAuth);
 // #176: `..` segments (or an absolute `file`) in query/body fields: log only, the routes still refuse them themselves.
 app.use('/api', (req, res, next) => {
+  const projectRoute = req.path.startsWith('/projects/');
   for (const src of [req.query, req.body]) {
     for (const [k, v] of Object.entries(src || {})) {
+      // A project name of just `..` is a typo (400 from the route), not an attack (#262).
+      if (projectRoute && v === '..' && ['name', 'newName', 'oldName'].includes(k)) continue;
       if (typeof v === 'string' && (TRAVERSAL.test(v) || (k === 'file' && path.isAbsolute(v)))) audit('path_traversal_attempt', req, { param: clip(k, 32), value: clip(v) });
     }
   }
