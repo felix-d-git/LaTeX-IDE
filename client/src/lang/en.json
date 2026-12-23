@@ -1316,5 +1316,11 @@
   "ausklappen": "unfold",
   "Zeile einklappen": "Fold line",
   "Zeile ausklappen": "Unfold line",
-  "Auswahl gelöscht": "Selection deleted"
+  "Auswahl gelöscht": "Selection deleted",
+  "{0}, Zeile {1}": "{0}, line {1}",
+  "unbekannte Stelle": "unknown location",
+  "Erkläre diesen LaTeX-Fehler verständlich und nenne die wahrscheinlichste Ursache und die Korrektur.": "Explain this LaTeX error in plain words and name the most likely cause and the fix.",
+  "Stelle: {0}": "Location: {0}",
+  "Log-Auszug:\n{0}": "Log excerpt:\n{0}",
+  "Lies dazu {0} um Zeile {1} (read_file, ±15 Zeilen).": "Read {0} around line {1} for this (read_file, ±15 lines)."
 }

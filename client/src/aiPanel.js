@@ -287,13 +287,13 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
   // Stufe 1: „Mit KI erklären" an einer Fehlerkarte.
   function explainError(e) {
     show();
-    const loc = e.file ? `${e.file}${e.line ? ' Zeile ' + e.line : ''}` : 'unbekannte Stelle';
+    const loc = e.file ? e.line ? t`${e.file}, Zeile ${e.line}` : e.file : t('unbekannte Stelle');
     const prompt = [
-      `Erkläre diesen LaTeX-Fehler verständlich und nenne die wahrscheinlichste Ursache und die Korrektur.`,
-      `Fehler: ${e.message}`,
-      `Stelle: ${loc}`,
-      e.raw ? `Log-Auszug:\n${e.raw}` : '',
-      e.file && e.line ? `Lies dazu ${e.file} um Zeile ${e.line} (read_file, ±15 Zeilen).` : '',
+      t('Erkläre diesen LaTeX-Fehler verständlich und nenne die wahrscheinlichste Ursache und die Korrektur.'),
+      t`Fehler: ${e.message}`,
+      t`Stelle: ${loc}`,
+      e.raw ? t`Log-Auszug:\n${e.raw}` : '',
+      e.file && e.line ? t`Lies dazu ${e.file} um Zeile ${e.line} (read_file, ±15 Zeilen).` : '',
     ]
       .filter(Boolean)
       .join('\n');

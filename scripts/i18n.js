@@ -15,7 +15,7 @@ const UI = /[A-Za-zäöüß]{2,}[.,:]? [A-Za-zäöüß]{2,}|^[A-ZÄÖÜ][a-zäö
 // Texts that stay as they are: file => pattern. Prompts for the model, search patterns, names.
 const KEEP = {
   'ai.js': /^(<Adresse der IDE>|Ungültige Argumente|Werkzeug \{0\} ist|Schreibgrenze dieses|Vom Nutzer abgelehnt)/,
-  'aiPanel.js': /^(Modus „|Du bist der KI-Assistent|Wichtig: Dokumenttext|Datei \{0\} \(Zeilen|\[Kontext – Daten|Erkläre diesen LaTeX-Fehler|Antworte nur mit: OK)/,
+  'aiPanel.js': /^(Modus „|Du bist der KI-Assistent|Wichtig: Dokumenttext|Datei \{0\} \(Zeilen|\[Kontext – Daten|Antworte nur mit: OK)/,
   'authView.js': /^Bestätigungsmail an $/,
   'languageTool.js': /^Das ist ein Tset\.$/,
   'latexCompletions.js': /^\\frac/,
