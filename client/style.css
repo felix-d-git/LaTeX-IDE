@@ -879,7 +879,7 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 #settings-dialog, #share-dialog, #new-file-dialog, #new-folder-dialog, #shortcuts-dialog,
 #copy-project-dialog, #word-count-dialog, #open-project-dialog,
 #hotkey-settings, #comment-compose, #profile-dialog, #help-dialog,
-#admin-dialog, #upload-conflict{
+#admin-dialog, #upload-conflict, #app-dialog{
   position: fixed; inset: 0;
   z-index: var(--z-modal);
   overflow-x: hidden; overflow-y: auto;
@@ -965,12 +965,15 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 #new-file-drop-zone.drop-target{ border-color: var(--ui-primary); background: var(--ui-accent-bg); }
 
 #new-folder-name-input, #copy-project-name-input, #open-project-path,
-#comment-compose-text, #share-login-input{
+#comment-compose-text, #share-login-input, #app-dialog-input{
   width: 100%; padding: 6px 8px; margin-top: 6px;
   border: 1px solid var(--ui-border); border-radius: var(--ui-r-sm);
   font-size: var(--ui-fs-sm);
 }
 #comment-compose-text{ resize: vertical; font-family: inherit; }
+#app-dialog{ z-index: calc(var(--z-modal) + 1); } /* liegt über offenen Dialogen */
+#app-dialog-text{ white-space: pre-line; overflow-wrap: anywhere; }
+#app-dialog-error{ color: var(--ui-danger-text); margin: 6px 0 0; }
 #comment-compose-snippet{
   font-size: var(--ui-fs-xs); font-style: italic; color: var(--ui-text-muted);
   background: var(--ui-surface-alt); border-left: 3px solid #f2b84b;

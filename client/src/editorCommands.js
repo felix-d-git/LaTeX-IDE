@@ -7,6 +7,7 @@ import { EditorState } from '@codemirror/state';
 import { ySyncAnnotation } from 'y-codemirror.next';
 import { CodeMirror, Vim } from '@replit/codemirror-vim';
 import { EmacsHandler } from '@replit/codemirror-emacs';
+import { askText } from './dialogs.js';
 
 // Rolle „Nur kommentieren“: EditorState.readOnly sperrt nur Tippen, nicht
 // view.dispatch (Toolbar, Menüs, Kontextmenü, Vorschlag annehmen) - der
@@ -45,6 +46,15 @@ export function insertAtCursor(view, text, { selectInner } = {}) {
     selection: { anchor: sel.from + (selectInner ?? text.length) },
   });
   view.focus();
+}
+
+export async function insertLink(view) {
+  if (!view || view.state.readOnly) return;
+  const url = await askText({ title: 'Link einfügen', label: 'URL:', value: 'https://', okText: 'Weiter' });
+  if (url === null) return;
+  const label = await askText({ title: 'Link einfügen', label: 'Anzeigetext:', value: url, validate: () => '', okText: 'Einfügen' });
+  if (label === null) return;
+  insertAtCursor(view, `\\href{${url}}{${label || url}}`); // Position erst jetzt lesen
 }
 
 export function wrapSelection(view, before, after) {

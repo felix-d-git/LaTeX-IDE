@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { api } from './api.js';
+import { askText } from './dialogs.js';
 
 function formatLastModified(ms) {
   if (!ms) return '–';
@@ -459,7 +460,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
 
   async function newProject() {
     newMenu.classList.add('hidden');
-    const name = prompt('Name des neuen Projekts:');
+    const name = await askText({ title: 'Neues Projekt', label: 'Name des neuen Projekts:', okText: 'Anlegen' });
     if (!name) return;
     try {
       const { projectId } = await api.createProject(name);
@@ -472,7 +473,7 @@ export function setupProjectsView({ onOpenProject, currentUser }) {
   }
 
   async function renameProject(oldName) {
-    const newName = prompt('Neuer Name:', oldName);
+    const newName = await askText({ title: 'Projekt umbenennen', label: 'Neuer Name:', value: oldName, okText: 'Umbenennen' });
     if (!newName || newName === oldName) return;
     try {
       await api.renameProject(oldName, newName);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { api } from './api.js';
+import { askText } from './dialogs.js';
 import { renderTree } from './fileTree.js';
 
 const TRIGGER_LABEL = { autosave: 'Autosave', compile: 'Kompilieren', autocompile: 'Auto-Kompilieren', restore: 'Wiederhergestellt', ai: 'KI-Assistent' };
@@ -144,7 +145,7 @@ export function setupHistoryView() {
       labelBtn.textContent = entry.label ? 'Umbenennen' : '+ Label';
       labelBtn.addEventListener('click', async (e) => {
         e.stopPropagation();
-        const name = prompt('Name für diese Version:', entry.label || '');
+        const name = await askText({ title: 'Version benennen', label: 'Name für diese Version:', value: entry.label || '' });
         if (!name || !name.trim()) return;
         try {
           await api.addHistoryLabel(entry.id, name.trim());
