@@ -113,6 +113,7 @@ const editorMgr = createEditorManager(els.editorContainer, {
   onDocChanged: () => {
     scheduleReviewRender();
     scheduleOutlineRefresh();
+    schedulePdfStatus();
   },
   onSelectionChanged: () => scheduleOutlineRefresh(),
   onDropImages: (files, pos) => insertDroppedImages(files, pos),
@@ -609,6 +610,32 @@ async function setMainFile(path) {
   refreshVisualContext();
 }
 
+// #293: der Server sagt, ob es ein PDF gibt und ob Quelldateien neuer sind.
+// load: beim Öffnen/Neuladen eines Projekts das vorhandene PDF anzeigen.
+let staleTimer = null;
+function setPdfStale(stale) {
+  document.getElementById('pdf-stale').classList.toggle('hidden', !stale);
+}
+async function refreshPdfStatus(load) {
+  const pid = getProjectId();
+  const s = await api.pdfStatus();
+  if (!s || pid !== getProjectId()) return s;
+  if (load && s.path && !pdfViewer.getCurrentPath()) pdfViewer.load(s.path);
+  setPdfStale(s.stale);
+  return s;
+}
+function schedulePdfStatus() {
+  clearTimeout(staleTimer);
+  staleTimer = setTimeout(refreshPdfStatus, 1500); // Server speichert Eingaben nach 500 ms
+}
+// Änderungen anderer in nicht geöffneten Dateien meldet niemand -> nachfragen, aber nur solange
+// jemand aktiv ist, damit ein liegengelassener Tab die Sitzung nicht am Leben hält.
+let lastInput = Date.now();
+for (const type of ['pointerdown', 'keydown', 'focus']) window.addEventListener(type, () => { lastInput = Date.now(); });
+setInterval(() => {
+  if (currentProjectId && !document.hidden && Date.now() - lastInput < 5 * 60000) refreshPdfStatus();
+}, 10000);
+
 let currentProjectId = null;
 let treeSeq = 0;
 async function loadTree() {
@@ -616,7 +643,8 @@ async function loadTree() {
   const { tree, mainFile: mf, projectId } = await api.getTree();
   // A slower, older answer (e.g. old project, requested before an open) must not undo a newer one.
   if (seq !== treeSeq) return;
-  if (projectId !== currentProjectId) {
+  const opened = projectId !== currentProjectId;
+  if (opened) {
     // Other project: tabs of the previous one point at files that don't exist here.
     for (const p of [...openOrder]) closeAnyTab(p);
     openOrder = [];
@@ -627,6 +655,7 @@ async function loadTree() {
     renderTabbar();
     // PDF, log, code-check marks and outline of the old project must not linger.
     pdfViewer.clear();
+    setPdfStale(false);
     els.pdfLogView.textContent = '';
     errorPanel.setLog({});
     lastCompileResult = null;
@@ -637,6 +666,7 @@ async function loadTree() {
   mainFile = mf;
   refreshTreeHighlight();
   refreshVisualContext();
+  refreshPdfStatus(opened);
   if (isDesktop && !offlineBanner.isOffline()) prewarm([...treeFiles()].filter((p) => fileKind(p) === 'text'));
 }
 
@@ -768,6 +798,7 @@ els.compileOptionsBtn.addEventListener('click', async (e) => {
 els.downloadPdfBtn.addEventListener('click', async () => {
   const p = pdfViewer.getCurrentPath();
   if (!p) return alert('Noch kein PDF vorhanden - zuerst kompilieren.');
+  if ((await refreshPdfStatus())?.stale && !confirm('Das PDF ist veraltet: Quelldateien wurden seit dem letzten Kompilieren geändert. Trotzdem herunterladen?')) return;
   const projectName = activeProjectRoot.split(/[\\/]/).pop() || 'dokument';
   const res = await fetch(withPid(`/api/pdf?path=${encodeURIComponent(p)}`));
   if (!res.ok) return alert('PDF konnte nicht heruntergeladen werden.');
@@ -808,6 +839,7 @@ els.compileBtn.addEventListener('click', async () => {
   } finally {
     els.compileBtn.disabled = false;
     els.compileBtn.textContent = 'Kompilieren';
+    refreshPdfStatus();
   }
 });
 
@@ -1277,6 +1309,7 @@ connectWs(forThisProject({
     editorMgr.applyExternalChange(msg.path, msg.content, msg.changedRanges);
     renderTabbar();
     scheduleOutlineRefresh();
+    schedulePdfStatus();
   },
   fileDeleted: (msg) => {
     closeTabsUnder(msg.path);
@@ -1296,6 +1329,7 @@ connectWs(forThisProject({
     // Final state (also for runs started in another window / by autocompile): never stay on "Kompiliere…".
     els.compileBtn.disabled = false;
     els.compileBtn.textContent = 'Kompilieren';
+    refreshPdfStatus();
     if (typeof msg.log === 'string') els.pdfLogView.textContent = msg.log;
     // Auto-compiles and runs of other users: show their error list too.
     if (msg.errors || msg.warnings) {

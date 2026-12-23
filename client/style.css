@@ -670,6 +670,8 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
   display: flex; flex-direction: column;
   padding: 12px 0; gap: 12px;
 }
+#pdf-stale{ position: absolute; top: calc(var(--ui-pdf-toolbar-h) + 8px); left: 50%; transform: translateX(-50%); z-index: 4; width: max-content; max-width: calc(100% - 16px); padding: 4px 12px; background: #fff4d6; color: #7a5600; border: 1px solid #e0a800; border-radius: var(--ui-r-sm); font-size: var(--ui-fs-sm); font-weight: 600; pointer-events: none; }
+:root[data-theme="dark"] #pdf-stale{ background: #3a2e1c; color: #f2d48a; }
 #pdf-empty{ align-self: center; color: var(--ui-text-muted); margin-top: 40px; font-size: var(--ui-fs-sm); }
 .pdf-page{ position: relative; flex: none; margin: 0 auto; background: #fff; box-shadow: var(--ui-page-shadow); }
 .pdf-page canvas{ display: block; }
