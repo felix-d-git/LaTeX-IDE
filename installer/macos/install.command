@@ -15,7 +15,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_ROOT="$HOME/Applications/LatexIDE"
 APP_DIR="$APP_ROOT/app"
 NODE_DIR="$APP_ROOT/node"
-NODE_VERSION="26.13.0"
+NODE_VERSION="26.15.1"
 
 echo "=== LaTeX-IDE Desktop Installer ==="
 
@@ -136,7 +136,7 @@ fi
 # Fenster der Desktop-App + ".tex"-Zuordnung ("Oeffnen mit LaTeX-IDE"). Scheitert der Teil,
 # bleibt der bisherige Start ueber Node + Browser (Starter unten faellt darauf zurueck).
 # Version muss zu devDependencies.electron in package.json passen (test/desktopElectron.test.js).
-ELECTRON_VERSION="45.6.0"
+ELECTRON_VERSION="45.8.2"
 APP_BUNDLE="$APP_ROOT/LatexIDE.app"
 
 install_electron() {
@@ -160,9 +160,10 @@ install_electron() {
     rm -rf "$APP_BUNDLE" "$TMP_DIR/electron-x"
     mkdir -p "$TMP_DIR/electron-x"
     ditto -x -k "$TMP_DIR/$zip" "$TMP_DIR/electron-x" || return 1
+    # Lizenzen (MIT + Chromium) liegen im ZIP neben der App und muessen dabei sein; ohne sie keine Installation.
+    cp "$TMP_DIR/electron-x/LICENSE" "$APP_ROOT/LICENSE.electron" || return 1
+    cp "$TMP_DIR/electron-x/LICENSES.chromium.html" "$APP_ROOT/" || return 1
     mv "$TMP_DIR/electron-x/Electron.app" "$APP_BUNDLE" || return 1
-    # Lizenzen (MIT + Chromium) liegen im ZIP neben der App und muessen mitgeliefert werden.
-    cp "$TMP_DIR/electron-x/LICENSE" "$TMP_DIR/electron-x/LICENSES.chromium.html" "$APP_ROOT/" 2>/dev/null || true
     # Die App-Dateien liegen unter app/: Einstieg ist ein Stub, der desktop/main.js laedt.
     mkdir -p "$APP_BUNDLE/Contents/Resources/app"
     printf '{"name":"latexide","main":"main.js"}\n' > "$APP_BUNDLE/Contents/Resources/app/package.json"

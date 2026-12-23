@@ -229,7 +229,6 @@ test('Server: veränderter Checkout ohne SOURCE_URL verlinkt den Commit und warn
   let sha;
   const srv = await startServer({ UPDATE_MODE: 'off', SOURCE_URL: '', UPDATE_REPO: '' }, {
     prepare: (dir) => {
-      for (const f of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) fs.copyFileSync(path.join(__dirname, '..', f), path.join(dir, f)); // für /licenses
       sha = checkout(dir);
       fs.writeFileSync(path.join(dir, 'server', 'lokal.js'), '// lokale Änderung\n');
     },

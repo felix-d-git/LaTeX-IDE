@@ -26,6 +26,14 @@ test('Vault-Modus aus .update.env, nicht aus dem Datenordner', () => {
   assert.doesNotMatch(src, /if \[ -d "\$DATA_DIR\/vault" \]; then\s*\n\s*BACKUP_SRC/);
 });
 
+test('Release-Dateien fuer den Container lesbar trotz umask 077', () => {
+  assert.match(src, /tar -x -C "\$tmp\/src"\n(#.*\n)?chmod -R u\+rwX,go\+rX,go-w "\$tmp\/src"/);
+});
+
+test('Update gilt erst als fertig, wenn die Container healthy sind', () => {
+  assert.match(src, /up -d --wait /);
+});
+
 test('LF-Zeilenenden', () => assert.ok(!src.includes('\r')));
 
 test('bash -n', (t) => {

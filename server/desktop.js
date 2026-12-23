@@ -212,7 +212,9 @@ app.use((req, res, next) => {
 // Start-Schlüssel (#163): ohne Cookie 403. /desktop-callback kommt als Cross-Site-Navigation vom Server (das
 // SameSite=Strict-Cookie fehlt dort) und ist durch den einmaligen state geschützt.
 const launchAuth = launchKey.middleware(LAUNCH_KEY);
-app.use((req, res, next) => (req.path === '/desktop-callback' ? next() : launchAuth(req, res, next)));
+// /licenses und /source (#243) öffnet die Electron-App im Standardbrowser, der das Cookie nicht hat; beide sind öffentlich.
+const NO_KEY = new Set(['/desktop-callback', '/licenses', '/source']);
+app.use((req, res, next) => (NO_KEY.has(req.path) ? next() : launchAuth(req, res, next)));
 
 // CSP violation reports of the local pages (outside /api: no CSRF token needed).
 app.post(CSP_REPORT_PATH, ...cspReportHandler());

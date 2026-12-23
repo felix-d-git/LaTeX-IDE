@@ -1,6 +1,6 @@
 {
   "name": "latex-ide",
-  "version": "0.9.0",
+  "version": "0.11.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Web-IDE fuer LaTeX-Projekte mit Live-Zusammenarbeit; kompiliert per latexmk (Server oder Desktop-App).",
@@ -30,13 +30,13 @@
     "@codemirror/search": "^6.7.3",
     "@codemirror/state": "^6.7.6",
     "@codemirror/theme-one-dark": "^6.1.3",
-    "@codemirror/view": "^6.44.2",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@codemirror/view": "^6.44.4",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@replit/codemirror-emacs": "^6.1.0",
     "@replit/codemirror-vim": "^6.4.0",
     "archiver": "^8.0.0",
     "bcryptjs": "^3.0.3",
-    "chokidar": "^6.0.0",
+    "chokidar": "^6.0.1",
     "codemirror": "^6.0.1",
     "cookie": "^2.0.2",
     "cookie-parser": "^1.4.7",
@@ -48,10 +48,10 @@
     "express-session": "^1.19.0",
     "http-proxy": "^1.18.1",
     "katex": "^0.19.1",
-    "lib0": "^0.2.120",
-    "nodemailer": "^10.6.3",
+    "lib0": "^0.2.121",
+    "nodemailer": "^11.1.0",
     "pdfjs-dist": "^6.5.438",
-    "ws": "^8.23.1",
+    "ws": "^8.23.4",
     "y-codemirror.next": "^0.3.6",
     "y-indexeddb": "^9.0.12",
     "y-protocols": "^1.0.7",
@@ -59,7 +59,7 @@
     "yjs": "^13.6.33"
   },
   "devDependencies": {
-    "electron": "^45.6.0",
+    "electron": "^45.8.2",
     "esbuild": "^0.28.2"
   },
   "overrides": {

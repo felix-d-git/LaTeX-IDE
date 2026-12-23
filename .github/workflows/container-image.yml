@@ -45,7 +45,7 @@ jobs:
       RELEASE_RUN: ${{ (github.event_name == 'release' || inputs.tag != '') && 'true' || '' }}
       PUBLISH: ${{ github.event.repository.private == false && ((github.event_name == 'release' && !github.event.release.prerelease) || inputs.tag != '' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master')) }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}
           persist-credentials: false
@@ -100,7 +100,7 @@ jobs:
             test -s /app/LICENSE || fail "LICENSE fehlt"
             test -s /app/THIRD_PARTY_NOTICES.md || fail "THIRD_PARTY_NOTICES.md fehlt"
             grep -q "Schriftliches Angebot" /app/docs/INSTALL-DOCKER.md || fail "Quellcode-Angebot fehlt"
-            for p in @napi-rs @esbuild esbuild; do test ! -e /app/node_modules/$p || fail "node_modules/$p im Image"; done
+            for p in @napi-rs @esbuild esbuild electron @electron @electron-internal; do test ! -e /app/node_modules/$p || fail "node_modules/$p im Image"; done
             # Teile mit eigenen Lizenzen, die THIRD_PARTY_NOTICES nicht abdeckt (STRIPPED in scripts/licenses.js)
             for p in cmaps standard_fonts legacy image_decoders web types wasm iccs build/pdf.sandbox*; do
               ! ls -d /app/node_modules/pdfjs-dist/$p >/dev/null 2>&1 || fail "node_modules/pdfjs-dist/$p im Image"

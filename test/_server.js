@@ -28,7 +28,7 @@ function freePort() {
 async function startServer(extraEnv = {}, { prepare } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lide-api-'));
   fs.cpSync(path.join(REPO, 'server'), path.join(dir, 'server'), { recursive: true });
-  fs.copyFileSync(path.join(REPO, 'package.json'), path.join(dir, 'package.json'));
+  for (const f of ['package.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md']) fs.copyFileSync(path.join(REPO, f), path.join(dir, f)); // die letzten beiden für /licenses
   const dataDir = path.join(dir, 'data');
   fs.mkdirSync(dataDir);
   if (prepare) prepare(dir);

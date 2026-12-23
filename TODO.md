@@ -1,6 +1,8 @@
 # TODO
 
 ## GUI-Prüfpunkte
+- ⬜ #243 Lizenzen/Quellcode (Windows und macOS, Electron-App): Help ▸ Licenses und Help ▸ Source code → Standardbrowser zeigt Lizenztext bzw. GitHub, kein 403
+- ⬜ #244 macOS: nach `install.command` liegen `LICENSE.electron` und `LICENSES.chromium.html` in `~/Applications/LatexIDE/`
 - ⬜ trixie-Basis-Image (CI-Lauf auf Branch am 26.11.2026 grün): Image lokal bauen (`docker compose build --pull`) und starten → Login, Projekt öffnen, kompilieren, PDF erscheint; Export nach Word/Markdown (pandoc) klappt; `docker run --rm <image> cat /etc/os-release` zeigt `VERSION_CODENAME=trixie`
 - ⬜ #212 macOS (ungetestet, nur Skript-Syntax geprüft): `install.command` ausführen → `~/Applications/LatexIDE/LatexIDE.app` entsteht; Starter öffnet Fenster; `.tex` per „Öffnen mit“ → App (Gatekeeper-Hinweis wegen ad-hoc-Signatur erwartbar)
 - ⬜ README-Animationen (#232): README auf GitHub öffnen → hero.gif + 3 Feature-GIFs laufen, architecture.svg animiert, im Dark Mode lesbar
