@@ -39,7 +39,14 @@ const docs = new Map(); // key -> entry
 let hooks = { onPersist: () => {}, onSaveState: () => {}, markSelfWrite: () => {} };
 
 const keyOf = (root, rel) => `${root}\0${canonRel(rel)}`;
-const statePath = (root, rel) => path.join(root, STATE_DIR, rel + '.ystate');
+// Names have 255 bytes at most (Linux): no room for ".ystate" -> hash instead of the name.
+const statePath = (root, rel) => {
+  const base = path.basename(rel);
+  const name = Buffer.byteLength(base) > 248 ? crypto.createHash('sha256').update(base).digest('hex') : base;
+  return path.join(root, STATE_DIR, path.dirname(rel), `${name}.ystate`);
+};
+// Written first, then renamed; next to the state file, so on the same file system. Short name for the same reason.
+const tmpPath = (root, rel) => path.join(path.dirname(statePath(root, rel)), '.neu.tmp');
 
 function setHooks(h) {
   hooks = { ...hooks, ...h };
@@ -159,8 +166,9 @@ function createFresh(root, rel, text) {
 function writeState(root, rel, ydoc) {
   const sp = statePath(root, rel);
   fs.mkdirSync(path.dirname(sp), { recursive: true });
-  fs.writeFileSync(sp + '.tmp', Buffer.from(Y.encodeStateAsUpdate(ydoc)));
-  fs.renameSync(sp + '.tmp', sp);
+  const tmp = tmpPath(root, rel);
+  fs.writeFileSync(tmp, Buffer.from(Y.encodeStateAsUpdate(ydoc)));
+  fs.renameSync(tmp, sp);
 }
 
 function getDoc(root, rel) {
@@ -228,7 +236,7 @@ function persist(entry) {
     if (entry.lastOrigin !== 'disk' || disk !== text) {
       hooks.markSelfWrite(entry.root, entry.rel, text);
       fs.mkdirSync(path.dirname(abs), { recursive: true });
-      const tmp = statePath(entry.root, entry.rel) + '.tex.tmp'; // same FS, outside the tree
+      const tmp = tmpPath(entry.root, entry.rel); // same FS, outside the tree
       fs.mkdirSync(path.dirname(tmp), { recursive: true });
       fs.writeFileSync(tmp, text, 'utf8');
       fs.renameSync(tmp, abs);
@@ -559,16 +567,16 @@ function onPathMoved(root, oldRel, newRel) {
     entry.awareness.destroy();
     entry.ydoc.destroy();
   }
-  const from = path.join(root, STATE_DIR, oldRel);
-  for (const suffix of ['', '.ystate']) {
-    if (!fs.existsSync(from + suffix)) continue;
+  for (const where of [(r, rel) => path.join(r, STATE_DIR, rel), statePath]) { // folder, file
+    const from = where(root, oldRel);
+    if (!fs.existsSync(from)) continue;
     if (newRel) {
-      const to = path.join(root, STATE_DIR, newRel) + suffix;
+      const to = where(root, newRel);
       fs.mkdirSync(path.dirname(to), { recursive: true });
       fs.rmSync(to, { recursive: true, force: true });
-      fs.renameSync(from + suffix, to);
+      fs.renameSync(from, to);
     } else {
-      fs.rmSync(from + suffix, { recursive: true, force: true });
+      fs.rmSync(from, { recursive: true, force: true });
     }
   }
 }

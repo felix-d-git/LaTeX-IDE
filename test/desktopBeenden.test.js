@@ -75,7 +75,7 @@ test('Update: laden, speichern, starten; Fehler nach der Bestätigung werden gem
   assert.strictEqual(await installUpdate({ save: () => assert.fail('Download schlug fehl'), download: async () => { throw new Error('Prüfsumme falsch'); }, showError }), false);
   assert.match(log[0], /Prüfsumme falsch/);
   assert.strictEqual(await installUpdate({ download: async () => 'x.exe', save: async () => false, launch: () => assert.fail('nicht starten'), showError }), false);
-  assert.match(read('desktop/main.js'), /dialog\.showErrorBox\('LaTeX-IDE', t\)/);
+  assert.match(read('desktop/main.js'), /dialog\.showErrorBox\('LaTeX-IDE', tx\(t,/);
 });
 
 test('Installer: stiller Lauf installiert nie TeX (#277)', () => {

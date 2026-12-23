@@ -130,3 +130,17 @@ test('sehr langer Dateiname: die zweite Fassung wird gekürzt benannt, statt das
   assert.ok(Buffer.byteLength(copy) <= 255 && copy.endsWith('.tex'), copy);
   assert.match(read(copy), /DREI extern/);
 });
+
+test('Dateiname an der Grenze von 255 Bytes: öffnen, speichern, umbenennen', () => {
+  const name = `${'ö'.repeat(125)}.tex`; // 254 bytes
+  const c = client(name);
+  c.type('drei', 'DREI getippt');
+  const epoch = collab.getEpoch(root, name);
+  c.end();
+  assert.match(read(name), /DREI getippt/);
+  collab.onPathMoved(root, name, 'kurz.tex');
+  fs.renameSync(file(name), file('kurz.tex'));
+  assert.strictEqual(collab.getEpoch(root, 'kurz.tex'), epoch); // the state moved along
+  const names = fs.readdirSync(path.join(root, '.latex-ide-yjs'), { recursive: true }).map((f) => path.basename(f));
+  assert.deepStrictEqual(names.filter((n) => Buffer.byteLength(n) > 255), []);
+});

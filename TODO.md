@@ -98,3 +98,4 @@
 - ⬜ #269 390 px, Dialoge: Einstellungen, Freigabe, Profil, Hilfe, Dateien hinzufügen, Server-Verwaltung und Verlauf ragen nicht heraus; Tippen in ein Eingabefeld zoomt auf dem iPhone nicht.
 - ⬜ #269 768 px: dieselben Punkte für Editor, Dashboard (alle Spalten sichtbar) und Dialoge.
 - ⬜ #269 Ab 800 px: Spalten vor dem Verkleinern verschieben, unter 800 px gehen, wieder verbreitern: Aufteilung wie vorher; kein Umschalter, kein ☰, Zeilenaktionen als Einzelknöpfe.
+- ⬜ Desktop-App, Sprache: Einstellung auf „English“ stellen, dann Fenster schließen bzw. lokalen MCP-Server hinzufügen: die Systemdialoge erscheinen auf Englisch, nach dem Zurückstellen auf Deutsch.
