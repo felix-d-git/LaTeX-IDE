@@ -55,3 +55,11 @@ test('Projektwechsel während des Ladens: gleichnamige Datei öffnet im neuen Pr
   await assert.rejects(old, /gewechselt/);
   assert.strictEqual(mod.getSession('main.tex'), s);
 });
+
+test('Gliederung bleibt bei sehr vielen Verbatim-Blöcken schnell', async () => {
+  const { parseOutline } = await load('outline.js');
+  const t = performance.now();
+  const got = parseOutline('\\begin{verbatim}x\\end{verbatim}\n'.repeat(15000) + '\\section{Ende}');
+  assert.deepStrictEqual(got.map((i) => [i.title, i.line]), [['Ende', 15001]]);
+  assert.ok(performance.now() - t < 3000);
+});

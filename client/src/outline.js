@@ -11,9 +11,14 @@ const SECTION_RE = /^\s*\\(part|chapter|section|subsection|subsubsection|paragra
 
 export function parseOutline(doc) {
   const items = [];
-  let text = doc.toString();
-  for (const [a, b] of verbatimRanges(text).reverse()) text = text.slice(0, a) + text.slice(a, b).replace(/[^\n]/g, ' ') + text.slice(b);
-  const lines = text.split('\n');
+  const text = doc.toString();
+  let masked = '';
+  let pos = 0;
+  for (const [a, b] of verbatimRanges(text)) {
+    masked += text.slice(pos, a) + text.slice(a, b).replace(/[^\n]/g, ' ');
+    pos = b;
+  }
+  const lines = (masked + text.slice(pos)).split('\n');
   for (let i = 0; i < lines.length; i++) {
     const m = SECTION_RE.exec(lines[i]);
     if (!m) continue;
