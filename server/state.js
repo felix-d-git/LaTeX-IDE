@@ -32,8 +32,8 @@ if (!workspace.activeRootByUser) workspace.activeRootByUser = {};
 if (!workspace.recentRootsByUser) workspace.recentRootsByUser = {};
 if (!workspace.epochByRoot) workspace.epochByRoot = {};
 if (!workspace.sharesByRoot) workspace.sharesByRoot = {};
-if (!workspace.rolesByRoot) workspace.rolesByRoot = {}; // root -> { userId: 'reviewer' }, absent = editor
-if (!workspace.shareLinksByRoot) workspace.shareLinksByRoot = {}; // root -> { editor?: link, reviewer?: link }, siehe getShareLinks
+if (!workspace.rolesByRoot) workspace.rolesByRoot = {}; // root -> { userId: 'reviewer' | 'viewer' }, absent = editor
+if (!workspace.shareLinksByRoot) workspace.shareLinksByRoot = {}; // root -> { [Rolle]: link }, siehe getShareLinks
 // #182: Share-Tokens nur gehasht speichern; Klartext-Altbestand (Token-String oder .token) einmalig umstellen.
 const hashShareToken = (t) => require('crypto').createHash('sha256').update(String(t)).digest('hex');
 {
@@ -189,6 +189,8 @@ function setShares(root, userIds) {
   });
 }
 
+const SHARE_ROLES = ['editor', 'reviewer', 'viewer'];
+
 function getRole(root, userId) {
   return (workspace.rolesByRoot[rk(root)] || {})[userId] || 'editor';
 }
@@ -196,8 +198,8 @@ function getRole(root, userId) {
 function setRole(root, userId, role) {
   root = rk(root);
   const m = { ...(workspace.rolesByRoot[root] || {}) };
-  if (role === 'reviewer') m[userId] = role;
-  else delete m[userId];
+  if (role === 'editor') delete m[userId];
+  else m[userId] = role;
   commitWs((w) => {
     if (Object.keys(m).length) w.rolesByRoot[root] = m;
     else delete w.rolesByRoot[root];
@@ -234,7 +236,7 @@ function getShareLinksPublic(root) {
 function findShareLink(token) {
   const h = Buffer.from(hashShareToken(token), 'hex');
   for (const [root, m] of Object.entries(workspace.shareLinksByRoot)) {
-    for (const role of ['editor', 'reviewer']) {
+    for (const role of SHARE_ROLES) {
       const l = getShareLinks(root)[role];
       if (!l || !l.tokenHash) continue;
       const x = Buffer.from(l.tokenHash, 'hex');
@@ -422,6 +424,7 @@ function takeSelfWrite(abs, hash) {
 }
 
 module.exports = {
+  SHARE_ROLES,
   hashShareToken,
   getShareLinksPublic,
   copyRoot,

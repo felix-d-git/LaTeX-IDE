@@ -314,7 +314,7 @@ function readSyncReadOnly(dec, enc, ydoc, ws, ownsAnchor) {
   if (reviewerMayApply(ydoc, update, ownsAnchor)) return Y.applyUpdate(ydoc, update, ws);
   // Not silently: the client would keep the phantom text, and its later updates
   // (comment anchors) would hang here as pending structs. 4403 = drop the cache.
-  console.warn('[collab] Änderung eines Kommentierenden abgewiesen.');
+  console.warn('[collab] Änderung ohne Schreibrecht abgewiesen.');
   ws.close(4403, 'read only');
 }
 

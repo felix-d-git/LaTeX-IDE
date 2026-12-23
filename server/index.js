@@ -49,7 +49,7 @@ const mailer = require('./lib/mailer');
 const authMw = require('./lib/authMiddleware');
 const { audit, clip, recent: auditRecent, warning: auditWarning, TRAVERSAL } = require('./lib/audit');
 const collab = require('./lib/collab');
-const { createMcp, textPath } = require('./lib/mcp');
+const { createMcp, textPath, capPerms } = require('./lib/mcp');
 const legal = require('./lib/legal');
 const { rawMime, setUserContentHeaders } = require('./lib/userContent');
 const { securityHeaders, cspReportHandler, REPORT_PATH: CSP_REPORT_PATH } = require('./lib/securityHeaders');
@@ -359,7 +359,7 @@ function projectFresh(req, projectsDir, root) {
   state.moveLabelKey(req.user.id, labelKeyOf(projectsDir, root), null);
 }
 
-// 'owner' | 'editor' | 'reviewer' (read + comment only) | null
+// 'owner' | 'editor' | 'reviewer' (read + comment only) | 'viewer' (read + compile only) | null
 function roleOf(user, root) {
   if (!user || !root) return null;
   if (canManageRoot(user, root)) return 'owner';
@@ -877,15 +877,17 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-// Reviewers may read, compile and comment, but not change the project.
+// Reviewers may read, compile and comment, viewers read and compile; neither changes the project.
 const REVIEWER_BLOCKED = /^\/api\/(collab\/raw|file|tree|main-file|settings|replace|import|history\/label|compile\/clear-cache)(\/|$)/i;
+const COMMENT_ROUTES = /^\/api\/comments(\/|$)/i;
+const noWriteText = (user, root) => (roleOf(user, root) === 'reviewer' ? 'Du hast in diesem Projekt nur Kommentarrechte.' : 'Du darfst dieses Projekt nur lesen.');
 app.use((req, res, next) => {
-  if (req.method === 'GET' || !REVIEWER_BLOCKED.test(req.path)) return next();
+  const comment = COMMENT_ROUTES.test(req.path);
+  // Without req.user no /api route was matched (e.g. /API/…): ends as 404.
+  if (!req.user || req.method === 'GET' || req.method === 'HEAD' || !(comment || REVIEWER_BLOCKED.test(req.path))) return next();
   const { root } = windowRoot(req); // errors are answered by the route itself
-  if (root && roleOf(req.user, root) === 'reviewer') {
-    return res.status(403).json({ error: 'Du hast in diesem Projekt nur Kommentarrechte.' });
-  }
-  next();
+  if (!root || canWriteRoot(req.user, root) || (comment && roleOf(req.user, root) === 'reviewer')) return next();
+  res.status(403).json({ error: noWriteText(req.user, root) });
 });
 
 // --- Built-in AI chat: the model runs in the browser (user's own key), tools run here with the
@@ -895,9 +897,10 @@ const AI_CONFIRM = new Set(['create', 'delete', 'move', 'compile']); // only aft
 const limitAi = authMw.rateLimit('ai', 300, 60 * 1000, (req) => req.user.id);
 function aiPerms(req, root) {
   const role = roleOf(req.user, root);
-  const mode = role === 'reviewer' && req.body.mode === 'agent' ? 'suggest' : AI_MODES[req.body.mode] ? req.body.mode : 'ask';
+  const wanted = AI_MODES[req.body.mode] ? req.body.mode : 'ask';
+  const mode = role === 'viewer' ? 'ask' : role === 'reviewer' && wanted === 'agent' ? 'suggest' : wanted;
   const perms = AI_MODES[mode].concat(mode === 'agent' && req.body.allowCompile === true ? ['compile'] : []);
-  return { mode, perms: role === 'reviewer' ? perms.filter((p) => p === 'read' || p === 'comment') : perms };
+  return { mode, perms: capPerms(role, perms) };
 }
 app.post('/api/ai/tools', limitAi, (req, res) => {
   const root = requireRoot(req, res);
@@ -924,7 +927,7 @@ app.post('/api/ai/tool', limitAi, bigJson, ah(async (req, res) => {
 app.post('/api/ai/snapshot', limitAi, (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
-  if (roleOf(req.user, root) === 'reviewer') return res.status(403).json({ error: 'Du hast in diesem Projekt nur Kommentarrechte.' });
+  if (!canWriteRoot(req.user, root)) return res.status(403).json({ error: noWriteText(req.user, root) });
   collab.flushRoot(root);
   const entry = safeSnapshot(root, { trigger: 'ai', label: `vor KI: ${String(req.body.label || '').slice(0, 60)}` });
   res.json({ ok: !!entry, id: entry && entry.id });
@@ -1143,7 +1146,7 @@ function shareInfo(root, user, hideId) {
   };
 }
 
-const SHARE_ROLES = ['editor', 'reviewer'];
+const { SHARE_ROLES } = state;
 
 function requireManagedRoot(req, res) {
   const root = requireRoot(req, res);
@@ -2310,7 +2313,7 @@ app.get('/api/comments', (req, res) => {
 
 function canWriteRoot(user, root) {
   const role = roleOf(user, root);
-  return !!role && role !== 'reviewer';
+  return role === 'owner' || role === 'editor';
 }
 
 function authorOf(user) {
@@ -2663,10 +2666,11 @@ async function handleUpgrade(req, socket, head) {
   // Re-checked per message: revoked/demoted/deleted users lose access on the open socket too.
   const readOnly = () => {
     const u = auth.findUserById(userId);
-    return u && canAccessRoot(u, root) ? roleOf(u, root) === 'reviewer' : null;
+    return u && canAccessRoot(u, root) ? !canWriteRoot(u, root) : null;
   };
-  // A reviewer may only set/remove anchors of their own comments (deleting: comment already gone is fine).
+  // A reviewer may only set/remove anchors of their own comments (deleting: comment already gone is fine), a viewer none.
   const ownsAnchor = (id, isDelete) => {
+    if (roleOf(auth.findUserById(userId), root) === 'viewer') return false;
     const a = comments.authorIdOf(root, rel, id);
     return a === userId || (isDelete && a === undefined);
   };
