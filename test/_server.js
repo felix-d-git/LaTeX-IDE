@@ -43,16 +43,6 @@ async function startServer(extraEnv = {}, { prepare } = {}) {
   child.stdout.on('data', (d) => (log += d));
   child.stderr.on('data', (d) => (log += d));
   const base = `http://127.0.0.1:${port}`;
-  for (let i = 0; ; i++) {
-    if (child.exitCode !== null) throw new Error('Server beendet:\n' + log);
-    try {
-      await fetch(base + '/');
-      break;
-    } catch {
-      if (i > 150) throw new Error('Server startet nicht:\n' + log);
-      await new Promise((r) => setTimeout(r, 100));
-    }
-  }
   const stop = async () => {
     if (child.exitCode === null) {
       const exited = new Promise((r) => child.once('exit', r));
@@ -63,6 +53,25 @@ async function startServer(extraEnv = {}, { prepare } = {}) {
     }
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
   };
+  // Bis zu 60 s: unter Last (mehrere Testläufe gleichzeitig) dauert der Start länger. Bei Fehlstart den
+  // Kindprozess beenden, sonst hält er den Testlauf endlos offen.
+  const deadline = Date.now() + 60000;
+  for (;;) {
+    let fail = child.exitCode !== null && 'Server beendet:\n';
+    if (!fail) {
+      try {
+        await fetch(base + '/', { signal: AbortSignal.timeout(10000) });
+        break;
+      } catch {
+        if (Date.now() > deadline) fail = 'Server startet nicht:\n';
+      }
+    }
+    if (fail) {
+      await stop();
+      throw new Error(fail + log);
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
   // LOCAL_MODE (#163): Start-Schlüssel, den der Server für den Browser-Link erzeugt hat
   const localKey = () => fs.readFileSync(path.join(dataDir, '.launch-key'), 'utf8');
   return { base, dataDir, port, stop, localKey, log: () => log };

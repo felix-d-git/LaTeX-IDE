@@ -481,7 +481,6 @@ let current = readJson(path.join(MIRROR_DIR, 'current.json'), null); // { projec
 // (local copy, mirror, cache) must belong to the project the window shows, not to `current`.
 let activeProjectId = current && current.projectId;
 const wantedProject = (req) => req.get('x-project-id') || req.query.pid || activeProjectId;
-const wordCounts = new Map();
 
 // --- offline copy of owned projects ---
 
@@ -719,11 +718,6 @@ app.post('/api/compile', express.json({ limit: '50mb' }), (req, res) => {
     }
     writeJson(indexPath, index);
     const result = await compile(proj.dir, proj.mainFile, proj.settings);
-    if (result.pdfPath) {
-      try {
-        wordCounts.set(proj.dir, wordcount.countWords(proj.dir, proj.mainFile));
-      } catch {}
-    }
     return { status: 200, body: result };
   });
   compileChain = run.catch(() => {});
@@ -770,10 +764,15 @@ app.get('/api/pdf/status', (req, res) => {
   res.json(mine ? pdfStatus(current.dir, mainPdf(current), current.mainFile) : { path: null, stale: false });
 });
 
-app.get('/api/wordcount', (req, res) => {
-  const stats = current && wordCounts.get(current.dir);
-  if (!stats) return res.status(404).json({ error: 'Datei nicht gefunden oder nicht lesbar.' });
-  res.json(stats);
+// Online zählt der Server (Live-Stand), offline die lokale Kopie.
+app.get('/api/wordcount', (req, res, next) => {
+  const proj = !online && offlineProject(wantedProject(req));
+  if (!proj) return next();
+  try {
+    res.json(wordcount.countWords(proj.dir, proj.mainFile));
+  } catch {
+    res.status(404).json({ error: 'Datei nicht gefunden oder nicht lesbar.' });
+  }
 });
 
 function mainPdf(proj) {

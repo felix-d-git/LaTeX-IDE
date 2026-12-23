@@ -163,7 +163,6 @@ function closeUserSockets(userId) {
 }
 const lastAutocompileAt = new Map(); // root -> timestamp, throttles autocompile-on-save
 const AUTOCOMPILE_THROTTLE_MS = 5000;
-const wordCountByOut = new Map(); // abs output dir -> { words, headers, mathInline, mathDisplay }, refreshed on each successful compile
 
 // userId = who saved; null (collab persist) = everyone who has the project open.
 // Throttled calls are not dropped: the last one is replayed once the window is over.
@@ -2115,13 +2114,6 @@ async function doCompile(root, main, outRel, to, meta, auto) {
   broadcast(root, { type: 'compileStatus', status, log: result.log, errors: result.errors || [], warnings: result.warnings || [] }, to);
   if (result.pdfPath) broadcast(root, { type: 'pdfChanged', path: result.pdfPath }, to);
   safeSnapshot(root, { trigger: auto ? 'autocompile' : 'compile' });
-  if (result.pdfPath) {
-    try {
-      wordCountByOut.set(path.join(root, outRel), wordcount.countWords(root, main));
-    } catch (e) {
-      // best-effort - word count just stays unavailable for this root
-    }
-  }
   return result;
 }
 
@@ -2151,9 +2143,14 @@ app.post('/api/compile/clear-cache', (req, res) => {
 app.get('/api/wordcount', (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
-  const stats = wordCountByOut.get(path.join(root, outRelFor(root, req.user.id)));
-  if (!stats) return res.status(404).json({ error: 'Datei nicht gefunden oder nicht lesbar.' });
-  res.json(stats);
+  const main = mainFileOf(root);
+  if (!main) return res.status(404).json({ error: 'Keine .tex-Hauptdatei gefunden.' });
+  try {
+    collab.flushRoot(root); // noch nicht gespeicherte Eingaben zählen mit
+    res.json(wordcount.countWords(root, main));
+  } catch {
+    res.status(404).json({ error: 'Datei nicht gefunden oder nicht lesbar.' });
+  }
 });
 
 app.get('/api/settings', (req, res) => {

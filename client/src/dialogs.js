@@ -71,5 +71,23 @@ export const askText = ({ title, label = '', value = '', validate = required, ok
 // → true/false
 export const askConfirm = ({ title, text, okText, danger }) => open({ title, text, okText, danger });
 
+// Meldungen, die der Filter als Rauschen erkennt, entfallen (main.js: offline reicht das Banner).
+let isNoise = () => false;
+export const setMessageFilter = (fn) => { isNoise = fn; };
+
 // erfüllt nach OK (oder Schließen)
-export const showMessage = ({ title, text }) => open({ title, text, cancel: false }).then(() => {});
+export const showMessage = ({ title, text }) => (isNoise(text) ? Promise.resolve() : open({ title, text, cancel: false }).then(() => {}));
+
+// Solange ein Aufruf läuft (z. B. seine Rückfrage offen ist), tun weitere nichts → false.
+export function once(fn) {
+  let busy = false;
+  return async (...args) => {
+    if (busy) return false;
+    busy = true;
+    try {
+      return await fn(...args);
+    } finally {
+      busy = false;
+    }
+  };
+}
