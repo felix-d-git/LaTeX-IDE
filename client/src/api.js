@@ -22,8 +22,9 @@ export function withPid(url) {
 const pidHeader = () => (projectId ? { 'X-Project-Id': projectId } : {});
 const goneCheck = (data) => data && data.projectGone && window.dispatchEvent(new CustomEvent('lide-project-gone'));
 
-async function req(method, url, body) {
-  const headers = { ...(body ? { 'Content-Type': 'application/json' } : {}), ...pidHeader() };
+// pid: fester Projektbezug für lange Läufe, unabhängig davon, was das Fenster inzwischen zeigt
+async function req(method, url, body, pid) {
+  const headers = { ...(body ? { 'Content-Type': 'application/json' } : {}), ...pidHeader(), ...(pid ? { 'X-Project-Id': pid } : {}) };
   if (MUTATING.has(method)) {
     const csrf = getCookie('csrfToken');
     if (csrf) headers['X-CSRF-Token'] = csrf;
@@ -36,7 +37,7 @@ async function req(method, url, body) {
   const data = await res.json().catch(() => ({}));
   // Desktop app: answers from cache/local copy (or none at all) mean the server is unreachable.
   window.dispatchEvent(new CustomEvent('lide-offline', { detail: res.headers.get('X-Offline') === '1' || !!data.offline }));
-  goneCheck(data);
+  if (!pid || pid === projectId) goneCheck(data);
   if (!res.ok) throw Object.assign(new Error(data.error || `${res.status} ${res.statusText}`), { status: res.status, data });
   return data;
 }
@@ -90,7 +91,7 @@ export const adminApi = {
 };
 
 export const api = {
-  aiPost: (url, body) => req('POST', url, body), // KI-Chat: /api/ai/tools|tool|snapshot
+  aiPost: (url, body, pid) => req('POST', url, body, pid), // KI-Chat: /api/ai/tools|tool|snapshot
   listProjects: () => req('GET', '/api/projects/list'),
   openProject: (ref) => req('POST', '/api/projects/open', typeof ref === 'string' ? { root: ref } : ref), // { projectId } or typed folder path
   createProject: (name) => req('POST', '/api/projects/create', { name }),

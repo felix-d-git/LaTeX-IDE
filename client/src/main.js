@@ -631,6 +631,7 @@ async function loadTree() {
 
 async function loadProject(projectName, projectId) {
   document.getElementById('project-switched')?.remove();
+  if (projectId !== getProjectId()) aiPanel?.projectChanged(projectId);
   setProjectId(projectId);
   wsSubscribe(projectId);
   activeProjectRoot = projectName;
@@ -660,6 +661,7 @@ window.addEventListener('lide-project-gone', showProjectGone);
 
 // Forget the project of this window: no sync, no reconnects, no offline bar for it.
 function dropProject() {
+  aiPanel?.projectChanged(null);
   for (const p of [...openOrder]) closeAnyTab(p);
   openOrder = [];
   closeAllSessions();
