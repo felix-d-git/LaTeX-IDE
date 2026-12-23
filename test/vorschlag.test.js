@@ -161,6 +161,20 @@ test('Kommentar-Vorschlag: Stelle nach dem Warten neu bestimmt, auch bei Dateiwe
   assert.deepEqual(log, ['claim', 'delete']);
 });
 
+test('Kommentar-Vorschlag: Löschen scheitert -> zweites Annehmen fügt nicht doppelt ein', async () => {
+  const { m, s } = await commentSetup(() => {});
+  m.getForFile('a.tex')[0].suggestion.newText = 'alt neu'; // reine Ergänzung: oldText passt danach weiter
+  const del = globalThis.__api.deleteComment;
+  globalThis.__api.deleteComment = async () => { throw new Error('getrennt'); };
+  await assert.rejects(m.acceptSuggestion('a.tex', 'k'), /getrennt/);
+  globalThis.__api.deleteComment = del;
+  // Stelle wieder verankern, wie nach einem Neuladen
+  s.ydoc.getMap('anchors').delete('k');
+  await m.acceptSuggestion('a.tex', 'k');
+  assert.equal(s.ytext.toString(), 'x alt neu y');
+  assert.equal(m.getForFile('a.tex').length, 0);
+});
+
 test('Kommentar-Vorschlag: Stelle geändert -> Meldung, Kommentar bleibt, nichts geschrieben', async () => {
   const { m, s, log } = await commentSetup((s) => s.ytext.insert(3, '!'));
   await assert.rejects(m.acceptSuggestion('a.tex', 'k'), /inzwischen geändert/);

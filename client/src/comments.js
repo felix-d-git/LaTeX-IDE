@@ -126,11 +126,15 @@ export function createCommentsManager() {
     return comment;
   }
 
+  // Liegt im selben Yjs-Schritt wie der eingefügte Vorschlag: schlägt das Löschen des Kommentars
+  // danach fehl, fügt ein zweites Annehmen (egal von wem) den Text nicht noch einmal ein.
+  const appliedKey = (id) => `applied:${id}`;
+
   async function removeComment(relPath, id) {
     await api.deleteComment(relPath, id);
     byFile[relPath] = (byFile[relPath] || []).filter((c) => c.id !== id);
     const s = getSession(relPath);
-    if (s) s.ydoc.getMap('anchors').delete(id);
+    if (s) for (const key of [id, appliedKey(id)]) s.ydoc.getMap('anchors').delete(key);
   }
 
   // Vorschlag uebernehmen. Den Zuschlag vergibt der Server nur einmal (zwei Bearbeiter gleichzeitig);
@@ -144,8 +148,11 @@ export function createCommentsManager() {
       }
       return { s, c };
     };
+    const applied = () => getSession(relPath)?.ydoc.getMap('anchors').has(appliedKey(id));
+    if (applied()) return removeComment(relPath, id);
     place();
     await api.claimComment(relPath, id);
+    if (applied()) return removeComment(relPath, id);
     let target;
     try {
       target = place();
@@ -158,6 +165,7 @@ export function createCommentsManager() {
     s.ydoc.transact(() => {
       s.ytext.delete(c.from, c.to - c.from);
       s.ytext.insert(c.from, c.suggestion.newText);
+      s.ydoc.getMap('anchors').set(appliedKey(id), true);
     });
     s.undoManager.stopCapturing();
     await removeComment(relPath, id);
