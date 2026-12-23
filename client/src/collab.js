@@ -15,6 +15,7 @@ import { api } from './api.js';
 import { offlineBanner } from './offlineBanner.js';
 import { offerText } from './clipboard.js';
 import { showMessage } from './dialogs.js';
+import { t } from './i18n.js';
 
 // Undo covers the review map too: the tracked-change entry that trackChanges
 // records right after a local edit belongs to the same undo step as the edit.
@@ -156,9 +157,9 @@ async function rescueOffline(path, text) {
     .replace(/^(?=(con|prn|aux|nul|com[1-9]|lpt[1-9])\s*\.)/i, '_');
   try {
     const saved = await api.uploadFile(path.slice(0, Math.max(i, 0)), name, btoa(unescape(encodeURIComponent(text))), false);
-    showMessage({ title: 'Offline-Änderungen gesichert', text: `Offline-Änderungen an "${path}" konnten nicht mehr zusammengeführt werden und wurden als "${saved.path.split(/[\\/]/).pop()}" gesichert.` });
+    showMessage({ title: t('Offline-Änderungen gesichert'), text: t`Offline-Änderungen an "${path}" konnten nicht mehr zusammengeführt werden und wurden als "${saved.path.split(/[\\/]/).pop()}" gesichert.` });
   } catch (e) {
-    offerText(`Offline-Änderungen an "${path}" konnten nicht gesichert werden (${e.message}). Bitte kopieren:`, text);
+    offerText(t`Offline-Änderungen an "${path}" konnten nicht gesichert werden (${e.message}). Bitte kopieren:`, text);
   }
 }
 
@@ -171,7 +172,7 @@ async function createSession(path) {
     if (offline && store.get(epochKey, null)) throw Object.assign(new Error('offline'), { data: { offline: true }, status: 503 });
     const r = await api.collabEpoch(path);
     // Server answers for the *active* project - a project switch in between would mix caches.
-    if (r.projectId !== pid) throw Object.assign(new Error('Projekt wurde gewechselt.'), { status: 409 });
+    if (r.projectId !== pid) throw Object.assign(new Error(t('Projekt wurde gewechselt.')), { status: 409 });
     epoch = r.epoch;
     if (r.maxPayload) maxPayload = r.maxPayload;
     store.set(epochKey, epoch);
@@ -179,7 +180,7 @@ async function createSession(path) {
     // real server answer (404, 403) - not an offline situation; the desktop app answers 503 {offline}
     if (e.status && !(e.data && e.data.offline)) throw e;
     epoch = store.get(epochKey, null);
-    if (!epoch) throw new Error('Offline – diese Datei wurde auf diesem Gerät noch nie geöffnet und ist daher nicht zwischengespeichert.');
+    if (!epoch) throw new Error(t('Offline – diese Datei wurde auf diesem Gerät noch nie geöffnet und ist daher nicht zwischengespeichert.'));
   }
   const dbName = `latex-ide:${pid}:${path}:${epoch}`;
   const ydoc = new Y.Doc();
@@ -248,7 +249,7 @@ async function createSession(path) {
     if ((code === 4409 || code === 4404) && s.pending.length) rescueOffline(path, ytext.toString());
     // 4415: the server dropped its unsaved state too, so very recent edits count as well.
     if (code === 4415 && unsynced(s)) rescueOffline(path, ytext.toString());
-    if (code === 4403) offerText(`Deine Änderungen an "${path}" wurden nicht übernommen, du hast hier kein Schreibrecht. Deine Fassung zum Kopieren:`, ytext.toString());
+    if (code === 4403) offerText(t`Deine Änderungen an "${path}" wurden nicht übernommen, du hast hier kein Schreibrecht. Deine Fassung zum Kopieren:`, ytext.toString());
     if (code === 1008 && ev.reason === 'access revoked') {
       hooks.onRevoked();
     } else if (code === 4409 || code === 4403) {
@@ -268,7 +269,7 @@ async function createSession(path) {
       // Owner renamed/archived/trashed the project: this path is dead. Edits the server had were saved
       // before, offline ones never got there. All files at once: onProjectGone closes the other sessions.
       for (const o of sessions.values()) {
-        if (o.pending.length) offerText(`Das Projekt wurde umbenannt, archiviert oder gelöscht. Deine Offline-Änderungen an "${o.path}" zum Kopieren:`, o.ytext.toString());
+        if (o.pending.length) offerText(t`Das Projekt wurde umbenannt, archiviert oder gelöscht. Deine Offline-Änderungen an "${o.path}" zum Kopieren:`, o.ytext.toString());
       }
       closeSession(path);
       hooks.onProjectGone();
@@ -278,9 +279,9 @@ async function createSession(path) {
       hooks.onReset(path);
     } else if (code === 1009) {
       showMessage({
-        title: 'Änderung zu groß',
-        text: `Diese Änderung ist zu groß für die Live-Synchronisierung (max. ${Math.round(maxPayload / 1048576)} MB) und wurde NICHT auf dem Server gespeichert. ` +
-          'Bitte rückgängig machen (Strg+Z) oder die Datei über Hochladen ersetzen.',
+        title: t('Änderung zu groß'),
+        text: t`Diese Änderung ist zu groß für die Live-Synchronisierung (max. ${Math.round(maxPayload / 1048576)} MB) und wurde NICHT auf dem Server gespeichert.` +
+          ' ' + t('Bitte rückgängig machen (Strg+Z) oder die Datei über Hochladen ersetzen.'),
       });
       // Stays disconnected (banner shows "offline") until the document fits again, e.g. after Strg+Z.
       const retry = () => {
@@ -309,14 +310,14 @@ async function createSession(path) {
           provider.destroy();
           idb.destroy();
           ydoc.destroy();
-          reject(new Error('Server nicht erreichbar und keine lokale Kopie vorhanden.'));
+          reject(new Error(t('Server nicht erreichbar und keine lokale Kopie vorhanden.')));
         }, offline ? 3000 : 15000);
   });
   if (projectId !== pid) {
     provider.destroy();
     idb.destroy();
     ydoc.destroy();
-    throw new Error('Projekt wurde gewechselt.');
+    throw new Error(t('Projekt wurde gewechselt.'));
   }
   sessions.set(path, s);
   hooks.onStatus(isOnline());
@@ -459,7 +460,7 @@ export const yRedo = (view) => {
 // --- CodeMirror: conflict line highlight ---
 
 export const setConflictsEffect = StateEffect.define();
-const conflictLine = Decoration.line({ attributes: { class: 'cm-collab-conflict', title: 'Offline-Konflikt – im Review-Panel prüfen' } });
+const conflictLine = Decoration.line({ attributes: { class: 'cm-collab-conflict', title: t('Offline-Konflikt – im Review-Panel prüfen') } });
 
 export const conflictField = StateField.define({
   create: () => Decoration.none,

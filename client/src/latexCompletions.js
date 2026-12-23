@@ -3,6 +3,7 @@
 import { snippetCompletion } from '@codemirror/autocomplete';
 import { api } from './api.js';
 import { verbatimRanges } from './latexLint.js';
+import { t } from './i18n.js';
 
 // Data part: one entry per LaTeX command/environment. Kept separate from the
 // source function below so the list can be extended without touching the
@@ -34,63 +35,63 @@ const GREEK_LETTERS = [
   'alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta', 'eta', 'theta',
   'iota', 'kappa', 'lambda', 'mu', 'nu', 'xi', 'pi', 'rho',
   'sigma', 'tau', 'upsilon', 'phi', 'chi', 'psi', 'omega',
-].map((name) => symbol(name, `griechischer Buchstabe (${name})`));
+].map((name) => symbol(name, t`griechischer Buchstabe (${name})`));
 
 const COMMANDS = [
   // Reihenfolge: \usepackage{}, \begin{}, \end{} ganz oben.
-  cmd('usepackage', 'Paket laden', '\\usepackage{${1:paket}}', { boost: 10 }),
-  cmd('begin', 'Umgebung beginnen', '\\begin{${1}}', { boost: 9 }),
-  cmd('end', 'Umgebung beenden', '\\end{${1}}', { boost: 8 }),
+  cmd('usepackage', t('Paket laden'), '\\usepackage{${1:paket}}', { boost: 10 }),
+  cmd('begin', t('Umgebung beginnen'), '\\begin{${1}}', { boost: 9 }),
+  cmd('end', t('Umgebung beenden'), '\\end{${1}}', { boost: 8 }),
 
   // Gliederung
-  cmd('section', 'Abschnitt', '\\section{${1:Titel}}', { boost: 2 }),
-  cmd('subsection', 'Unterabschnitt', '\\subsection{${1:Titel}}'),
-  cmd('subsubsection', 'Unterunterabschnitt', '\\subsubsection{${1:Titel}}'),
-  cmd('chapter', 'Kapitel', '\\chapter{${1:Titel}}'),
-  cmd('paragraph', 'Paragraph', '\\paragraph{${1:Titel}}'),
+  cmd('section', t('Abschnitt'), '\\section{${1:Titel}}', { boost: 2 }),
+  cmd('subsection', t('Unterabschnitt'), '\\subsection{${1:Titel}}'),
+  cmd('subsubsection', t('Unterunterabschnitt'), '\\subsubsection{${1:Titel}}'),
+  cmd('chapter', t('Kapitel'), '\\chapter{${1:Titel}}'),
+  cmd('paragraph', t('Paragraph'), '\\paragraph{${1:Titel}}'),
 
   // Referenzen
-  cmd('label', 'Label setzen', '\\label{${1:key}}', { boost: 3 }),
-  cmd('ref', 'Referenz einfügen', '\\ref{${1:key}}', { boost: 3 }),
-  cmd('pageref', 'Seitenreferenz einfügen', '\\pageref{${1:key}}'),
-  cmd('cite', 'Literaturzitat einfügen', '\\cite{${1:key}}'),
-  cmd('footnote', 'Fußnote einfügen', '\\footnote{${1:Text}}'),
+  cmd('label', t('Label setzen'), '\\label{${1:key}}', { boost: 3 }),
+  cmd('ref', t('Referenz einfügen'), '\\ref{${1:key}}', { boost: 3 }),
+  cmd('pageref', t('Seitenreferenz einfügen'), '\\pageref{${1:key}}'),
+  cmd('cite', t('Literaturzitat einfügen'), '\\cite{${1:key}}'),
+  cmd('footnote', t('Fußnote einfügen'), '\\footnote{${1:Text}}'),
 
   // Textformatierung
-  cmd('textbf', 'Fett formatieren', '\\textbf{${1:Text}}', { boost: 3 }),
-  cmd('textit', 'Kursiv formatieren', '\\textit{${1:Text}}'),
-  cmd('underline', 'Unterstreichen', '\\underline{${1:Text}}'),
-  cmd('emph', 'Hervorheben', '\\emph{${1:Text}}'),
-  cmd('texttt', 'Nichtproportionalschrift', '\\texttt{${1:Text}}'),
+  cmd('textbf', t('Fett formatieren'), '\\textbf{${1:Text}}', { boost: 3 }),
+  cmd('textit', t('Kursiv formatieren'), '\\textit{${1:Text}}'),
+  cmd('underline', t('Unterstreichen'), '\\underline{${1:Text}}'),
+  cmd('emph', t('Hervorheben'), '\\emph{${1:Text}}'),
+  cmd('texttt', t('Nichtproportionalschrift'), '\\texttt{${1:Text}}'),
 
   // Listen
-  cmd('item', 'Listeneintrag', '\\item ${0}', { type: 'keyword', boost: 3 }),
-  env('itemize', 'Ungeordnete Liste', '\t\\item ${0}'),
-  env('enumerate', 'Geordnete Liste', '\t\\item ${0}'),
-  env('description', 'Beschreibungsliste', '\t\\item[${2:Begriff}] ${0}'),
+  cmd('item', t('Listeneintrag'), '\\item ${0}', { type: 'keyword', boost: 3 }),
+  env('itemize', t('Ungeordnete Liste'), '\t\\item ${0}'),
+  env('enumerate', t('Geordnete Liste'), '\t\\item ${0}'),
+  env('description', t('Beschreibungsliste'), '\t\\item[${2:Begriff}] ${0}'),
 
   // Mathe
-  cmd('frac', 'Bruch', '\\frac{${1:Zähler}}{${2:Nenner}}'),
-  cmd('sqrt', 'Wurzel', '\\sqrt{${1:x}}'),
-  cmd('sum', 'Summenzeichen', '\\sum_{${1:i=1}}^{${2:n}} ${0}'),
-  cmd('int', 'Integralzeichen', '\\int_{${1:a}}^{${2:b}} ${0}'),
+  cmd('frac', t('Bruch'), '\\frac{${1:Zähler}}{${2:Nenner}}'),
+  cmd('sqrt', t('Wurzel'), '\\sqrt{${1:x}}'),
+  cmd('sum', t('Summenzeichen'), '\\sum_{${1:i=1}}^{${2:n}} ${0}'),
+  cmd('int', t('Integralzeichen'), '\\int_{${1:a}}^{${2:b}} ${0}'),
   ...GREEK_LETTERS,
-  env('equation', 'Nummerierte Gleichung', '\t${1:a} = ${2:b}'),
-  env('align', 'Mehrzeilige, ausgerichtete Gleichungen', '\t${1:a} &= ${2:b}'),
+  env('equation', t('Nummerierte Gleichung'), '\t${1:a} = ${2:b}'),
+  env('align', t('Mehrzeilige, ausgerichtete Gleichungen'), '\t${1:a} &= ${2:b}'),
 
   // Gleitobjekte
-  env('figure', 'Abbildung (Gleitobjekt)', '\t\\centering\n\t\\includegraphics[width=${2:0.8\\textwidth}]{${3:pfad}}\n\t\\caption{${4:Beschriftung}}\n\t\\label{fig:${5:label}}'),
-  env('table', 'Tabelle (Gleitobjekt)', '\t\\centering\n\t${0}\n\t\\caption{${2:Beschriftung}}\n\t\\label{tab:${3:label}}'),
-  cmd('includegraphics', 'Bild einfügen', '\\includegraphics[width=${1:0.8\\textwidth}]{${2:pfad}}', { boost: 1 }),
-  cmd('caption', 'Beschriftung setzen', '\\caption{${1:Text}}'),
+  env('figure', t('Abbildung (Gleitobjekt)'), '\t\\centering\n\t\\includegraphics[width=${2:0.8\\textwidth}]{${3:pfad}}\n\t\\caption{${4:Beschriftung}}\n\t\\label{fig:${5:label}}'),
+  env('table', t('Tabelle (Gleitobjekt)'), '\t\\centering\n\t${0}\n\t\\caption{${2:Beschriftung}}\n\t\\label{tab:${3:label}}'),
+  cmd('includegraphics', t('Bild einfügen'), '\\includegraphics[width=${1:0.8\\textwidth}]{${2:pfad}}', { boost: 1 }),
+  cmd('caption', t('Beschriftung setzen'), '\\caption{${1:Text}}'),
 
   // Sonstiges
-  cmd('newcommand', 'Neuen Befehl definieren', '\\newcommand{\\${1:name}}{${2:Definition}}'),
-  cmd('documentclass', 'Dokumentklasse festlegen', '\\documentclass{${1:article}}'),
-  cmd('input', 'Datei einbinden (input)', '\\input{${1:datei}}'),
-  cmd('include', 'Datei einbinden (include)', '\\include{${1:datei}}'),
-  env('document', 'Dokument-Umgebung', '\t${0}'),
-  env('center', 'Zentrierter Inhalt', '\t${0}'),
+  cmd('newcommand', t('Neuen Befehl definieren'), '\\newcommand{\\${1:name}}{${2:Definition}}'),
+  cmd('documentclass', t('Dokumentklasse festlegen'), '\\documentclass{${1:article}}'),
+  cmd('input', t('Datei einbinden (input)'), '\\input{${1:datei}}'),
+  cmd('include', t('Datei einbinden (include)'), '\\include{${1:datei}}'),
+  env('document', t('Dokument-Umgebung'), '\t${0}'),
+  env('center', t('Zentrierter Inhalt'), '\t${0}'),
 ];
 
 // Umgebungsnamen für das Popup direkt nach "\begin{".

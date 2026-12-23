@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 
-const src = fs.readFileSync(path.join(__dirname, '../client/src/ltLogic.js'), 'utf8');
+const src = require('esbuild').buildSync({ entryPoints: [path.join(__dirname, '../client/src/ltLogic.js')], bundle: true, format: 'esm', write: false }).outputFiles[0].text;
 const load = () => import('data:text/javascript,' + encodeURIComponent(src));
 
 test('sentenceRange: Satz bis Satzzeichen, ohne Leerraum', async () => {

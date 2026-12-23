@@ -8,6 +8,7 @@ import { ySyncAnnotation } from 'y-codemirror.next';
 import { CodeMirror, Vim } from '@replit/codemirror-vim';
 import { EmacsHandler } from '@replit/codemirror-emacs';
 import { askText } from './dialogs.js';
+import { t } from './i18n.js';
 
 // Rollen ohne Schreibrecht: „Nur kommentieren“ und „Nur lesen“.
 export const isReadOnlyRole = (role) => role === 'reviewer' || role === 'viewer';
@@ -98,9 +99,9 @@ export function insertAtCursor(view, text, { selectInner } = {}) {
 
 export async function insertLink(view) {
   if (!view || view.state.readOnly) return;
-  const url = await askText({ title: 'Link einfügen', label: 'URL:', value: 'https://', okText: 'Weiter' });
+  const url = await askText({ title: t('Link einfügen'), label: 'URL:', value: 'https://', okText: t('Weiter') });
   if (url === null) return;
-  const label = await askText({ title: 'Link einfügen', label: 'Anzeigetext:', value: url, validate: () => '', okText: 'Einfügen' });
+  const label = await askText({ title: t('Link einfügen'), label: t('Anzeigetext:'), value: url, validate: () => '', okText: t('Einfügen') });
   if (label === null) return;
   insertAtCursor(view, `\\href{${url}}{${label || url}}`); // Position erst jetzt lesen
 }

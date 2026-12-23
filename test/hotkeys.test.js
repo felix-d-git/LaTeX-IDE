@@ -7,8 +7,8 @@ const assert = require('node:assert');
 const path = require('path');
 const fs = require('fs');
 
-// keybindings.js hat keine Importe → als data:-Modul laden (client/ ist kein "type": "module").
-const src = fs.readFileSync(path.join(__dirname, '../client/src/keybindings.js'), 'utf8');
+// keybindings.js gebündelt als data:-Modul laden (client/ ist kein "type": "module").
+const src = require('esbuild').buildSync({ entryPoints: [path.join(__dirname, '../client/src/keybindings.js')], bundle: true, format: 'esm', write: false }).outputFiles[0].text;
 const load = () => import('data:text/javascript,' + encodeURIComponent(src));
 
 // Minimal-DOM: Ziel kennt seine "Vorfahren" per Selektorliste.

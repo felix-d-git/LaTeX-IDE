@@ -5,14 +5,13 @@ import { showMessage } from './dialogs.js';
 import { toggleDropdown } from './dropdown.js';
 import { fixHint } from './fixHint.js';
 import { isShown, showView } from './mobileView.js';
+import { t, tServer } from './i18n.js';
 
 // R1/R6: Die Log-/Fehleransicht ist ein volldeckendes Overlay der PDF-Spalte
 // (z-index 11). Aufbau: Tabs All/Errors/Warnings/Info mit
 // Zählern, aufklappbare Karten (Klartext-Hinweis + Log-Auszug + ⌖), Fuß mit
 // "Clear cached files"/"Other logs and files", "Back to PDF" als Pille in
 // der PDF-Toolbar. Der rote Zähler sitzt als Badge auf dem Logs-Button.
-const LEVELS = { error: 'Errors', warning: 'Warnings', info: 'Info' };
-
 export function setupErrorPanel({ onJumpTo, onExplain }) {
   const panel = document.getElementById('log-panel');
   const btnToggle = document.getElementById('btn-errors');
@@ -68,7 +67,8 @@ export function setupErrorPanel({ onJumpTo, onExplain }) {
     }
     const shown = filter === 'all' ? entries : entries.filter((e) => e.level === filter);
     emptyEl.classList.toggle('hidden', shown.length > 0);
-    emptyEl.textContent = filter === 'all' ? 'Keine Meldungen beim letzten Kompilieren.' : `Keine ${LEVELS[filter]}.`;
+    const none = { all: t('Keine Meldungen beim letzten Kompilieren.'), error: t('Keine Fehler.'), warning: t('Keine Warnungen.'), info: t('Keine Infos.') };
+    emptyEl.textContent = none[filter];
     blocksEl.replaceChildren(...shown.map(card));
   }
 
@@ -80,12 +80,12 @@ export function setupErrorPanel({ onJumpTo, onExplain }) {
     head.className = 'log-card-head';
     const chevron = document.createElement('button');
     chevron.className = 'log-card-chevron';
-    chevron.setAttribute('aria-label', 'Details');
+    chevron.setAttribute('aria-label', t('Details'));
     chevron.setAttribute('aria-expanded', 'false');
     chevron.innerHTML = '<svg class="ui-icon"><use href="#i-chevron-right"></use></svg>';
     const title = document.createElement('div');
     title.className = 'log-card-title';
-    title.textContent = e.message;
+    title.textContent = tServer(e.message);
     const loc = document.createElement('div');
     loc.className = 'log-card-loc';
     loc.textContent = e.file ? `${e.file}${e.line ? `, ${e.line}` : ''}` : '';
@@ -94,9 +94,9 @@ export function setupErrorPanel({ onJumpTo, onExplain }) {
       // ⌖ springt in den Editor, das Log bleibt offen.
       const go = document.createElement('button');
       go.className = 'log-card-goto';
-      go.title = 'Zur Stelle im Code springen';
+      go.title = t('Zur Stelle im Code springen');
       go.textContent = '⌖';
-      go.setAttribute('aria-label', 'Zur Stelle im Code springen');
+      go.setAttribute('aria-label', t('Zur Stelle im Code springen'));
       go.addEventListener('click', () => onJumpTo(e.file, e.line));
       head.appendChild(go);
     }
@@ -106,7 +106,7 @@ export function setupErrorPanel({ onJumpTo, onExplain }) {
     if (e.hint) {
       const hint = document.createElement('p');
       hint.className = 'log-card-hint';
-      hint.textContent = e.hint;
+      hint.textContent = tServer(e.hint);
       body.appendChild(hint);
     }
     if (e.raw) {
@@ -124,13 +124,13 @@ export function setupErrorPanel({ onJumpTo, onExplain }) {
     if (fix) {
       const f = document.createElement('div');
       f.className = 'log-card-fix';
-      f.textContent = `Vermutlicher Fix: ${fix}`;
+      f.textContent = t`Vermutlicher Fix: ${fix}`;
       el.appendChild(f);
     }
     if (onExplain && e.level !== 'info') {
       const ai = document.createElement('button');
       ai.className = 'log-card-ai btn-secondary';
-      ai.textContent = 'Mit KI erklären';
+      ai.textContent = t('Mit KI erklären');
       ai.addEventListener('click', () => onExplain(e));
       el.appendChild(ai);
     }
@@ -149,7 +149,7 @@ export function setupErrorPanel({ onJumpTo, onExplain }) {
     try {
       await api.clearCache();
     } catch (e) {
-      showMessage({ title: 'Fehler', text: 'Cache leeren fehlgeschlagen: ' + e.message });
+      showMessage({ title: t('Fehler'), text: t`Cache leeren fehlgeschlagen: ${e.message}` });
     } finally {
       btnClearCache.disabled = false;
     }
@@ -157,9 +157,9 @@ export function setupErrorPanel({ onJumpTo, onExplain }) {
 
   btnOtherLogs.addEventListener('click', () =>
     toggleDropdown(btnOtherLogs, [
-      { label: rawLog.classList.contains('hidden') ? 'Raw log anzeigen' : 'Raw log ausblenden', onClick: () => rawLog.classList.toggle('hidden') },
+      { label: rawLog.classList.contains('hidden') ? t('Raw log anzeigen') : t('Raw log ausblenden'), onClick: () => rawLog.classList.toggle('hidden') },
       {
-        label: 'Log-Datei herunterladen',
+        label: t('Log-Datei herunterladen'),
         icon: 'download',
         onClick: () => {
           const a = document.createElement('a');

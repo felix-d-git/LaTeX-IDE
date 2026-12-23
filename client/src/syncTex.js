@@ -3,8 +3,9 @@
 import { api } from './api.js';
 import { showMessage } from './dialogs.js';
 import { showView } from './mobileView.js';
+import { t } from './i18n.js';
 
-const notify = (text, title = 'Fehler') => showMessage({ title, text });
+const notify = (text, title = t('Fehler')) => showMessage({ title, text });
 
 export function setupSyncTex({ editorMgr, pdfViewer, getActivePath, onJumpToCode }) {
   const btnToPdf = document.getElementById('btn-sync-to-pdf');
@@ -14,7 +15,7 @@ export function setupSyncTex({ editorMgr, pdfViewer, getActivePath, onJumpToCode
   async function syncToPdf() {
     const path = getActivePath();
     if (!path) {
-      notify('Bitte zuerst eine .tex-Datei öffnen.', 'Hinweis');
+      notify(t('Bitte zuerst eine .tex-Datei öffnen.'), t('Hinweis'));
       return;
     }
     const line = editorMgr.view.state.doc.lineAt(editorMgr.view.state.selection.main.head).number;
@@ -23,7 +24,7 @@ export function setupSyncTex({ editorMgr, pdfViewer, getActivePath, onJumpToCode
       showView('pdf');
       pdfViewer.jumpToPoint(page, h, v, boxes);
     } catch (e) {
-      notify('Sprung ins PDF fehlgeschlagen: ' + e.message);
+      notify(t`Sprung ins PDF fehlgeschlagen: ${e.message}`);
     }
   }
 
@@ -33,13 +34,13 @@ export function setupSyncTex({ editorMgr, pdfViewer, getActivePath, onJumpToCode
       const { file, line } = await api.inverseSync(page, x, y);
       onJumpToCode(file, line);
     } catch (e) {
-      notify('Sprung in den Code fehlgeschlagen: ' + e.message);
+      notify(t`Sprung in den Code fehlgeschlagen: ${e.message}`);
     }
   }
 
   async function syncToCode() {
     if (!lastPdfClick) {
-      notify('Bitte zuerst eine Stelle im PDF doppelklicken.', 'Hinweis');
+      notify(t('Bitte zuerst eine Stelle im PDF doppelklicken.'), t('Hinweis'));
       return;
     }
     await jumpFromPdfPoint(lastPdfClick.page, lastPdfClick.x, lastPdfClick.y);

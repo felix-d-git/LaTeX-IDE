@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
-// Reine Logik für die LanguageTool-Anzeige (#209), ohne Imports, damit testbar.
+// Reine Logik für die LanguageTool-Anzeige (#209), ohne DOM, damit testbar.
+
+import { t } from './i18n.js';
 
 // Satzende (Satzzeichen bleibt im Satz) bzw. Trenner (Leerzeile, Struktur-Befehle; gehören zu keinem Satz).
 const SEP_RE = /([.!?]+["')\]]*)(?=\s|$)|\n[ \t]*\n+|\\(?:begin|end|part|chapter|section|subsection|subsubsection|paragraph|caption)\*?(?:\[[^\]]*\])?(?:\{[^}]*\})?|\\(?:item|par)\b|\\\\/g;
@@ -52,7 +54,7 @@ export function buildDiagnostics(text, matches, dictionary = [], onAddWord) {
       name: label(r),
       apply: (view, from) => view.dispatch({ changes: { from: from + shift, to: from + shift + m.length, insert: r.value } }),
     }));
-    if (spelling && onAddWord) actions.push({ name: 'Zum Wörterbuch', apply: () => onAddWord(word) });
+    if (spelling && onAddWord) actions.push({ name: t('Zum Wörterbuch'), apply: () => onAddWord(word) });
     if (spelling) {
       out.push({ from: m.offset, to: m.offset + m.length, severity: 'error', markClass: 'cm-lt-spell', message: m.message, source: 'LanguageTool', actions });
       continue;

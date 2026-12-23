@@ -4,6 +4,7 @@ import { StateField, StateEffect } from '@codemirror/state';
 import { EditorView, Decoration, WidgetType } from '@codemirror/view';
 import katex from 'katex';
 import { withPid } from './api.js';
+import { t } from './i18n.js';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'; // Legacy-Build, siehe pdfViewer.js
 
 // Visual-Modus: dieselbe LaTeX-Quelle, nur per Dekorationen
@@ -213,7 +214,7 @@ class ImageWidget extends WidgetType {
     if (!this.file || /\.eps$/i.test(this.file)) {
       const note = document.createElement('span');
       note.className = this.file ? 'cm-v-chip' : 'cm-v-chip cm-v-missing';
-      note.textContent = this.file ? this.rawPath : `Bild fehlt: ${this.rawPath}`;
+      note.textContent = this.file ? this.rawPath : t`Bild fehlt: ${this.rawPath}`;
       el.appendChild(note);
       return el;
     }
@@ -223,7 +224,7 @@ class ImageWidget extends WidgetType {
     img.addEventListener('load', () => view.requestMeasure());
     const url = withPid(`/api/raw?path=${encodeURIComponent(this.file)}`);
     if (/\.pdf$/i.test(this.file)) {
-      pdfThumb(url).then((src) => (img.src = src)).catch(() => (img.alt = `PDF nicht lesbar: ${this.rawPath}`));
+      pdfThumb(url).then((src) => (img.src = src)).catch(() => (img.alt = t`PDF nicht lesbar: ${this.rawPath}`));
     } else {
       img.src = url;
     }
@@ -374,9 +375,9 @@ const columnAligns = (spec) =>
 
 function cellParts(tex) {
   const parts = [];
-  const pushText = (t) => {
-    const p = plain(t).replace(ESCAPED, '$1');
-    if (p) parts.push({ text: (/^\s/.test(t) ? ' ' : '') + p + (/\s$/.test(t) ? ' ' : '') });
+  const pushText = (str) => {
+    const p = plain(str).replace(ESCAPED, '$1');
+    if (p) parts.push({ text: (/^\s/.test(str) ? ' ' : '') + p + (/\s$/.test(str) ? ' ' : '') });
   };
   let pos = 0;
   for (const m of scanMath(tex, 0, tex.length)) {
@@ -470,7 +471,7 @@ function build(state, resolveImage, getPreamble) {
     title = { title: preambleArg(pre, 'title'), author: preambleArg(pre, 'author'), date: preambleArg(pre, 'date') };
     // Beim Öffnen steht der Cursor auf 0 → Präambel bleibt trotzdem zu; Klick springt ans Ende der Zeile.
     if (!check('preamble', 0, line.to)) {
-      decos.push(Decoration.replace({ widget: new TextWidget('Präambel', 'cm-v-preamble', true, line.to), block: true }).range(0, line.to));
+      decos.push(Decoration.replace({ widget: new TextWidget(t('Präambel'), 'cm-v-preamble', true, line.to), block: true }).range(0, line.to));
     }
   }
   const end = s.indexOf('\\end{document}', bodyFrom);
@@ -605,7 +606,7 @@ function build(state, resolveImage, getPreamble) {
 }
 
 // Eine Zeile reinen Texts kann keine Struktur ändern (auch nicht mit dem Getippten).
-const plainLine = (t) => !!t.trim() && !/[\\$%{}&~[\]]/.test(t);
+const plainLine = (s) => !!s.trim() && !/[\\$%{}&~[\]]/.test(s);
 
 // Getippt in einer reinen Textzeile außerhalb gerenderter Konstrukte: Dekorationen nur verschieben.
 // ponytail: mehrzeiliges \newcommand in einer Kapiteldatei fällt hier durch, bis zum nächsten Neuaufbau.
