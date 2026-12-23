@@ -31,7 +31,8 @@ const { compile, findMainCandidate, mainPathError, OUT_DIR, BACKEND, pdfNameFor,
 // tectonic has no openin_any=p: a document could \input other users' projects or auth-data.json.
 if (BACKEND !== 'latexmk') throw new Error('TEX_BACKEND=tectonic ist nur für die Desktop-App erlaubt (liest Dateien außerhalb des Projekts).');
 const { searchProject, collectRefs } = require('./lib/search');
-const { errorText, safeErrors } = require('./lib/errors');
+const pipeZip = require('./lib/pipeZip');
+const { safeErrors } = require('./lib/errors');
 const { startWatcher } = require('./lib/watcher');
 const projects = require('./lib/projects');
 const treeOps = require('./lib/treeOps');
@@ -127,6 +128,11 @@ const bigJson = express.json({ limit: '50mb' });
 app.use((req, res, next) => (BIG_JSON_PATHS.has(req.path) ? next() : smallJson(req, res, next)));
 // Express 5 leaves req.body undefined without a body; the routes destructure it.
 app.use((req, res, next) => { req.body ??= {}; next(); });
+// The remembered folder sizes (#259) only survive a series of uploads: anything else may change them.
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.path !== '/api/tree/upload') limits.forgetSizes();
+  next();
+});
 app.use(cookieParser());
 app.use(authMw.createSessionMiddleware());
 app.use(authMw.ensureCsrfCookie);
@@ -160,6 +166,10 @@ let yjsReviewerWss = null; // same /yjs, but small maxPayload for reviewers
 // the current, still valid session reconnects by itself.
 function closeUserSockets(userId) {
   for (const s of [wss, yjsWss, yjsReviewerWss]) if (s) s.clients.forEach((c) => c.userId === userId && c.close(1008, 'session changed'));
+}
+// Logout ends this session only; the user's other devices stay connected (#259).
+function closeSessionSockets(sessionId) {
+  for (const s of [wss, yjsWss, yjsReviewerWss]) if (s) s.clients.forEach((c) => c.sessionId === sessionId && c.close(1008, 'session changed'));
 }
 const lastAutocompileAt = new Map(); // root -> timestamp, throttles autocompile-on-save
 const AUTOCOMPILE_THROTTLE_MS = 5000;
@@ -380,8 +390,7 @@ function ensureWatcher(root) {
   }
   const onEvent = (msg) => {
     // Edited on disk outside the IDE -> fold into the live doc; clients get it via Yjs.
-    // ponytail: an external edit landing within the 500ms persist window of a live edit
-    // wins over that edit (last writer); fine for occasional external tools.
+    // Unsaved typing is merged with it; on a conflict both versions are kept (collab.foldDisk).
     if (msg.type === 'fileChanged') collab.applyExternalText(root, msg.path, msg.content);
     if (msg.type === 'fileDeleted') collab.onPathMoved(root, msg.path, null);
     broadcast(root, msg);
@@ -606,7 +615,9 @@ app.post('/api/auth/login', limitLogin, limitLoginAccount, ah(async (req, res) =
 }));
 
 app.post('/api/auth/logout', (req, res) => {
+  const sessionId = req.sessionID;
   req.session.destroy(() => {
+    closeSessionSockets(sessionId);
     res.clearCookie('latex_ide_sid');
     res.json({ ok: true });
   });
@@ -716,6 +727,7 @@ app.put('/api/admin/mail', authMw.requireAuth, authMw.requireAdmin, (req, res) =
   const { smtp, verifyMode: mode } = req.body || {};
   if (mode !== undefined && !VERIFY_MODES.includes(mode)) return res.status(400).json({ error: 'Ungültiger Bestätigungsmodus.' });
   const prev = auth.getSettings().smtp;
+  let next; // undefined = SMTP unchanged
   if (smtp !== undefined) {
     const host = String((smtp && smtp.host) || '').trim();
     const port = Number(smtp && smtp.port) || 587;
@@ -726,7 +738,7 @@ app.put('/api/admin/mail', authMw.requireAuth, authMw.requireAdmin, (req, res) =
       return res.status(400).json({ error: 'Host, Port oder Benutzer geändert: Das SMTP-Passwort muss neu eingegeben werden.' });
     }
     // Empty host = back to .env. Password: undefined keeps the stored one (same target), '' removes it.
-    const next = host ? {
+    next = host ? {
       host,
       port,
       secure: !!smtp.secure,
@@ -734,11 +746,13 @@ app.put('/api/admin/mail', authMw.requireAuth, authMw.requireAdmin, (req, res) =
       pass: smtp.pass === undefined ? (sameTarget && prev.pass) || '' : String(smtp.pass),
       from: String(smtp.from || '').trim(),
     } : null;
-    mailer.setSmtp(next);
-    auth.setSettings({ smtp: next });
   }
-  if (mode === 'mail' && !mailer.isConfigured()) return res.status(400).json({ error: 'Bestätigung per Mail braucht einen funktionierenden SMTP-Zugang.' });
-  if (mode !== undefined) auth.setSettings({ verifyMode: mode });
+  // Check everything first, then save (#259): a 400 must not leave half of the request behind.
+  const configured = next === undefined ? mailer.isConfigured() : !!(next || process.env.SMTP_HOST);
+  if (mode === 'mail' && !configured) return res.status(400).json({ error: 'Bestätigung per Mail braucht einen funktionierenden SMTP-Zugang.' });
+  const patch = { ...(next !== undefined && { smtp: next }), ...(mode !== undefined && { verifyMode: mode }) };
+  if (Object.keys(patch).length) auth.setSettings(patch);
+  if (next !== undefined) mailer.setSmtp(next);
   audit('admin_mail_changed', req, { smtpHost: smtp && clip(smtp.host, 64), smtpUser: smtp && clip(smtp.user, 64), verifyMode: mode });
   res.json(mailState());
 });
@@ -788,9 +802,21 @@ const APP_VERSION = require('../package.json').version;
 // INSTALL_KIND=windows (set by the Windows installer): no cron/server-update.sh, update = run the new Setup.
 const INSTALL_KIND = process.env.INSTALL_KIND || '';
 let releaseCache = { at: 0, version: null, url: null };
+let releaseFailure = { at: 0, error: null };
 
 async function latestRelease() {
   if (Date.now() - releaseCache.at < 6 * 3600e3) return releaseCache;
+  // After a failure (rate limit, no network) don't ask again for 10 minutes (#259).
+  if (Date.now() - releaseFailure.at < 10 * 60e3) throw releaseFailure.error;
+  try {
+    return await fetchRelease();
+  } catch (e) {
+    releaseFailure = { at: Date.now(), error: e };
+    throw e;
+  }
+}
+
+async function fetchRelease() {
   const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'LatexIDE-Server' };
   if (process.env.UPDATE_TOKEN) headers.Authorization = `Bearer ${process.env.UPDATE_TOKEN}`;
   const r = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, { headers, signal: AbortSignal.timeout(10000) });
@@ -1352,6 +1378,7 @@ app.put('/api/collab/raw', express.raw({ type: () => true, limit: '200mb' }), (r
     if (!checkSyncBase(req, root, abs)) return res.status(409).json({ error: 'Die Datei wurde inzwischen geändert.', conflict: true });
     const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
     checkRootSpace(root, buf.length - fileSize(abs));
+    collab.flushRoot(root); // a deliberate overwrite replaces the saved state, it is not merged
     if (isTextFile(rel)) state.markSelfWrite(abs, buf);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     fs.writeFileSync(abs, buf);
@@ -1754,8 +1781,7 @@ app.get('/api/projects/download/zip', (req, res) => {
   res.setHeader('Content-Disposition', 'attachment; filename="projekte.zip"');
   setUserContentHeaders(res, 'application/zip');
   const archive = new ZipArchive({ zlib: { level: 9 } });
-  archive.on('error', (err) => res.status(500).end(errorText(err.message)));
-  archive.pipe(res);
+  pipeZip(archive, res);
   const used = new Set();
   for (const root of list) {
     collab.flushRoot(root);
@@ -1840,8 +1866,7 @@ app.get('/api/projects/:name/download/zip', (req, res) => {
   res.attachment(`${req.params.name}.zip`); // RFC 5987 filename*: names outside Latin-1 no longer make setHeader throw
   setUserContentHeaders(res, 'application/zip');
   const archive = new ZipArchive({ zlib: { level: 9 } });
-  archive.on('error', (err) => res.status(500).end(errorText(err.message)));
-  archive.pipe(res);
+  pipeZip(archive, res);
   archive.directory(root, false, (entry) => {
     const parts = entry.name.split('/');
     return parts.some((p) => isIgnored(p)) ? false : entry;
@@ -1922,20 +1947,25 @@ app.get('/api/tree', (req, res) => {
   res.json({ tree: buildTree(root), mainFile: mainFileOf(root), projectId: projectIdOf(root) });
 });
 
-app.get('/api/file', (req, res) => {
+// Larger files would block memory/event loop as JSON; download and /api/raw stream them.
+const MAX_FILE_JSON = 20 * 1024 * 1024;
+
+app.get('/api/file', async (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
   try {
     const abs = safeResolve(root, req.query.path);
     collab.flushRoot(root);
+    if ((await fs.promises.stat(abs)).size > MAX_FILE_JSON) {
+      return res.status(413).json({ error: 'Die Datei ist zu groß zum Anzeigen (max. 20 MB). Bitte herunterladen.' });
+    }
+    const buf = await fs.promises.readFile(abs);
     if (isTextFile(req.query.path)) {
-      const buf = fs.readFileSync(abs);
       const text = decodeText(buf);
       if (text !== null) return res.json({ path: req.query.path, content: text, binary: false });
       // Read-only view of a Latin-1 file; editing needs "Nach UTF-8 umwandeln".
       res.json({ path: req.query.path, content: new TextDecoder('windows-1252').decode(buf), binary: false, notUtf8: true });
     } else {
-      const buf = fs.readFileSync(abs);
       res.json({ path: req.query.path, content: buf.toString('base64'), binary: true });
     }
   } catch (e) {
@@ -2019,10 +2049,13 @@ app.post('/api/tree/upload', bigJson, (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
   try {
+    if (req.body.overwrite) limits.forgetSizes(); // measure fresh; also covers the history snapshot below
     // Überschreiben zählt nur den Zuwachs.
     const replaced = req.body.overwrite ? fileSize(safeResolve(root, path.join(String(req.body.dir || ''), String(req.body.name || '')))) : 0;
     checkRootSpace(root, Math.floor(String(req.body.content || '').length * 0.75) - replaced);
+    if (req.body.overwrite) collab.flushRoot(root);
     const relPath = treeOps.uploadFile(root, req.body.dir, req.body.name, req.body.content, !!req.body.overwrite);
+    if (req.body.overwrite) limits.forgetSizes();
     // Überschriebene Textdatei: offene Editoren live auf den neuen Inhalt setzen
     if (req.body.overwrite && isTextFile(relPath)) {
       collab.applyExternalText(root, relPath, decodeText(Buffer.from(req.body.content, 'base64')));
@@ -2129,6 +2162,7 @@ async function doCompile(root, main, outRel, to, meta, auto) {
   collab.flushRoot(root);
   const t0 = Date.now();
   const result = await compile(root, main, state.getProjectSettings(root), outRel);
+  limits.forgetSizes(); // the output grew the folder
   result.durationMs = Date.now() - t0;
   try {
     if (result.pdfPath) state.addCompileTime(root, { ms: result.durationMs, at: new Date().toISOString(), ...meta });
@@ -2163,12 +2197,18 @@ app.post('/api/compile', limitCompile, ah(async (req, res) => {
 
 // "Clear cached files" im Log: Ausgabeordner (aux, PDF, synctex …) löschen.
 // Group mode clears the shared folder incl. the per-user ones (just caches).
-app.post('/api/compile/clear-cache', (req, res) => {
+app.post('/api/compile/clear-cache', ah(async (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
-  fs.rmSync(path.join(root, outRelFor(root, req.user.id)), { recursive: true, force: true });
+  const dir = path.join(root, outRelFor(root, req.user.id));
+  // Same queue as the runs (#259): never delete under a running latexmk. A run requested
+  // from now on starts after the clearing, it doesn't join one that is queued before it.
+  queuedCompile.delete(dir);
+  const cleared = compileChain.then(() => fs.rmSync(dir, { recursive: true, force: true }));
+  compileChain = cleared.catch(() => {});
+  await cleared;
   res.json({ ok: true });
-});
+}));
 
 // --- Settings ---
 
@@ -2273,8 +2313,7 @@ app.get('/api/download/zip', (req, res) => {
   res.attachment(`${name}.zip`);
   setUserContentHeaders(res, 'application/zip');
   const archive = new ZipArchive({ zlib: { level: 9 } });
-  archive.on('error', (err) => res.status(500).end(errorText(err.message)));
-  archive.pipe(res);
+  pipeZip(archive, res);
   archive.directory(root, false, (entry) => {
     const parts = entry.name.split('/');
     return parts.some((p) => isIgnored(p)) ? false : entry;
@@ -2588,12 +2627,13 @@ app.post('/api/file/convert-utf8', (req, res) => {
     collab.flushRoot(root);
     history.snapshot(root, { label: `Vor UTF-8-Umwandlung: ${file}`, trigger: 'restore' });
     const content = toUtf8Text(buf);
+    checkRootSpace(root, Buffer.byteLength(content) - buf.length);
     state.markSelfWrite(abs, content);
     fs.writeFileSync(abs, content, 'utf8');
     collab.applyExternalText(root, file, content);
     res.json({ ok: true, converted: true });
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    res.status(e.status || 400).json({ error: e.message });
   }
 });
 
@@ -2698,6 +2738,7 @@ async function handleUpgrade(req, socket, head) {
   (readOnly() ? yjsReviewerWss : yjsWss).handleUpgrade(req, socket, head, (ws) => {
     ws.userId = userId;
     ws.userName = auth.toPublicUser(user).username;
+    ws.sessionId = req.wsSessionId;
     ws.root = path.resolve(root);
     collab.handleConnection(ws, root, rel, url.searchParams.get('epoch'), readOnly, ownsAnchor);
   });
@@ -2714,6 +2755,7 @@ wss.on('connection', (ws, req) => {
     .then((userId) => {
       if (!userId) return ws.close();
       ws.userId = userId;
+      ws.sessionId = req.wsSessionId;
     });
   ws.on('message', async (data) => {
     await ready;
@@ -2795,6 +2837,28 @@ async function checkInitialPassword() {
   initialPasswordHint(pending);
 }
 
+// ADMIN_PASSWORD only counts at the very first start: once the admin account is saved, the clear text
+// has no business staying in .env (#181/#259, Docker passes it as environment and has no .env file here).
+function removeEnvAdminPassword() {
+  if (!auth.users.some((u) => u.isAdmin)) return;
+  const file = path.join(__dirname, '..', '.env');
+  try {
+    if (!fs.existsSync(file)) return;
+    const real = fs.realpathSync(file);
+    const old = fs.readFileSync(real, 'utf8');
+    const next = old.replace(/^([ \t]*(?:export[ \t]+)?ADMIN_PASSWORD[ \t]*=)[^\r\n]*/gm, '$1');
+    delete process.env.ADMIN_PASSWORD;
+    if (next === old) return;
+    // tmp + rename: a crash mid-write must not truncate the .env (SESSION_SECRET etc.).
+    const tmp = real + '.tmp';
+    fs.writeFileSync(tmp, next, { mode: fs.statSync(real).mode & 0o777 });
+    fs.renameSync(tmp, real);
+    console.log('[auth] ADMIN_PASSWORD wurde aus der .env entfernt (nur beim ersten Start nötig).');
+  } catch (e) {
+    console.warn('[auth] ADMIN_PASSWORD konnte nicht aus der .env entfernt werden, bitte von Hand leeren:', e.message);
+  }
+}
+
 // Creates the admin account on first boot (no users.json yet) from
 // ADMIN_EMAIL/ADMIN_PASSWORD, and migrates the old single-user
 // activeRoot/recentRoots from workspace.json onto that admin so they keep
@@ -2843,6 +2907,7 @@ function purgeAllTrash() {
     .map((e) => path.join(d, e.name));
   const usersDir = path.join(PROJECTS_DIR, 'users');
   for (const base of [PROJECTS_DIR, ...subdirs(usersDir)]) {
+    projects.removeStaleCopies(base); // runs at start before listen(), no copy is under way
     for (const root of subdirs(base)) {
       if (root === usersDir) continue;
       try {
@@ -2892,6 +2957,7 @@ const LOCAL_IDLE_MS = Number(process.env.LOCAL_IDLE_MS) || 30000;
 
 bootstrapAdmin()
   .then(() => {
+    removeEnvAdminPassword();
     restoreWatchers();
     purgeAllTrash();
     setInterval(purgeAllTrash, 86400000).unref();

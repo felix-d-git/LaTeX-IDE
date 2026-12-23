@@ -9,6 +9,7 @@ const { extractZip } = require('./unzip');
 const TRASH_DIRNAME = '.trash';
 const ARCHIVE_DIRNAME = '.archive';
 const COPY_PREFIX = '.copy-'; // Kopie im Entstehen, noch kein Projekt
+const STALE_COPY = /^\.copy-[0-9a-f]{16}$/; // exactly what copyProject creates
 const INVALID_NAME_RE = /[\\/:*?"<>|]/;
 
 function getLastModified(dir) {
@@ -195,7 +196,6 @@ function renameProject(projectsDir, oldName, newName) {
 // Without an explicit newName, auto-suffixes "<name> (Copy)" / "(Copy 2)" / ...
 // (dashboard quick-action); with one (Copy-project modal), uses that name exactly.
 // Kopiert in einen eigenen versteckten Ordner und benennt ihn erst fertig um: bei Fehlern wird nur dieser entfernt.
-// ponytail: ein Absturz mitten im Kopieren lässt den versteckten Ordner liegen (von Hand löschen).
 async function copyProject(projectsDir, name, newName) {
   const src = childOf(projectsDir, name);
   if (!fs.existsSync(src)) throw new Error('Projekt nicht gefunden.');
@@ -243,7 +243,22 @@ function unarchiveProject(projectsDir, name) {
   return dest;
 }
 
+// Server start: remove what a crash left in the middle of a copy (#259). Real folders only, no links.
+function removeStaleCopies(projectsDir) {
+  let entries;
+  try { entries = fs.readdirSync(projectsDir, { withFileTypes: true }); } catch { return; }
+  for (const e of entries) {
+    if (!e.isDirectory() || !STALE_COPY.test(e.name)) continue;
+    try {
+      fs.rmSync(path.join(projectsDir, e.name), { recursive: true, force: true });
+    } catch (err) {
+      console.error('[copy] Rest nicht löschbar:', e.name, err.message);
+    }
+  }
+}
+
 module.exports = {
+  removeStaleCopies,
   TRASH_DIRNAME,
   ARCHIVE_DIRNAME,
   getLastModified,

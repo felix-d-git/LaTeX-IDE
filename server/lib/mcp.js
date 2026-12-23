@@ -115,7 +115,7 @@ function createMcp(ctx) {
     const total = job.actualMs !== undefined ? job.actualMs : job.endedAt - job.startedAt;
     const diff = total - job.estimateMs;
     const dev = `Dauer ${secs(total)}, geschätzt ${secs(job.estimateMs)}, Abweichung ${diff >= 0 ? '+' : '-'}${secs(Math.abs(diff))} (${diff >= 0 ? '+' : '-'}${Math.round((100 * Math.abs(diff)) / job.estimateMs)} %).`;
-    return `Fertig (100 %). ${dev}\n${job.text}`;
+    return `Fertig (100 %). ${dev}\n${asData(job.text)}`;
   }
 
   // Token's project scope + the user's own access, both enforced per call.
@@ -308,6 +308,7 @@ function createMcp(ctx) {
         const root = resolveRoot(a, args);
         const rel = textPath(root, args.path);
         if (typeof args.new_text !== 'string') throw new Error('new_text fehlt.');
+        ctx.checkSpace?.(root, Buffer.byteLength(args.new_text) - Buffer.byteLength(String(args.old_text ?? '')));
         let line;
         try {
           // Built-in AI agent: tracked change, accepted/rejected in the review panel.

@@ -66,13 +66,29 @@ function dirSize(dir) {
 }
 
 // 413 when the user's projects dir plus addBytes exceeds the quota (admins are exempt).
+// Walking a big account takes hundreds of ms (5000 files), and a folder upload asks once per file.
+// The size is remembered briefly and grows with every accepted write, so parallel writes can't slip past.
+// Writes that don't ask here call forgetSizes() (other requests, saving typed text, finished compiles).
+// ponytail: files changed behind the server's back count after QUOTA_TTL_MS at the latest.
+const QUOTA_TTL_MS = 5000;
+const sizes = new Map(); // userDir -> { size, at }
+
 function checkQuota(user, userDir, addBytes) {
   if (user.isAdmin) return;
   const quota = get('userQuotaMb') * MB;
-  if (dirSize(userDir) + addBytes > quota) {
+  let known = sizes.get(userDir);
+  // Measure again when old and before every refusal (files may have been deleted meanwhile).
+  if (!known || Date.now() - known.at >= QUOTA_TTL_MS || known.size + addBytes > quota) {
+    known = { size: dirSize(userDir), at: Date.now() };
+    sizes.set(userDir, known);
+  }
+  if (known.size + addBytes > quota) {
     throw Object.assign(new Error(`Speicherkontingent überschritten (max. ${get('userQuotaMb')} MB pro Konto). Es zählt das Konto des Projekteigentümers. Bitte Dateien verkleinern oder Projekte endgültig löschen (gelöschte Dateien zählen noch 30 Tage mit).`), { status: 413 });
   }
+  known.size += addBytes;
 }
+
+const forgetSizes = () => sizes.clear();
 
 // 507 when less than the reserve would stay free on the volume holding dir.
 function checkFree(dir, addBytes = 0) {
@@ -83,4 +99,4 @@ function checkFree(dir, addBytes = 0) {
   }
 }
 
-module.exports = { MB, get, validate, setOverrides, all, dirSize, checkQuota, checkFree };
+module.exports = { MB, get, validate, setOverrides, all, dirSize, checkQuota, forgetSizes, checkFree };

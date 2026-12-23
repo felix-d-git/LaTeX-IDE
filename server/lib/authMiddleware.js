@@ -197,6 +197,7 @@ function upgradeUserId(req) {
     if (!sid) return resolve(null);
     sessionStore.get(sid, (err, sessionData) => {
       const user = err ? null : sessionUser(sessionData);
+      req.wsSessionId = sid; // lets logout close exactly this session's sockets
       resolve(user && !mustChangePassword(user) ? user.id : null);
     });
   });

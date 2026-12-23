@@ -11,7 +11,9 @@ const dns = require('dns');
 const net = require('net');
 
 const MAX_BYTES = 50 * 1024 * 1024;
-const TIMEOUT_MS = 30000;
+const TIMEOUT_MS = 30000; // idle
+const TOTAL_MS = 120000; // whole download incl. redirects: a dribbling server never goes idle (#259)
+const timeoutError = () => new Error('Zeitüberschreitung beim Download.');
 const MAX_REDIRECTS = 5;
 
 const blocked = new net.BlockList();
@@ -42,7 +44,7 @@ function safeLookup(host, opts, cb) {
   });
 }
 
-function get(url, hops, headers) {
+function get(url, hops, headers, signal) {
   return new Promise((resolve, reject) => {
     let u;
     try {
@@ -69,7 +71,7 @@ function get(url, hops, headers) {
         }
         // API keys only to the host they were meant for; Accept (DOI content negotiation) may follow.
         const keep = next.host === u.host ? headers : headers.Accept ? { Accept: headers.Accept } : {};
-        return resolve(get(next.href, hops + 1, keep));
+        return resolve(get(next.href, hops + 1, keep, signal));
       }
       if (res.statusCode !== 200) {
         res.resume();
@@ -99,13 +101,21 @@ function get(url, hops, headers) {
         reject(e);
       }
     });
-    req.on('timeout', () => req.destroy(new Error('Zeitüberschreitung beim Download.')));
+    req.on('timeout', () => req.destroy(timeoutError()));
     req.on('error', reject);
+    const abort = () => {
+      reject(timeoutError());
+      req.destroy();
+    };
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort', abort, { once: true });
   });
 }
 
 function fetchUrl(url, headers = {}) {
-  return get(String(url || ''), 0, headers);
+  const total = new AbortController();
+  const timer = setTimeout(() => total.abort(), TOTAL_MS);
+  return get(String(url || ''), 0, headers, total.signal).finally(() => clearTimeout(timer));
 }
 
 module.exports = { fetchUrl, isBlocked, safeLookup };

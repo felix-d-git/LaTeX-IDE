@@ -64,7 +64,9 @@ function countWords(root, mainRelPath) {
 
   let prose = withoutDisplay.replace(MATH_INLINE_RE, ' ');
   // Formatierungsbefehle behalten ihren Text (\emph{x}, \footnote{x}), alle anderen verlieren das Argument.
-  prose = prose.replace(/\\(?:emph|textbf|textit|texttt|textsc|textsl|textrm|textsf|textup|underline|footnote|mbox|text)\*?\{/g, ' {');
+  // Überschriften und Bildunterschriften zählen mit, bei \textcolor nur der Text, nicht die Farbe (#259).
+  prose = prose.replace(/\\(?:textcolor|colorbox)(?:\[[^\]]*\])?\{[^{}]*\}\{/g, ' {');
+  prose = prose.replace(/\\(?:emph|textbf|textit|texttt|textsc|textsl|textrm|textsf|textup|underline|footnote|mbox|text|part|chapter|section|subsection|subsubsection|paragraph|subparagraph|caption)\*?(?:\[[^\]]*\])?\{/g, ' {');
   prose = prose.replace(/\\[a-zA-Z]+\*?(\[[^\]]*\])?(\{[^{}]*\})?/g, ' ');
   prose = prose.replace(/[{}\\]/g, ' ');
   const words = (prose.match(/[\p{L}\p{N}][\p{L}\p{N}'-]*/gu) || []).length;

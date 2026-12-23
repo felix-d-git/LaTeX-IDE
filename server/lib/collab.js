@@ -21,7 +21,8 @@ const syncProtocol = require('y-protocols/sync');
 const awarenessProtocol = require('y-protocols/awareness');
 const encoding = require('lib0/encoding');
 const decoding = require('lib0/decoding');
-const { diffLines, diffChars } = require('diff');
+const { diffArrays, diffLines, diffChars } = require('diff');
+const { forgetSizes } = require('./limits');
 const { safeResolve, decodeText, canonRel, NOT_UTF8_MSG } = require('./fsTree');
 
 const STATE_DIR = '.latex-ide-yjs';
@@ -170,7 +171,8 @@ function getDoc(root, rel) {
   const { ydoc, ytext, meta } = loadDoc(root, rel);
   const awareness = new awarenessProtocol.Awareness(ydoc);
   awareness.setLocalState(null); // the server itself has no cursor
-  entry = { key, root, rel, ydoc, ytext, meta, awareness, conns: new Map(), timer: null, dirty: false };
+  // disk = text last known to be on disk, the base for merging external changes
+  entry = { key, root, rel, ydoc, ytext, meta, awareness, conns: new Map(), timer: null, dirty: false, disk: ytext.toString() };
   docs.set(key, entry);
 
   ydoc.on('update', (update, origin) => {
@@ -206,23 +208,33 @@ function persist(entry) {
   if (!entry.dirty) return;
   // Project folder gone (renamed/trashed/deleted under a live doc): never recreate it.
   if (!fs.existsSync(entry.root)) return dropDoc(entry, 4410, 'project moved');
-  entry.dirty = false;
-  const text = entry.ytext.toString();
   try {
     const abs = safeResolve(entry.root, entry.rel);
-    // Changes that came *from* disk don't need writing back (a CRLF file stays as it is).
-    const onDisk = () => {
+    let disk; // undefined = no file, null = not UTF-8
+    if (fs.existsSync(abs)) {
       const t = decodeText(fs.readFileSync(abs));
-      return t === null ? null : normEol(t);
-    };
-    if (entry.lastOrigin !== 'disk' || !fs.existsSync(abs) || onDisk() !== text) {
+      disk = t === null ? null : normEol(t);
+    }
+    // Changed on disk and the watcher hasn't reported it yet: fold it in instead of overwriting it (#259).
+    if (disk !== undefined && disk !== entry.disk && disk !== entry.ytext.toString()) {
+      if (disk === null) return dropNotUtf8(entry);
+      foldDisk(entry, disk);
+      clearTimeout(entry.timer); // saved right here
+      entry.timer = null;
+    }
+    entry.dirty = false;
+    const text = entry.ytext.toString();
+    // Changes that came *from* disk don't need writing back (a CRLF file stays as it is).
+    if (entry.lastOrigin !== 'disk' || disk !== text) {
       hooks.markSelfWrite(entry.root, entry.rel, text);
       fs.mkdirSync(path.dirname(abs), { recursive: true });
       const tmp = statePath(entry.root, entry.rel) + '.tex.tmp'; // same FS, outside the tree
       fs.mkdirSync(path.dirname(tmp), { recursive: true });
       fs.writeFileSync(tmp, text, 'utf8');
       fs.renameSync(tmp, abs);
+      forgetSizes(); // typed text grew the folder (quota cache)
     }
+    entry.disk = text;
     writeState(entry.root, entry.rel, entry.ydoc);
     if (entry.failures) hooks.onSaveState(entry.root, entry.rel, false);
     entry.failures = 0;
@@ -412,11 +424,78 @@ function handleConnection(ws, root, rel, epoch, readOnly = false, ownsAnchor) {
 // editor, upload over an existing file): fold into the live doc if one exists,
 // otherwise the next load reconciles from disk anyway.
 // text === null: the new content is not UTF-8 (decodeText) -> the live doc can't hold it.
+// Typing not yet saved is merged with the change; where both can't be kept in one text, a second file
+// appears next to it (#259) - neither side is lost silently.
 function applyExternalText(root, rel, text) {
   const entry = docs.get(keyOf(root, rel));
   if (!entry) return;
-  if (text === null) return dropDoc(entry, 4415, 'not utf-8');
-  applyText(entry.ytext, normEol(text), 'disk');
+  try {
+    if (text === null) return dropNotUtf8(entry);
+    foldDisk(entry, normEol(text));
+  } catch (e) {
+    // The pending save sees the difference again and retries.
+    console.error(`[collab] Externe Änderung nicht übernommen: ${rel}`, e.message);
+  }
+}
+
+// Line-based three-way merge; null = both sides changed the same lines.
+function merge3(base, ours, theirs) {
+  if (ours === base || ours === theirs) return theirs;
+  if (theirs === base) return ours;
+  const lines = (s) => s.split(/(?<=\n)/);
+  const old = lines(base);
+  const hunks = (other) => {
+    const out = [];
+    let pos = 0;
+    let cur = null;
+    for (const p of diffArrays(old, lines(other))) {
+      if (!p.added && !p.removed) {
+        pos += p.value.length;
+        cur = null;
+        continue;
+      }
+      if (!cur) out.push((cur = { from: pos, to: pos, ins: [] }));
+      if (p.removed) cur.to = pos += p.value.length;
+      else cur.ins = cur.ins.concat(p.value);
+    }
+    return out;
+  };
+  let merged = [];
+  let prev = null;
+  for (const h of [...hunks(ours), ...hunks(theirs)].sort((a, b) => a.from - b.from || a.to - b.to)) {
+    if (prev && (h.from < prev.to || h.from === prev.from)) {
+      if (h.from === prev.from && h.to === prev.to && h.ins.join('') === prev.ins.join('')) continue;
+      return null;
+    }
+    merged = merged.concat(old.slice(prev ? prev.to : 0, h.from), h.ins);
+    prev = h;
+  }
+  return merged.concat(old.slice(prev ? prev.to : 0)).join('');
+}
+
+// The version that doesn't fit into the file goes next to it (visible in the tree).
+function saveCopy(entry, text, label) {
+  const { dir, name, ext } = path.parse(safeResolve(entry.root, entry.rel));
+  const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '-');
+  const file = path.join(dir, `${name} (${label} ${stamp} ${crypto.randomBytes(2).toString('hex')})${ext}`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(file, text, { encoding: 'utf8', flag: 'wx' });
+  console.warn(`[collab] Konflikt in ${entry.rel}: zweite Fassung gespeichert als ${path.basename(file)}`);
+}
+
+// theirs = new text on disk. Conflict: the editor's text stays in the file, theirs is kept as a copy.
+function foldDisk(entry, theirs) {
+  const merged = merge3(entry.disk, entry.ytext.toString(), theirs);
+  if (merged === null) saveCopy(entry, theirs, 'extern geändert');
+  entry.disk = theirs;
+  if (merged === null) schedulePersist(entry, 'merge');
+  else applyText(entry.ytext, merged, 'disk');
+}
+
+// The file on disk became non-UTF-8: it stays; unsaved typing is kept as a copy.
+function dropNotUtf8(entry) {
+  if (entry.ytext.toString() !== entry.disk) saveCopy(entry, entry.ytext.toString(), 'Editor-Stand');
+  dropDoc(entry, 4415, 'not utf-8');
 }
 
 // Unload a live doc WITHOUT saving: the file on disk was replaced by something the doc
