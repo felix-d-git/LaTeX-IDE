@@ -4,31 +4,67 @@
 // aus den Sectioning-Befehlen, 28px-Zeilen, 24px Einzug je Ebene, genau eine
 // Zeile trägt die Hervorhebung (die Sektion an der Cursorposition).
 
-const LEVELS = ['part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph'];
-const SECTION_RE = /^\s*\\(part|chapter|section|subsection|subsubsection|paragraph)\*?\s*(?:\[[^\]]*\])?\s*\{/;
+import { verbatimRanges } from './latexLint.js';
 
-function parseOutline(doc) {
+const LEVELS = ['part', 'chapter', 'section', 'subsection', 'subsubsection', 'paragraph'];
+const SECTION_RE = /^\s*\\(part|chapter|section|subsection|subsubsection|paragraph)\*?\s*/;
+
+export function parseOutline(doc) {
   const items = [];
-  const lines = doc.toString().split('\n');
+  let text = doc.toString();
+  for (const [a, b] of verbatimRanges(text).reverse()) text = text.slice(0, a) + text.slice(a, b).replace(/[^\n]/g, ' ') + text.slice(b);
+  const lines = text.split('\n');
   for (let i = 0; i < lines.length; i++) {
     const m = SECTION_RE.exec(lines[i]);
     if (!m) continue;
-    const title = extractBraces(lines[i], lines[i].indexOf('{', m[0].length - 1));
+    let at = m[0].length;
+    if (lines[i][at] === '[') at = skipOptional(lines[i], at);
+    while (/\s/.test(lines[i][at] || '')) at++;
+    if (lines[i][at] !== '{') continue;
+    const title = extractBraces(lines[i], at);
     items.push({ level: LEVELS.indexOf(m[1]), title: title || m[1], line: i + 1 });
   }
   return items;
 }
 
+// Index hinter dem [..]-Kurztitel; Klammern dürfen darin verschachtelt sein.
+function skipOptional(text, i) {
+  let square = 0;
+  let curly = 0;
+  for (; i < text.length; i++) {
+    if (text[i] === '\\') i++;
+    else if (text[i] === '{') curly++;
+    else if (text[i] === '}') curly--;
+    else if (curly) continue;
+    else if (text[i] === '[') square++;
+    else if (text[i] === ']' && --square === 0) return i + 1;
+  }
+  return i;
+}
+
+// Anzeigetext: Logos ausschreiben, \{ \} als Zeichen behalten, übrige Befehle weg.
+function cleanTitle(t) {
+  return t
+    .replace(/\\(LaTeX|TeX|BibTeX)(?![a-zA-Z])(\{\})?/g, '$1')
+    .replace(/\\([{}])/g, (_, c) => (c === '{' ? '\x01' : '\x02'))
+    .replace(/\\([%&_#$ ])/g, '$1')
+    .replace(/\\[a-zA-Z]+\s*/g, '')
+    .replace(/[{}]/g, '')
+    .replace(/\x01/g, '{')
+    .replace(/\x02/g, '}')
+    .trim();
+}
+
 // Titel bis zur passenden schließenden Klammer lesen (verschachtelte Makros
 // wie \emph{...} im Titel würden ein simples /\{(.+?)\}/ zerlegen).
 function extractBraces(text, openIdx) {
-  if (openIdx < 0) return '';
   let depth = 0;
   for (let i = openIdx; i < text.length; i++) {
-    if (text[i] === '{') depth++;
+    if (text[i] === '\\') i++;
+    else if (text[i] === '{') depth++;
     else if (text[i] === '}') {
       depth--;
-      if (depth === 0) return text.slice(openIdx + 1, i).replace(/\\[a-zA-Z]+\s*/g, '').replace(/[{}]/g, '').trim();
+      if (depth === 0) return cleanTitle(text.slice(openIdx + 1, i));
     }
   }
   return text.slice(openIdx + 1).trim();

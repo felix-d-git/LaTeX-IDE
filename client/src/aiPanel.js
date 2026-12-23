@@ -281,8 +281,6 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
   // Stufe 1: „Mit KI erklären" an einer Fehlerkarte.
   function explainError(e) {
     show();
-    ctx.errors.checked = false; // der eine Fehler steht in der Frage
-    checkBudget();
     const loc = e.file ? `${e.file}${e.line ? ' Zeile ' + e.line : ''}` : 'unbekannte Stelle';
     const prompt = [
       `Erkläre diesen LaTeX-Fehler verständlich und nenne die wahrscheinlichste Ursache und die Korrektur.`,
@@ -293,7 +291,12 @@ export function setupAiPanel({ editorMgr, getRole = () => 'owner', getFiles = ()
     ]
       .filter(Boolean)
       .join('\n');
+    // Der eine Fehler steht in der Frage: Häkchen nur für diesen Auftrag aus (send baut den Kontext sofort).
+    const withErrors = ctx.errors.checked;
+    ctx.errors.checked = false;
     send(prompt);
+    ctx.errors.checked = withErrors;
+    checkBudget();
   }
 
   return { show, hide, toggle, explainError, syncMode, projectChanged };

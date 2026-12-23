@@ -3,6 +3,7 @@
 // Grammatik/Rechtschreibung über einen selbst betriebenen LanguageTool-Server
 // (LANGUAGETOOL_URL in der Server-.env; ohne Eintrag liefert /api/languagetool 501).
 import { api } from './api.js';
+import { verbatimRanges } from './latexLint.js';
 import { buildDiagnostics, trackResult, LT_TIMEOUT_MS } from './ltLogic.js';
 
 // LaTeX-Markup als "markup" annotieren: LanguageTool prüft nur den Text,
@@ -30,13 +31,24 @@ function interpretAs(m) {
 
 export function annotate(text) {
   const out = [];
-  let last = 0;
-  for (const m of text.matchAll(MARKUP_RE)) {
-    if (m.index > last) out.push({ text: text.slice(last, m.index) });
-    out.push({ markup: m[0], interpretAs: interpretAs(m[0]) });
-    last = m.index + m[0].length;
+  const prose = (from, to) => {
+    const part = text.slice(from, to);
+    let last = 0;
+    for (const m of part.matchAll(MARKUP_RE)) {
+      if (m.index > last) out.push({ text: part.slice(last, m.index) });
+      out.push({ markup: m[0], interpretAs: interpretAs(m[0]) });
+      last = m.index + m[0].length;
+    }
+    if (last < part.length) out.push({ text: part.slice(last) });
+  };
+  // Verbatim-Blöcke ganz als Markup: nicht geprüft, Offsets bleiben (#276).
+  let done = 0;
+  for (const [from, to] of verbatimRanges(text)) {
+    prose(done, from);
+    out.push({ markup: text.slice(from, to), interpretAs: '\n\n' });
+    done = to;
   }
-  if (last < text.length) out.push({ text: text.slice(last) });
+  prose(done, text.length);
   return out;
 }
 

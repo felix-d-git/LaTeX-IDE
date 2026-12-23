@@ -26,7 +26,8 @@ const COLORS = ['#1f77b4', '#d62728', '#2ca02c', '#9467bd', '#ff7f0e', '#17becf'
 let projectId = null;
 let me = { name: 'Ich', color: COLORS[0] };
 const sessions = new Map(); // path -> session
-const opening = new Map(); // path -> Promise<session>
+const opening = new Map(); // Projekt + Pfad -> Promise<session>
+const openKey = (path) => `${projectId}\n${path}`;
 let maxPayload = 64 * 1024 * 1024; // server's WebSocket limit, updated from /api/collab/epoch
 let hooks = { onStatus: () => {}, onConflicts: () => {}, onReset: () => {}, onGone: () => {}, onProjectGone: () => {}, onRevoked: () => {} };
 
@@ -125,11 +126,12 @@ function deltaRanges(delta) {
 
 export function openSession(path) {
   if (sessions.has(path)) return Promise.resolve(sessions.get(path));
-  if (!opening.has(path)) {
-    const p = createSession(path).finally(() => opening.delete(path));
-    opening.set(path, p);
+  const key = openKey(path);
+  if (!opening.has(key)) {
+    const p = createSession(path).finally(() => opening.delete(key));
+    opening.set(key, p);
   }
-  return opening.get(path);
+  return opening.get(key);
 }
 
 // BroadcastChannel per epoch: tabs with a different doc identity must not merge (text would double).
@@ -240,6 +242,7 @@ async function createSession(path) {
   });
 
   provider.on('connection-close', (ev) => {
+    if (projectId !== pid) return; // spät gekommene Antwort des alten Projekts: gleichnamige Datei im neuen in Ruhe lassen
     const code = ev && ev.code;
     if ((code === 4409 || code === 4404) && s.pending.length) rescueOffline(path, ytext.toString());
     // 4415: the server dropped its unsaved state too, so very recent edits count as well.
@@ -392,7 +395,7 @@ async function prewarmWorker(queue) {
   const pid = projectId;
   for (let path; (path = queue.shift()); ) {
     if (projectId !== pid || !navigator.onLine || offlineBanner.isOffline()) return;
-    if (sessions.has(path) || opening.has(path)) continue;
+    if (sessions.has(path) || opening.has(openKey(path))) continue;
     try {
       const r = await api.collabEpoch(path);
       if (r.projectId !== pid) return;

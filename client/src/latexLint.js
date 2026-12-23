@@ -5,6 +5,11 @@
 // \iffalse-Blöcke, catcode-Tricks oder Makros mit unbalancierten Argumenten melden ggf. falsch.
 const VERBATIM = /^(verbatim\*?|Verbatim\*?|lstlisting|minted|comment|filecontents\*?)$/;
 
+// [von, bis] der verbatim-artigen Umgebungen samt \begin/\end (Gliederung, LanguageTool; #276).
+// Kommentare und \verb beginnen keine Umgebung; ohne \end reicht sie bis zum Textende.
+const VERBATIM_BLOCK = /\\\\|\\%|%[^\n]*|\\verb\*?([^a-zA-Z*\s])[^\n]*?\1|\\begin\{(verbatim\*?|Verbatim\*?|lstlisting|minted|comment|filecontents\*?)\}(?:[\s\S]*?\\end\{\2\}|[\s\S]*)/g;
+export const verbatimRanges = (text) => [...text.matchAll(VERBATIM_BLOCK)].filter((m) => m[2]).map((m) => [m.index, m.index + m[0].length]);
+
 // Index der zu text[open] === '{' passenden '}' (verschachtelt, \{ \} ausgenommen) oder -1.
 function matchingBrace(text, open) {
   let depth = 0;

@@ -22,15 +22,17 @@ const fakeEl = () => ({
   setAttribute() {}, focus() {}, remove() {},
 });
 
-test('Werkzeugaufrufe eines laufenden Auftrags bleiben beim Ausgangsprojekt', async () => {
-  const { outputFiles } = await esbuild.build({
+const bundle = () => esbuild.build({
     stdin: { contents: "export * from './aiPanel.js'; export { setProjectId } from './api.js';", resolveDir: path.join(__dirname, '../client/src') },
     bundle: true, format: 'esm', write: false, logLevel: 'silent',
     plugins: [{ name: 'fake', setup(b) {
       b.onResolve({ filter: /mcpClientSettings/ }, () => ({ path: 'x', namespace: 'fake' }));
       b.onLoad({ filter: /./, namespace: 'fake' }, () => ({ contents: 'export const renderMcpClientSection = () => {};' }));
     } }],
-  });
+});
+
+test('Werkzeugaufrufe eines laufenden Auftrags bleiben beim Ausgangsprojekt', async () => {
+  const { outputFiles } = await bundle();
   const els = {};
   globalThis.document = { cookie: '', getElementById: (id) => (els[id] ||= fakeEl()), createElement: fakeEl };
   globalThis.window = { addEventListener() {}, dispatchEvent() {} };
@@ -66,4 +68,19 @@ test('Werkzeugaufrufe eines laufenden Auftrags bleiben beim Ausgangsprojekt', as
   assert.deepStrictEqual(calls.filter(([, id]) => id !== 'alt'), []);
   assert.strictEqual(turns, 0, 'abgebrochen: das Modell wird nicht mehr gefragt');
   assert.deepStrictEqual(els['ai-log'].children.map((c) => c.textContent), ['Der laufende KI-Auftrag wurde abgebrochen, weil du das Projekt gewechselt hast.']);
+});
+
+test('„Mit KI erklären“ lässt das Häkchen für Kompilierfehler stehen (#276)', async () => {
+  const { outputFiles } = await bundle();
+  const els = {};
+  const boxes = ['excerpt', 'whole', 'selection', 'errors', 'files'].map((aiCtx) => Object.assign(fakeEl(), { dataset: { aiCtx } }));
+  globalThis.document = { cookie: '', getElementById: (id) => (els[id] ||= id === 'ai-panel' ? Object.assign(fakeEl(), { querySelectorAll: () => boxes }) : fakeEl()), createElement: fakeEl };
+  globalThis.window = { addEventListener() {}, dispatchEvent() {} };
+  globalThis.localStorage = { getItem: () => null, setItem() {} };
+  const mod = await import('data:text/javascript,' + encodeURIComponent(outputFiles[0].text + '\n//2'));
+  const panel = mod.setupAiPanel({ editorMgr: { getActivePath: () => null, getSelection: () => ({ text: '' }) }, getLastResult: () => null, getProjectId: () => 'p', getRole: () => 'owner' });
+  const errors = boxes[3];
+  errors.checked = true;
+  panel.explainError({ message: 'Undefined control sequence' });
+  assert.strictEqual(errors.checked, true);
 });
