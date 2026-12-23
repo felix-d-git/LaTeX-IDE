@@ -176,11 +176,13 @@ async function setPassword(user, newPassword) {
   delete next.mustChangePassword;
   const apiTokens = data.apiTokens.filter((t) => t.userId !== user.id);
   const mcpTokens = data.mcpTokens.filter((t) => t.userId !== user.id);
-  save({ ...data, users: data.users.map((u) => (u === user ? next : u)), apiTokens, mcpTokens });
+  const resetTokens = data.resetTokens.filter((t) => t.userId !== user.id); // #286: offene Reset-Links verfallen
+  save({ ...data, users: data.users.map((u) => (u === user ? next : u)), apiTokens, mcpTokens, resetTokens });
   Object.assign(user, next);
   delete user.mustChangePassword;
   data.apiTokens = apiTokens;
   data.mcpTokens = mcpTokens;
+  data.resetTokens = resetTokens;
 }
 
 // New one-time password for an admin that still has to change it (its file went missing, or a public
