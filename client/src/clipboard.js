@@ -19,6 +19,36 @@ export async function copyText(text) {
   }
 }
 
+// Cut/Copy/Paste des Editor-Kontextmenüs. Die Auswahl wird erst unmittelbar vor dem Schreiben
+// gelesen: solange das Menü offen ist oder die Zwischenablage wartet, können andere den Text ändern.
+export function editorClipboard(view, getPath) {
+  const selection = () => view.state.selection.main;
+  const selected = () => view.state.sliceDoc(selection().from, selection().to);
+  return {
+    async cut() {
+      const path = getPath();
+      const text = selected();
+      if (!text) return;
+      await navigator.clipboard.writeText(text);
+      // nur entfernen, was wirklich in der Zwischenablage steht
+      if (getPath() !== path || view.state.readOnly || selected() !== text) return;
+      view.dispatch(view.state.replaceSelection(''));
+      view.focus();
+    },
+    async copy() {
+      const text = selected();
+      if (text) await navigator.clipboard.writeText(text);
+    },
+    async paste() {
+      const path = getPath();
+      const insert = await navigator.clipboard.readText();
+      if (getPath() !== path || view.state.readOnly) return;
+      view.dispatch(view.state.replaceSelection(insert));
+      view.focus();
+    },
+  };
+}
+
 // Nicht übernommener Text: markierbar + Kopierknopf in #rescue-dialog, mehrere Einträge sammeln sich.
 // Bewusst ohne .dialog-close: Escape (modals.js) soll den Text nicht versehentlich verwerfen.
 export function offerText(message, text) {

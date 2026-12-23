@@ -9,7 +9,7 @@ import { createEditorManager } from './editor.js';
 import {
   configureCollab, setCollabUser, setCollabProject, openSession, closeAllSessions, openTexts, listConflicts, prewarm, trackPosition, unsavedTexts, reconnectSessions,
 } from './collab.js';
-import { offerText } from './clipboard.js';
+import { offerText, editorClipboard } from './clipboard.js';
 import { createPdfViewer } from './pdfViewer.js';
 import { setupSearchPanel } from './searchPanel.js';
 import { setupProjectDialog } from './projectDialog.js';
@@ -952,16 +952,16 @@ editorMgr.view.dom.addEventListener('contextmenu', (e) => {
   if (!editorMgr.getActivePath()) return;
   e.preventDefault();
   const v = editorMgr.view;
-  const { from, to, text } = editorMgr.getSelection();
+  const { text } = editorMgr.getSelection(); // nur für disabled; die Aktionen lesen selbst neu
   const ro = v.state.readOnly;
-  const replaceSel = (insert) => v.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length } });
+  const clip = editorClipboard(v, () => editorMgr.getActivePath());
   const pos = v.posAtCoords({ x: e.clientX, y: e.clientY });
   const lt = pos == null ? [] : editorMgr.ltActionsAt(pos).map((a) => ({ label: a.name, onClick: () => { a.apply(v); v.focus(); } }));
   openDropdownAt(e.clientX, e.clientY, [
     ...(lt.length ? [...lt, { type: 'divider' }] : []),
-    { label: 'Cut', shortcut: 'Ctrl X', disabled: !text || ro, onClick: async () => { await navigator.clipboard.writeText(text); replaceSel(''); v.focus(); } },
-    { label: 'Copy', shortcut: 'Ctrl C', disabled: !text, onClick: () => navigator.clipboard.writeText(text) },
-    { label: 'Paste', shortcut: 'Ctrl V', disabled: ro, onClick: async () => { replaceSel(await navigator.clipboard.readText()); v.focus(); } },
+    { label: 'Cut', shortcut: 'Ctrl X', disabled: !text || ro, onClick: clip.cut },
+    { label: 'Copy', shortcut: 'Ctrl C', disabled: !text, onClick: clip.copy },
+    { label: 'Paste', shortcut: 'Ctrl V', disabled: ro, onClick: clip.paste },
     { type: 'divider' },
     { label: 'Add comment', icon: 'comment', disabled: !text, onClick: () => commentsPanel.triggerAddComment() },
     { label: 'Jump to location in PDF', onClick: () => syncTex.syncToPdf() },
