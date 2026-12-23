@@ -21,7 +21,7 @@ export const t = createT(lang === 'en' ? en : null);
 export const createServerT = (dict) => {
   const translate = createT(dict);
   let patterns;
-  return (text) => {
+  const tr = (text) => {
     if (!dict || typeof text !== 'string' || Object.hasOwn(dict, text)) return typeof text === 'string' ? translate(text) : text;
     patterns ||= Object.keys(dict)
       .filter((k) => /\{\d+\}/.test(k) && k.replace(/\{\d+\}/g, '').trim().length > 5)
@@ -35,11 +35,12 @@ export const createServerT = (dict) => {
       const m = re.exec(text);
       if (!m) continue;
       const values = [];
-      order.forEach((n, i) => (values[n] = m[i + 1]));
+      order.forEach((n, i) => (values[n] = /\s.*\.$/.test(m[i + 1]) ? tr(m[i + 1]) : m[i + 1])); // a slot can hold a whole message ("Zotero: …")
       return translate(k, ...values);
     }
     return text;
   };
+  return tr;
 };
 export const tServer = createServerT(lang === 'en' ? en : null);
 

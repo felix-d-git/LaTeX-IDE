@@ -1109,7 +1109,7 @@ function mcpScope(req, existing) {
   if (!browser && !(authMw.LOCAL_MODE && !req.headers.authorization)) throw Object.assign(new Error('Nur aus einer Browser-Anmeldung heraus möglich.'), { status: 403 });
   const ids = new Set([...mcpProjects(req.user).map((p) => p.id), ...Object.keys((existing && existing.projects) || {})]);
   const sel = req.body.projects && typeof req.body.projects === 'object' ? req.body.projects : null;
-  if (sel) for (const id of Object.keys(sel)) if (!ids.has(id)) throw Object.assign(new Error('Kein Zugriff auf Projekt ' + id), { status: 403 });
+  if (sel) for (const id of Object.keys(sel)) if (!ids.has(id)) throw Object.assign(new Error(`Kein Zugriff auf Projekt ${id}`), { status: 403 });
   return { perms: req.body.perms, projects: sel };
 }
 // Neuer Token: Standard = ausgewählte Projekte; "alle Projekte" (projects null) nur mit ausdrücklichem allProjects: true.
@@ -1576,7 +1576,7 @@ app.post('/api/import/zotero', limitImport, ah(async (req, res) => {
     }
     res.json({ path: appendOrUpload(root, dir, name, parts.filter(Boolean).join('\n\n') + '\n', true) });
   } catch (e) {
-    res.status(e.status || 400).json({ error: 'Zotero: ' + e.message });
+    res.status(e.status || 400).json({ error: `Zotero: ${e.message}` });
   }
 }));
 

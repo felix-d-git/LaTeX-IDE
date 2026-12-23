@@ -10,6 +10,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const SRC = path.join(ROOT, 'client/src');
 const GERMAN = /[äöüßÄÖÜ]|\b(der|die|das|den|dem|und|oder|nicht|ist|sind|ein|eine|einen|kein|keine|mit|wird|werden|auf|von|vom|im|zum|zur|noch|nur|bitte|wurde|dein|deine)\b/i;
+const MESSAGE = /^(?!Bearer |Copyright )[A-ZÄÖÜ"{][^]*[a-z]{4}[^]* .|^[A-Z][a-z]+ [a-z]+$/; // server texts without a German marker word ("Kompilierung fehlgeschlagen.")
 const UI = /[A-Za-zäöüß]{2,}[.,:]? [A-Za-zäöüß]{2,}|^[A-ZÄÖÜ][a-zäöüß]{2,}/;
 // Texts that stay as they are: file => pattern. Prompts for the model, search patterns, names.
 const KEEP = {};
@@ -88,7 +89,7 @@ function htmlTexts() {
 function serverTexts() {
   const files = ['server', 'server/lib', 'desktop/lib'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => f.endsWith('.js') && f !== 'mcp.js').map((f) => path.join(ROOT, d, f)));
   return files.flatMap((f) => literals(fs.readFileSync(f, 'utf8')))
-    .filter((l) => !/\n|^\[/.test(l.key) && /(\b(error|message|warning|reason|hint)\b"?: |[Ee]rr(or)?\((\d+, )?|\bfail\((\d+, )?|[?|:] )$/.test(l.before) && GERMAN.test(l.key))
+    .filter((l) => !/\n|^\[/.test(l.key) && /(\b(error|message|warning|reason|hint)\b"?: |[Ee]rr(or)?\((\d+, )?|\bfail\((\d+, )?|[?|:] )$/.test(l.before) && (GERMAN.test(l.key) || MESSAGE.test(l.key)))
     .map((l) => l.key);
 }
 
