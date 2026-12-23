@@ -477,7 +477,7 @@ function build(state, resolveImage, getPreamble) {
   if (end >= 0) {
     const line = doc.lineAt(end);
     bodyTo = line.from;
-    if (!touched(line.from, text.length)) decos.push(Decoration.replace({ block: true }).range(line.from, text.length));
+    if (!touched(line.from, text.length)) decos.push(hidden.range(line.from, text.length));
   }
 
   // Kapiteldateien haben keine eigene Präambel: die der Hauptdatei gilt mit, eigene Definitionen zuletzt.
@@ -519,8 +519,9 @@ function build(state, resolveImage, getPreamble) {
 
   // 4) Zeilenweise: Listen (Aufzählungszeichen/Nummern), reine Umgebungszeilen, \maketitle.
   const lists = [];
+  // Ohne `block`: ein Block-Replace ohne Widget bringt beim Tippen davor das DOM-Lesen zum Absturz (#288).
   const hideLine = (line) => {
-    if (!touched(line.from, line.to)) decos.push(Decoration.replace({ block: true }).range(line.from, line.to));
+    if (!touched(line.from, line.to)) decos.push(hidden.range(line.from, line.to));
   };
   for (let n = doc.lineAt(bodyFrom).number + (bodyFrom > 0 ? 1 : 0); n <= doc.lines; n++) {
     const line = doc.line(n);
