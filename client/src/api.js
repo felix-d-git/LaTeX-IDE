@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
+import { tServer } from './i18n.js';
+
 function getCookie(name) {
   const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
   return match ? decodeURIComponent(match[1]) : null;
@@ -38,7 +40,7 @@ async function req(method, url, body, pid) {
   // Desktop app: answers from cache/local copy (or none at all) mean the server is unreachable.
   window.dispatchEvent(new CustomEvent('lide-offline', { detail: res.headers.get('X-Offline') === '1' || !!data.offline }));
   if (!pid || pid === projectId) goneCheck(data);
-  if (!res.ok) throw Object.assign(new Error(data.error || `${res.status} ${res.statusText}`), { status: res.status, data });
+  if (!res.ok) throw Object.assign(new Error(tServer(data.error) || `${res.status} ${res.statusText}`), { status: res.status, data });
   return data;
 }
 
@@ -120,7 +122,7 @@ export const api = {
       let data = {};
       try { data = JSON.parse(xhr.responseText); } catch { /* keine JSON-Antwort */ }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-      else reject(new Error(data.error || `${xhr.status} ${xhr.statusText}`));
+      else reject(new Error(tServer(data.error) || `${xhr.status} ${xhr.statusText}`));
     };
     xhr.send(file);
   }),
@@ -149,7 +151,7 @@ export const api = {
     const data = await res.json().catch(() => ({}));
     goneCheck(data);
     if (res.status === 409 && data.conflict) return { conflict: true, isDir: data.isDir };
-    if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
+    if (!res.ok) throw new Error(tServer(data.error) || `${res.status} ${res.statusText}`);
     return data;
   },
   deletePath: (relPath) => req('DELETE', `/api/tree?path=${encodeURIComponent(relPath)}`),

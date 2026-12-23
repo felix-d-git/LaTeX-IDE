@@ -8,6 +8,7 @@ import { REFERENCES_KEY, referencePrefs } from './latexCompletions.js';
 import { normalizeLtUrl, testLanguageTool } from './languageTool.js';
 import { FONT_SIZE, fontSizePx } from './fontSize.js';
 import { askConfirm, showMessage } from './dialogs.js';
+import { lang, setLang } from './i18n.js';
 
 const APPEARANCE_KEY = 'latex-ide-appearance-v1';
 const SPELLING_KEY = 'latex-ide-spelling-v1';
@@ -423,6 +424,7 @@ export function setupSettingsDialog({ editorMgr, onShowHotkeys, onPdfViewer, onB
 
   function renderAppearanceTab() {
     const wrap = document.createElement('div');
+    wrap.appendChild(selectField('Sprache / Language', [{ value: 'de', label: 'Deutsch' }, { value: 'en', label: 'English' }], lang, setLang));
     wrap.appendChild(
       selectField('Overall theme', [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], appearance.theme, (value) => {
         appearance = { ...appearance, theme: value };
