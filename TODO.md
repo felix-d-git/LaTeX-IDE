@@ -62,3 +62,7 @@
 - ⬜ #271 Projekt in den Papierkorb (einzeln und mehrere), Label löschen, Token widerrufen: Rückfrage erscheint im App-Dialog über dem offenen Fenster, Abbrechen ändert nichts.
 - ⬜ #271 Tastenkürzel ohne Zusatztaste und mit Konflikt belegen: Meldung bzw. Rückfrage erscheint, danach lässt sich weiter belegen.
 - ⬜ #294 Angemeldet einen widerrufenen Beitrittslink öffnen: Meldung erscheint.
+- ⬜ #259 Im Editor tippen und sofort extern dieselbe Zeile ändern: Editor-Text bleibt, daneben erscheint „… (extern geändert …)“ im Dateibaum.
+- ⬜ #259 Mit zwei Browsern anmelden, in einem abmelden: Der andere bleibt verbunden und speichert weiter.
+- ⬜ #259 Projekt als ZIP herunterladen (einzeln und Mehrfachauswahl): Archiv lässt sich öffnen.
+- ⬜ #259 Neuinstallation ohne Docker mit gesetztem `ADMIN_PASSWORD`: Nach dem ersten Start ist der Wert in der `.env` leer, die Anmeldung geht.
