@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { startServer, client, adminAndUser } = require('./_server');
+const { startServer, client, adminAndUser, rootOf } = require('./_server');
 const { compile, pdfStatus } = require('../server/lib/compile');
 
 const age = (file, secondsAgo) => fs.utimesSync(file, new Date(Date.now() - secondsAgo * 1000), new Date(Date.now() - secondsAgo * 1000));
@@ -24,7 +24,7 @@ test('GET /api/pdf/status: neu geöffnet, Quelldatei geändert, Download, Zugrif
   assert.deepStrictEqual(await status(), { path: null, stale: false });
 
   const me = (await admin.call('GET', '/api/auth/me')).body;
-  const root = made.root;
+  const root = rootOf(srv, made);
   const main = path.join(root, tree.mainFile);
   const out = path.join(root, '.latex-ide-out', `u-${(me.user || me).id}`);
   const pdf = path.join(out, tree.mainFile.replace(/\.tex$/, '.pdf'));
