@@ -75,6 +75,10 @@ html, body, #app {
 
 .hidden { display: none !important; }
 
+/* Banner oben im Seitenfluss, der Rest bekommt die verbleibende Höhe (#263) */
+body { display: flex; flex-direction: column; }
+#banners { flex: 0 0 auto; max-height: 40vh; overflow-y: auto; }
+
 #icon-sprite { display: none; }
 /* Die Symbole sind in einem 24x24-Raster gezeichnet; das viewBox sitzt am
    <symbol> im Sprite, damit <use> sie auf die jeweilige Icon-Größe skaliert
@@ -95,7 +99,8 @@ html, body, #app {
 .ui-icon * { vector-effect: non-scaling-stroke; }
 .ui-icon.icon-16 { width: 16px; height: 16px; }
 
-#app { display: flex; flex-direction: column; min-height: 0; }
+/* relative: Projektübersicht und Verlauf (absolute) bleiben unter den Bannern */
+#app { position: relative; flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; }
 
 /* ---------------------------------------------------------------
    R1/R2/R3 — Toolbar (eine Zeile, 40px, drei Gruppen)
@@ -1190,7 +1195,7 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
    --------------------------------------------------------------- */
 
 #auth-view{
-  height: 100%;
+  flex: 1 1 0; min-height: 0;
   display: flex; align-items: center; justify-content: center;
   background: var(--ui-surface-alt);
 }
@@ -1337,24 +1342,20 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 /* Live-Kollaboration: Offline-Konflikte + Verbindungsstatus */
 .cm-collab-conflict{ background: #fff4d6; box-shadow: inset 3px 0 0 #e0a800; }
 .review-item.type-conflict .review-item-type{ color: #8a6100; font-weight: 600; }
-#offline-banner{ position: fixed; top: 0; left: 0; right: 0; z-index: var(--z-modal); display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 40px; background: #fff4d6; color: #7a5600; border-bottom: 1px solid #f0d58a; font-size: var(--ui-fs-sm); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+#offline-banner{ position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 40px; background: #fff4d6; color: #7a5600; border-bottom: 1px solid #f0d58a; font-size: var(--ui-fs-sm); }
 #offline-banner.hidden{ display: none; }
 #offline-banner .offline-banner-close{ position: absolute; right: 10px; border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: var(--ui-r-sm); }
 #offline-banner .offline-banner-close:hover{ background: rgba(0,0,0,.06); }
 #offline-banner.minimized{ height: 4px; padding: 0; border: 0; background: #f2c14e; cursor: pointer; box-shadow: none; }
 #offline-banner.minimized > *{ display: none; }
 .settings-pw-input{ display: block; width: 100%; max-width: 320px; margin-bottom: 6px; padding: 6px 8px; border: 1px solid var(--ui-border); border-radius: var(--ui-r-sm); font-size: var(--ui-fs-sm); }
-#update-banner, #project-switched{ position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: var(--z-modal); display: flex; align-items: center; gap: 12px; padding: 8px 40px 8px 14px; background: #e8f3ec; color: #09556c; border: 1px solid #b0d3de; border-radius: var(--ui-r-sm); font-size: var(--ui-fs-sm); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+#update-banner, #project-switched{ position: relative; justify-content: center; flex-wrap: wrap; display: flex; align-items: center; gap: 12px; padding: 8px 40px 8px 14px; background: #e8f3ec; color: #09556c; border-bottom: 1px solid #b0d3de; font-size: var(--ui-fs-sm); }
 #update-banner a{ color: inherit; }
-#sync-warning{ position: fixed; bottom: 12px; right: 12px; z-index: var(--z-modal); max-width: min(520px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 6px; padding: 8px 40px 8px 14px; background: #fff4d6; color: #7a5600; border: 1px solid #f0d58a; border-radius: var(--ui-r-sm); font-size: var(--ui-fs-sm); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+#sync-warning{ position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px 40px 8px 14px; background: #fff4d6; color: #7a5600; border-bottom: 1px solid #f0d58a; font-size: var(--ui-fs-sm); }
 #sync-warning .update-banner-close, #source-warning .update-banner-close, #security-warning .update-banner-close{ position: absolute; top: 6px; right: 8px; border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; }
-/* Admin notices (main.js adminNotices): one column at the bottom centre, source warning above the update banner */
-#admin-notices{ position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: var(--z-modal); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px); pointer-events: none; }
-#admin-notices > *{ pointer-events: auto; max-width: 100%; }
-#admin-notices > #update-banner{ position: relative; bottom: auto; left: auto; transform: none; }
 /* Admins: running code differs from the /source link (AGPL §13) */
-#source-warning{ position: relative; width: 640px; padding: 8px 40px 8px 14px; background: #fff4d6; color: #7a5600; border: 1px solid #f0d58a; border-radius: var(--ui-r-sm); font-size: var(--ui-fs-sm); box-shadow: 0 2px 8px rgba(0,0,0,.12); overflow-wrap: anywhere; }
-#security-warning{ position: relative; width: 640px; padding: 8px 40px 8px 14px; background: #fff4d6; color: #7a5600; border: 1px solid #f0d58a; border-radius: var(--ui-r-sm); font-size: var(--ui-fs-sm); box-shadow: 0 2px 8px rgba(0,0,0,.12); overflow-wrap: anywhere; }
+#source-warning{ position: relative; padding: 8px 40px 8px 14px; background: #fff4d6; color: #7a5600; border-bottom: 1px solid #f0d58a; font-size: var(--ui-fs-sm); overflow-wrap: anywhere; }
+#security-warning{ position: relative; padding: 8px 40px 8px 14px; background: #fff4d6; color: #7a5600; border-bottom: 1px solid #f0d58a; font-size: var(--ui-fs-sm); overflow-wrap: anywhere; }
 #update-banner details{ max-width: 50vw; }
 #update-banner details pre{ max-height: 40vh; overflow: auto; margin: 6px 0 0; font-size: 11px; white-space: pre-wrap; }
 #update-banner .update-banner-close{ position: absolute; right: 8px; border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; }

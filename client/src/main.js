@@ -675,7 +675,7 @@ function showProjectGone() {
     projectsView.show();
   });
   bar.append(home);
-  document.body.appendChild(bar);
+  bannerArea().appendChild(bar);
 }
 window.addEventListener('lide-project-gone', showProjectGone);
 
@@ -1099,7 +1099,7 @@ function showSyncWarnings(list) {
     const close = Object.assign(document.createElement('button'), { className: 'update-banner-close', textContent: '×', title: 'Ausblenden' });
     close.addEventListener('click', () => bar.remove());
     bar.appendChild(close);
-    document.body.appendChild(bar);
+    bannerArea().appendChild(bar);
   }
   for (const w of fresh) {
     seenSyncWarnings.add(w);
@@ -1225,19 +1225,13 @@ async function checkServerUpdate() {
     }
   }
   bar.appendChild(close);
-  adminNotices().appendChild(bar);
+  bannerArea().appendChild(bar);
 }
 if (currentUser.isAdmin) checkServerUpdate();
 
-// Admin notices at the bottom centre, stacked instead of on top of each other (update banner,
-// source warning). The column stays in the DOM when empty; it lets clicks through.
-function adminNotices() {
-  let box = document.getElementById('admin-notices');
-  if (!box) {
-    box = Object.assign(document.createElement('div'), { id: 'admin-notices' });
-    document.body.appendChild(box);
-  }
-  return box;
+// Banner area above the app (index.html #banners): part of the page flow, covers nothing (#263).
+function bannerArea() {
+  return document.getElementById('banners');
 }
 
 // Admins: the server runs a git checkout with local changes but links /source to its commit
@@ -1250,7 +1244,7 @@ function showSourceWarning(text) {
   const close = Object.assign(document.createElement('button'), { className: 'update-banner-close', textContent: '×', title: 'Ausblenden' });
   close.addEventListener('click', () => bar.remove());
   bar.appendChild(close);
-  adminNotices().prepend(bar); // above the update banner
+  bannerArea().prepend(bar); // above the update banner
 }
 
 // Admins: audit log threshold exceeded (#176), same look as the source warning.
@@ -1262,7 +1256,7 @@ function showSecurityWarning(text) {
   const close = Object.assign(document.createElement('button'), { className: 'update-banner-close', textContent: '×', title: 'Ausblenden' });
   close.addEventListener('click', () => bar.remove());
   bar.appendChild(close);
-  adminNotices().prepend(bar);
+  bannerArea().prepend(bar);
 }
 
 // Desktop app: the local server asks GitHub for a newer release.
