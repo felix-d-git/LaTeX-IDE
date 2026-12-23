@@ -46,3 +46,13 @@
 - ⬜ #292 Einstellungen ▸ Tastenkürzel → Dialog liegt vorn, Escape schließt nur ihn. Aktion A umbelegen, alte Kombination von A an B vergeben, bei A „Zurücksetzen“ → Rückfrage; Abbrechen ändert nichts, OK entfernt die Kombination bei B.
 - ⬜ #293 Kompilieren, Seite neu laden → PDF erscheint ohne Hinweis. Quelldatei ändern → nach etwa 2 s „PDF veraltet“ über dem PDF, der Download fragt nach, Download aus der Übersicht heißt „…-veraltet.pdf“. Neu kompilieren → Hinweis weg; SyncTeX und Fehlerliste wie bisher.
 - ⬜ Emacs-Modus: C-w, C-y, M-y und C-k → M-y ersetzt das eben Eingefügte.
+- ⬜ #282 Windows-App mit Server: eine Datei in der lokalen Kopie außerhalb der IDE ändern, sofort „Jetzt installieren“ → App beendet sich erst, wenn der Installer läuft; die Änderung steht danach auf dem Server.
+- ⬜ #282 Windows-App im Lokalmodus: tippen und sofort bei Windows abmelden → nach Anmeldung und Neustart der App ist der Text da.
+- ⬜ #270 Registrierung ohne SMTP: Überschrift „Konto angelegt“, Text „Konto angelegt, du kannst dich jetzt anmelden.“; mit SMTP: Hinweis auf die Bestätigungsmail und den Klick auf den Link.
+- ⬜ #270 Freigabe-Dialog, auch in schmalem Fenster: „Link erstellen“ bleibt einzeilig im Knopf, die Zeile läuft nicht über.
+- ⬜ #270 Einstellungen → Darstellung: Zahlenfeld Schriftgröße; 16 wirkt sofort, 200 springt auf 40.
+- ⬜ #270 Neue Datei `notiz`: deutscher Hinweis am Feld; `x?.tex` und `CON`: Fehlertext am Feld ohne Serverpfad. Neuer Ordner `a?b`: Fehlerdialog im App-Stil.
+- ⬜ #270 Label mit 40 Zeichen: Seitenleiste zeigt Auslassungspunkte, ✎ und × sind klickbar; „Labels ▾“ und Zeilenmenü bleiben im Fenster.
+- ⬜ #270 Verlauf ohne Auswahl: „Links eine Datei und rechts eine Version auswählen, um einen Diff zu sehen.“
+- ⬜ #276 „Mit KI erklären“: Häkchen für Kompilierfehler bleibt danach gesetzt.
+- ⬜ #282 CI extra vor dem nächsten Release einmal von Hand starten (`gh workflow run ci-extra.yml`, erst nach Merge auf master möglich): Jobs „TeX unter Ubuntu“ und „macOS“ sind grün.
