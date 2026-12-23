@@ -1609,8 +1609,9 @@ app.post('/api/projects/rename', (req, res) => {
 app.post('/api/projects/copy', (req, res) => {
   try {
     const projectsDir = userProjectsDir(req.user);
-    collab.flushRoot(path.resolve(path.join(projectsDir, req.body.name || ''))); // live edits into the copy
-    checkSpace(req, limits.dirSize(path.join(projectsDir, String(req.body.name || '')))); // upper bound (copy skips history)
+    const src = projects.childOf(projectsDir, req.body.name); // validated before anything walks the path (#283)
+    collab.flushRoot(src); // live edits into the copy
+    checkSpace(req, limits.dirSize(src)); // upper bound (copy skips history)
     const root = projects.copyProject(projectsDir, req.body.name, req.body.newName);
     projectFresh(req, projectsDir, root);
     state.copyRoot(path.join(projectsDir, req.body.name), root);

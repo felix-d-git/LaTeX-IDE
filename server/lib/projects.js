@@ -245,4 +245,5 @@ module.exports = {
   restoreProject,
   deleteProjectPermanently,
   renameProject,
+  childOf,
 };
