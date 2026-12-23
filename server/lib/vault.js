@@ -251,7 +251,7 @@ function start() {
   active = {
     flush() {
       for (const [r, t] of [...timers]) { clearTimeout(t); sync(r); }
-      try { sweep(); v.saveIfDirty(); } catch (e) { console.error('[vault] Abschluss-Sync fehlgeschlagen:', e.message); }
+      try { try { sweep(); } finally { v.saveIfDirty(); } } catch (e) { console.error('[vault] Abschluss-Sync fehlgeschlagen:', e.message); }
       return watcher.close();
     },
     // Synchroner Write-Through fuer sicherheitskritische Dateien (#161): wirft, wenn der Spiegel fehlschlaegt.

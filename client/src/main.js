@@ -1298,7 +1298,9 @@ async function checkDesktopUpdate() {
   if (!confirm(`Update verfügbar – Version ${u.version} (installiert: ${u.current}).\n\nJetzt installieren? Die App wird dafür beendet.`)) return;
   const csrf = document.cookie.match(/(?:^|; )csrfToken=([^;]*)/);
   const r = await fetch('/api/desktop/update/install', { method: 'POST', headers: csrf ? { 'X-CSRF-Token': decodeURIComponent(csrf[1]) } : {} }).catch(() => null);
-  if (!r || !r.ok) alert('Update konnte nicht geladen werden. Später erneut versuchen.');
+  if (r?.ok) return;
+  const msg = r && (await r.json().catch(() => null))?.error;
+  alert(msg || 'Update konnte nicht geladen werden. Später erneut versuchen.');
 }
 
 // Events of another project (this user's active project was switched in another window) are dropped.
