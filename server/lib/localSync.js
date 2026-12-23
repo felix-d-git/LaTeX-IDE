@@ -19,6 +19,9 @@ const sha1 = (buf) => crypto.createHash('sha1').update(buf).digest('hex');
 // Hashes by (path, size, mtime): unchanged files are not read again on every run.
 const hashCache = new Map(); // abs -> { size, mtimeMs, sha1 }
 
+// Unfinished downloads (#287): never synced, leftovers of an aborted run are removed by the next walk.
+const PART_RE = /^\.latex-ide-part-[0-9a-f]+\.tmp$/;
+
 function walkLocal(dir) {
   const out = new Map(); // rel -> sha1
   const gone = (fn) => {
@@ -32,6 +35,12 @@ function walkLocal(dir) {
   const walk = (rel) => {
     const entries = gone(() => fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) || [];
     for (const d of entries) {
+      if (d.isFile() && PART_RE.test(d.name)) {
+        try {
+          fs.rmSync(path.join(dir, rel, d.name), { force: true });
+        } catch {} // locked: next run
+        continue;
+      }
       if (isIgnored(d.name)) continue;
       const r = rel ? `${rel}/${d.name}` : d.name;
       if (d.isDirectory()) walk(r);
@@ -124,8 +133,17 @@ async function syncFolder(dir, indexPath, io) {
     return a;
   };
   const write = (rel, buf) => {
-    fs.mkdirSync(path.dirname(abs(rel)), { recursive: true });
-    fs.writeFileSync(abs(rel), buf);
+    const target = abs(rel);
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    // tmp + rename: an aborted write must not leave a truncated file that the next run uploads as a local change.
+    const tmp = path.join(path.dirname(target), `.latex-ide-part-${crypto.randomBytes(6).toString('hex')}.tmp`);
+    try {
+      fs.writeFileSync(tmp, buf);
+      fs.renameSync(tmp, target);
+    } catch (e) {
+      fs.rmSync(tmp, { force: true });
+      throw e;
+    }
   };
   const all = [...new Set([...server.keys(), ...local.keys(), ...Object.keys(index)])];
   for (const rel of all) if (clash.has(fold(rel))) skipped.push(rel);
