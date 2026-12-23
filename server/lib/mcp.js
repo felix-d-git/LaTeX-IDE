@@ -196,7 +196,7 @@ function createMcp(ctx) {
         if (!ctx.searchAllowed(a.user)) throw new Error('Zu viele Suchanfragen. Bitte später erneut probieren.');
         const res = await searchProject(root, String(args.query || ''), { regex: !!args.regex, caseSensitive: !!args.case_sensitive });
         const rows = res.slice(0, 50).map((r) => `${r.file}:${r.line}: ${cap(r.lineText.trim())}`);
-        return rows.length ? asData(rows.join('\n') + (res.length > 50 ? `\n… (${res.length - 50} weitere Zeilen)` : '')) : 'Keine Treffer.';
+        return rows.length ? asData(rows.join('\n') + (res.length > 50 || res.more ? `\n… (${res.more ? 'mindestens ' : ''}${Math.max(res.length - 50, 1)} weitere Zeilen)` : '')) : 'Keine Treffer.';
       }
     ),
 

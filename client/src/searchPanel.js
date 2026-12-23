@@ -48,14 +48,14 @@ export function setupSearchPanel({ onOpenResult }) {
     resultsEl.innerHTML = 'Suche läuft…';
     const seq = ++searchSeq; // langsamere aeltere Antwort darf die neuere nicht ueberschreiben
     try {
-      const { results } = await api.search(q, opts());
-      if (seq === searchSeq) renderResults(results, q);
+      const { results, more } = await api.search(q, opts());
+      if (seq === searchSeq) renderResults(results, q, more);
     } catch (e) {
       if (seq === searchSeq) resultsEl.textContent = 'Fehler: ' + e.message;
     }
   }
 
-  function renderResults(results, q) {
+  function renderResults(results, q, more) {
     resultsEl.innerHTML = '';
     if (!results.length) {
       resultsEl.textContent = 'Keine Treffer.';
@@ -81,7 +81,7 @@ export function setupSearchPanel({ onOpenResult }) {
     const summary = document.createElement('div');
     summary.style.marginTop = '8px';
     summary.style.opacity = '0.7';
-    summary.textContent = `${total} Treffer in ${new Set(results.map((r) => r.file)).size} Datei(en)`;
+    summary.textContent = `${total} Treffer in ${new Set(results.map((r) => r.file)).size} Datei(en)` + (more ? ' – es gibt weitere Treffer, bitte die Suche eingrenzen.' : '');
     resultsEl.appendChild(summary);
   }
 

@@ -1653,20 +1653,26 @@ app.post('/api/projects/rename', (req, res) => {
   }
 });
 
-app.post('/api/projects/copy', (req, res) => {
+// Pro Nutzerordner nacheinander: sonst bestehen parallele Kopien alle dieselbe Kontingentprüfung.
+const copyQueue = new Map(); // projectsDir -> Ende der letzten Kopie
+app.post('/api/projects/copy', ah(async (req, res) => {
   try {
     const projectsDir = userProjectsDir(req.user);
-    const src = projects.childOf(projectsDir, req.body.name); // validated before anything walks the path (#283)
-    collab.flushRoot(src); // live edits into the copy
-    checkSpace(req.user, limits.dirSize(src)); // upper bound (copy skips history)
-    const root = projects.copyProject(projectsDir, req.body.name, req.body.newName);
-    projectFresh(req, projectsDir, root);
-    state.copyRoot(path.join(projectsDir, req.body.name), root);
-    res.json(projectRef(root));
+    const run = (copyQueue.get(projectsDir) || Promise.resolve()).then(async () => {
+      const src = projects.childOf(projectsDir, req.body.name); // validated before anything walks the path (#283)
+      collab.flushRoot(src); // live edits into the copy
+      checkSpace(req.user, limits.dirSize(src)); // upper bound (copy skips history)
+      const root = await projects.copyProject(projectsDir, req.body.name, req.body.newName);
+      projectFresh(req, projectsDir, root);
+      state.copyRoot(path.join(projectsDir, req.body.name), root);
+      return root;
+    });
+    copyQueue.set(projectsDir, run.catch(() => {}));
+    res.json(projectRef(await run));
   } catch (e) {
     res.status(e.status || 400).json({ error: e.message });
   }
-});
+}));
 
 app.post('/api/projects/archive', (req, res) => {
   const { name } = req.body;
@@ -2457,11 +2463,11 @@ app.post('/api/history/restore', (req, res) => {
 
 // --- Search / Replace ---
 
-app.get('/api/refs', (req, res) => {
+app.get('/api/refs', ah(async (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
-  res.json(collectRefs(root));
-});
+  res.json(await collectRefs(root));
+}));
 
 app.get('/api/search', limitSearch, async (req, res) => {
   const root = requireRoot(req, res);
@@ -2473,7 +2479,7 @@ app.get('/api/search', limitSearch, async (req, res) => {
       caseSensitive: caseSensitive === 'true',
       wholeWord: wholeWord === 'true',
     });
-    res.json({ results });
+    res.json({ results, more: results.more });
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
