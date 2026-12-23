@@ -127,7 +127,7 @@ Not covered here:
 | gopd | 1.2.0 | MIT |
 | has-symbols | 1.1.0 | MIT |
 | hasown | 2.0.4 | MIT |
-| hono | 4.13.24 | MIT |
+| hono | 4.13.28 | MIT |
 | http-errors | 2.0.1 | MIT |
 | http-proxy | 1.18.1 | MIT |
 | iconv-lite | 0.7.3 | MIT |
@@ -4478,7 +4478,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-## hono@4.13.24
+## hono@4.13.28
 
 License: MIT
 

@@ -84,8 +84,9 @@ Filename: "{app}\{code:StarterExe}"; Flags: nowait postinstall skipifnotsilent r
 ; TeX Live Installation nach dem Kopieren der Dateien. Sichtbares Fenster,
 ; kann sehr lange dauern (mehrere Stunden). Bricht die Installation nicht ab,
 ; falls der Nutzer latexmk bereits im PATH hat (Skript prueft selbst).
+; skipifsilent: ein stilles Update (aus der App) installiert TeX nie.
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\install-texlive.ps1"""; \
-    WorkingDir: "{app}"; StatusMsg: "TeX Live wird installiert (kann mehrere Stunden dauern)..."; Flags: waituntilterminated
+    WorkingDir: "{app}"; StatusMsg: "TeX Live wird installiert (kann mehrere Stunden dauern)..."; Flags: waituntilterminated skipifsilent
 Filename: "{app}\{code:StarterExe}"; Description: "LaTeX-IDE jetzt starten"; Flags: nowait postinstall skipifsilent runhidden shellexec
 
 [Code]

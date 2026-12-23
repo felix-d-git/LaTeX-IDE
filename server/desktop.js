@@ -1014,6 +1014,7 @@ module.exports = { flushForQuit, PORT, DATA, REMOTE, LAUNCH_KEY: () => LAUNCH_KE
 // Zweiter Start bei belegtem Port: nur den Browser mit dem Schlüssel des laufenden Prozesses öffnen.
 server.on('error', (e) => {
   if (e.code !== 'EADDRINUSE') throw e;
+  if (process.env.LIDE_ELECTRON) return process.emit('lide-listen-error', e); // main.js zeigt den Dialog (#278)
   if (!process.env.LOCAL_NO_BROWSER) launchKey.openRunning(DATA, PORT);
   process.exit(0);
 });

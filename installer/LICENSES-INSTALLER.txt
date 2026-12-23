@@ -11,7 +11,8 @@ Quellcode dieser Version: https://github.com/{{REPO}}/tree/{{TAG}}
 
 Node.js
 -------
-Windows: wird als vorkompilierte Binary mitgeliefert (Ordner "node\").
+Windows: Node.js {{NODE}} wird als vorkompilierte Binary mitgeliefert
+(Ordner "node\").
 Lizenz: MIT (Node.js selbst); node\LICENSE enthaelt ausserdem die Lizenzen
 der eingebauten Komponenten, u. a. OpenSSL (Apache-2.0), ICU (Unicode
 License V3), V8, libuv und npm (Artistic License 2.0).

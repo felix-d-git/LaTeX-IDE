@@ -12,6 +12,9 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { fileArg } = require('./lib/args');
 const mcpStdio = require('./lib/mcpStdio');
+const { createSaver, guardQuit } = require('./lib/quit');
+const { isOwnServer } = require('./lib/running');
+const { installUpdate } = require('./lib/update');
 const { WEB_PREFERENCES, isOwnOrigin, externalTarget } = require('./lib/security');
 
 const ROOT = path.join(__dirname, '..');
@@ -30,6 +33,7 @@ const REMOTE = String(process.env.REMOTE_URL || readServerJson().remoteUrl || ''
 
 let win = null;
 let server = null; // exports of server/desktop.js (nur mit Server)
+let save = null; // nur ohne Server: offene Eingaben auf die Platte, false = Nutzer will nicht beenden
 let quitting = false;
 let pendingFile = fileArg(process.argv.slice(1), process.cwd());
 
@@ -86,17 +90,44 @@ async function startServer() {
     process.env.PATH = `${path.join(process.env.LOCALAPPDATA, 'LatexIDE', 'texlive', '2025', 'bin', 'windows')};${process.env.PATH}`;
   }
   fs.mkdirSync(DATA, { recursive: true });
+  const oldKey = launchKey.read(DATA);
   fs.rmSync(path.join(DATA, '.launch-key'), { force: true }); // sonst Schlüssel eines früheren Starts
+  const listenFailed = new Promise((_, reject) => process.once('lide-listen-error', reject));
   if (REMOTE) {
     process.env.REMOTE_URL = REMOTE;
     server = require(path.join(ROOT, 'server', 'desktop.js'));
   } else {
     process.env.LOCAL_MODE = '1';
     process.env.DATA_DIR = DATA;
-    require(path.join(ROOT, 'server', 'index.js'));
+    const { flushAll } = require(path.join(ROOT, 'server', 'index.js'));
+    save = createSaver({ flush: flushAll, confirm: confirmUnsaved });
+    guardQuit(app, save, () => !quitting);
   }
-  await waitFor(portOpen);
-  return waitFor(() => launchKey.read(DATA));
+  try {
+    await Promise.race([listenFailed, waitFor(portOpen).then(() => waitFor(() => launchKey.read(DATA)))]);
+  } catch (e) {
+    if (e.code !== 'EADDRINUSE') throw e;
+    save = null;
+    quitting = true;
+    // Die eigene App läuft schon (z. B. Browser-Starter): deren Fenster öffnen statt Fehler (#278).
+    if (oldKey && (await isOwnServer(PORT, oldKey))) {
+      launchKey.save(DATA, oldKey);
+      launchKey.openRunning(DATA, PORT);
+      app.exit(0);
+      return null;
+    }
+    throw new Error(`Port ${PORT} ist belegt. Läuft LaTeX-IDE schon (auch bei einem anderen angemeldeten Benutzer) oder nutzt ein anderes Programm den Port?`);
+  }
+  return launchKey.read(DATA);
+}
+
+async function confirmUnsaved(failed) {
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: ['Nicht beenden', 'Trotzdem beenden'], defaultId: 0, cancelId: 0, noLink: true,
+    message: 'Nicht alle Änderungen konnten gespeichert werden.',
+    detail: `${failed.join('\n')}\n\nBeim Beenden gehen diese Änderungen verloren.`,
+  });
+  return response === 1;
 }
 
 // Lokale MCP-Server (stdio, #126): Konfiguration nur in DATA, Zugriff nur über feste Operationen aus dem eigenen Fenster.
@@ -141,6 +172,7 @@ function lockDown(wc) {
 
 async function start() {
   const key = await startServer();
+  if (!key) return;
   await session.defaultSession.cookies.set({ url: `http://localhost:${PORT}`, name: 'lideLocal', value: key, httpOnly: true, sameSite: 'strict' });
   session.defaultSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
   app.on('web-contents-created', (_e, wc) => lockDown(wc));
@@ -157,7 +189,15 @@ async function start() {
 // Fenster schließen: erst alle lokalen Änderungen zum Server, dann komplett beenden (kein Tray, kein Hintergrundprozess).
 // Offline/Fehler: Änderungen bleiben lokal und werden beim nächsten Start abgeglichen, nichts geht verloren.
 async function onClose(e) {
-  if (quitting || !server) return;
+  if (quitting) return;
+  if (!server) {
+    // Lokalmodus: über before-quit speichern, solange das Fenster noch da ist (#279).
+    if (save) {
+      e.preventDefault();
+      app.quit();
+    }
+    return;
+  }
   e.preventDefault();
   quitting = true;
   const prog = new BrowserWindow({ width: 420, height: 160, parent: win, modal: true, frame: false, resizable: false, show: false, webPreferences: { ...WEB_PREFERENCES, preload: undefined } });
@@ -192,10 +232,22 @@ async function checkGithubUpdate() {
   if (!newer || !rel.windows) return;
   const { response } = await dialog.showMessageBox(win, { type: 'question', buttons: ['Jetzt aktualisieren', 'Später'], message: `Version ${rel.version} ist verfügbar.` });
   if (response !== 0) return;
-  const buf = await githubDownload(rel, 'windows', fetch);
-  const exe = path.join(os.tmpdir(), `LatexIDE-Setup-${rel.version}.exe`);
-  fs.writeFileSync(exe, buf);
-  spawn(exe, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], { detached: true, stdio: 'ignore' }).unref();
+  const started = await installUpdate({
+    save,
+    showError: (t) => dialog.showErrorBox('LaTeX-IDE', t),
+    download: async () => {
+      const buf = await githubDownload(rel, 'windows', fetch);
+      const exe = path.join(os.tmpdir(), `LatexIDE-Setup-${rel.version}.exe`);
+      fs.writeFileSync(exe, buf);
+      return exe;
+    },
+    launch: async (exe) => {
+      const child = spawn(exe, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], { detached: true, stdio: 'ignore' });
+      await new Promise((res, rej) => child.once('spawn', res).once('error', rej));
+      child.unref();
+    },
+  });
+  if (!started) return;
   quitting = true;
   app.exit(0);
 }

@@ -2475,6 +2475,9 @@ wss = new WebSocketServer({ noServer: true, maxPayload: collab.WS_MAX_PAYLOAD })
 yjsWss = new WebSocketServer({ noServer: true, maxPayload: collab.WS_MAX_PAYLOAD });
 yjsReviewerWss = new WebSocketServer({ noServer: true, maxPayload: collab.REVIEWER_MAX_PAYLOAD });
 
+// Dateien, deren Speichern gerade scheitert (für flushAll).
+// ponytail: wird ein Projekt währenddessen verschoben/gelöscht, bleibt der Eintrag -> eine Warnung zu viel beim Beenden.
+const unsaved = new Set();
 collab.setHooks({
   markSelfWrite: (root, rel, text) => state.markSelfWrite(safeResolve(root, rel), text),
   onPersist: (root) => {
@@ -2482,7 +2485,10 @@ collab.setHooks({
     maybeAutocompile(root, null);
   },
   // Disk write failed (retried with backoff) / works again: tell the windows on this project.
-  onSaveState: (root, rel, failed) => broadcast(root, { type: 'saveFailed', path: rel, failed }),
+  onSaveState: (root, rel, failed) => {
+    unsaved[failed ? 'add' : 'delete'](`${path.basename(root)}/${rel}`);
+    broadcast(root, { type: 'saveFailed', path: rel, failed });
+  },
 });
 
 function rejectUpgrade(socket, code, text) {
@@ -2705,6 +2711,14 @@ function purgeAllTrash() {
   }
 }
 
+// Electron-Shell vor dem Beenden (#279): offene Änderungen schreiben; liefert die Dateien, bei denen das scheitert.
+async function flushAll() {
+  collab.flushAll();
+  if (!unsaved.size) await vault.flush(); // flush beendet den Vault-Watcher: nur, wenn die App wirklich endet
+  return [...unsaved];
+}
+module.exports = { flushAll };
+
 // docker stop / Ctrl+C: get pending live edits onto disk first.
 function shutdown() {
   collab.flushAll();
@@ -2742,6 +2756,7 @@ bootstrapAdmin()
       // Zweiter Start, während schon einer läuft: nur den Browser öffnen.
       server.on('error', (e) => {
         if (e.code !== 'EADDRINUSE') throw e;
+        if (process.env.LIDE_ELECTRON) return process.emit('lide-listen-error', e); // main.js zeigt den Dialog (#278)
         launchKey.openRunning(path.dirname(PROJECTS_DIR), PORT);
         process.exit(0);
       });
