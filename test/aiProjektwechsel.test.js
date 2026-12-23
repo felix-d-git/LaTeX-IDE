@@ -75,7 +75,7 @@ test('„Mit KI erklären“ lässt das Häkchen für Kompilierfehler stehen (#2
   const { outputFiles } = await bundle();
   const els = {};
   const boxes = ['excerpt', 'whole', 'selection', 'errors', 'files'].map((aiCtx) => Object.assign(fakeEl(), { dataset: { aiCtx } }));
-  globalThis.document = { cookie: '', getElementById: (id) => (els[id] ||= id === 'ai-panel' ? Object.assign(fakeEl(), { querySelectorAll: () => boxes }) : fakeEl()), createElement: fakeEl };
+  globalThis.document = { cookie: '', body: fakeEl(), querySelectorAll: () => [], getElementById: (id) => (els[id] ||= id === 'ai-panel' ? Object.assign(fakeEl(), { querySelectorAll: () => boxes }) : fakeEl()), createElement: fakeEl };
   globalThis.window = { addEventListener() {}, dispatchEvent() {} };
   globalThis.localStorage = { getItem: () => null, setItem() {} };
   const mod = await import('data:text/javascript,' + encodeURIComponent(outputFiles[0].text + '\n//2'));

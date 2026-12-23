@@ -15,7 +15,7 @@ const load = async (file) => {
 test('registerResult: Bestätigungsmail wird auch auf Englisch erkannt', async () => {
   const { registerResult } = await load('authView.js');
   const res = registerResult({ needsVerification: true, message: 'Fast geschafft: Wir haben dir eine Bestätigungsmail an b@example.test geschickt.' });
-  assert.equal(res.title, 'Please confirm your e-mail');
+  assert.equal(res.title, 'Please confirm your email');
   assert.match(res.text, /after clicking the link/);
   assert.equal(registerResult({ needsVerification: true, message: 'Admin muss bestätigen.' }).title, 'Confirmation required');
 });
