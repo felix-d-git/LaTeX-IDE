@@ -11,7 +11,7 @@ const Y = require('yjs');
 const syncProtocol = require('y-protocols/sync');
 const encoding = require('lib0/encoding');
 const decoding = require('lib0/decoding');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 
 let srv;
 test.before(async () => {
@@ -59,10 +59,10 @@ function yClient(base, cookie, projectId, rel) {
 
 test('Umbenennen während ein Mitglied tippt: kein Geisterordner, Änderung im neuen Ordner, 4410', async () => {
   const { admin, user } = await adminAndUser(srv);
-  const root = (await admin.call('POST', '/api/projects/create', { name: 'Thesis' })).body.root;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Thesis' })).body);
   await admin.call('POST', '/api/projects/open', { root });
   assert.strictEqual((await admin.call('POST', '/api/share', { login: 'bob' })).status, 200);
-  const other = (await admin.call('POST', '/api/projects/create', { name: 'Anderes' })).body.root;
+  const other = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Anderes' })).body);
   await admin.call('POST', '/api/projects/open', { root: other });
 
   const opened = await user.call('POST', '/api/projects/open', { root });
@@ -77,7 +77,7 @@ test('Umbenennen während ein Mitglied tippt: kein Geisterordner, Änderung im n
   await sleep(50); // reached the server, persist still pending
   const ren = await admin.call('POST', '/api/projects/rename', { oldName: 'Thesis', newName: 'Thesis-final' });
   assert.strictEqual(ren.status, 200);
-  const newRoot = ren.body.root;
+  const newRoot = rootOf(srv, ren.body);
 
   assert.strictEqual(await Promise.race([bob.closed, sleep(2000).then(() => 'offen')]), 4410);
   bob.type('\nNACH-DEM-UMBENENNEN'); // a late keystroke must go nowhere
@@ -95,11 +95,11 @@ test('Umbenennen scheitert (Name vergeben): Editoren bleiben verbunden', async (
   const srv2 = await startServer();
   t.after(() => srv2.stop());
   const { admin, user } = await adminAndUser(srv2);
-  const root = (await admin.call('POST', '/api/projects/create', { name: 'Paper' })).body.root;
+  const root = rootOf(srv2, (await admin.call('POST', '/api/projects/create', { name: 'Paper' })).body);
   await admin.call('POST', '/api/projects/create', { name: 'Paper2' });
   await admin.call('POST', '/api/projects/open', { root });
   assert.strictEqual((await admin.call('POST', '/api/share', { login: 'bob' })).status, 200);
-  await admin.call('POST', '/api/projects/open', { root: (await admin.call('POST', '/api/projects/create', { name: 'Sonst' })).body.root });
+  await admin.call('POST', '/api/projects/open', { root: rootOf(srv2, (await admin.call('POST', '/api/projects/create', { name: 'Sonst' })).body) });
 
   const projectId = (await user.call('POST', '/api/projects/open', { root })).body.projectId;
   const cookie = Object.entries(user.jar).map(([k, v]) => `${k}=${v}`).join('; ');

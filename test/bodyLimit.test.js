@@ -4,7 +4,7 @@
 // big bodies only on the routes that need them and only after login / MCP token check.
 const test = require('node:test');
 const assert = require('node:assert');
-const { startServer, client, adminAndUser } = require('./_server');
+const { startServer, client, adminAndUser, rootOf } = require('./_server');
 
 let srv;
 test.before(async () => {
@@ -28,7 +28,7 @@ test('#150: großer JSON-Body ohne Anmeldung wird abgelehnt, ohne ihn zu parsen'
 
 test('#150: angemeldet funktionieren große Uploads weiter', async () => {
   const { admin } = await adminAndUser(srv, 'gross');
-  const { root } = (await admin.call('POST', '/api/projects/create', { name: 'Gross' })).body;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Gross' })).body);
   const projectId = (await admin.call('POST', '/api/projects/open', { root })).body.projectId;
   const content = Buffer.alloc(2 * 1024 * 1024, 1).toString('base64');
   const r = await admin.call('POST', '/api/tree/upload', { dir: '', name: 'gross.bin', content }, { 'X-Project-Id': projectId });

@@ -43,6 +43,7 @@ register(
     }
     // package.json sagt "commonjs", der Client-Code ist aber ESM (sonst bündelt ihn esbuild)
     export async function load(url, c, next) {
+      if (url.endsWith('/client/src/lang/en.json')) return { format: 'module', source: 'export default {}', shortCircuit: true };
       if (url.includes('/client/src/')) return next(url, { ...c, format: 'module' });
       return next(url, c);
     }`)
@@ -90,6 +91,7 @@ function makeContainer() {
   c.querySelectorAll = (sel) => c.children.filter((x) => '.' + x.className === sel);
   return c;
 }
+globalThis.window = { innerWidth: 1400 };
 globalThis.document = {
   getElementById: () => null,
   createElement: (t) => new El(t),

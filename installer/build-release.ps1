@@ -255,7 +255,7 @@ finally { Remove-Item Env:ELECTRON_RUN_AS_NODE }
 if ($ChromiumVersion -notmatch '^\d+(\.\d+){3}$') { throw "Chromium-Version nicht lesbar: '$ChromiumVersion'" }
 foreach ($f in @('LICENSES-INSTALLER.txt', 'LICENSES-INSTALLER-en.txt')) {
     $p = Join-Path $StagingDir $f
-    $text = [IO.File]::ReadAllText($p).Replace('{{ELECTRON}}', $ElectronVersion).Replace('{{CHROMIUM}}', $ChromiumVersion)
+    $text = [IO.File]::ReadAllText($p).Replace('{{NODE}}', $NodeVersion).Replace('{{ELECTRON}}', $ElectronVersion).Replace('{{CHROMIUM}}', $ChromiumVersion)
     if ($text.Contains('{{')) { throw "$f enthaelt noch einen Platzhalter." }
     [IO.File]::WriteAllText($p, $text, [Text.UTF8Encoding]::new($false))
 }

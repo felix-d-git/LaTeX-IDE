@@ -28,7 +28,7 @@ test('trashPath verschiebt nach .trash und überschreibt dort nichts (#28)', () 
   trashPath(root, 'kap/a.tex', NOW);
   assert.ok(!fs.existsSync(path.join(root, 'kap', 'a.tex')));
   assert.strictEqual(fs.readFileSync(path.join(bucket, 'a.tex'), 'utf8'), 'eins');
-  assert.strictEqual(fs.readFileSync(path.join(bucket, 'a_2.tex'), 'utf8'), 'zwei');
+  assert.strictEqual(fs.readFileSync(path.join(root, '.trash', 'deleted-2026-10-31_2', 'kap', 'a.tex'), 'utf8'), 'zwei');
   assert.throws(() => trashPath(root, 'gibtsnicht.tex'), /Nicht gefunden/);
 });
 

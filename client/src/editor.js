@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { EditorView } from 'codemirror';
+import { showView } from './mobileView.js';
 import {
   lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor,
   rectangularSelection, crosshairCursor, highlightActiveLine,
@@ -19,8 +20,8 @@ import { grammarDiagnostics } from './languageTool.js';
 import { ltMenuItems } from './ltLogic.js';
 import { openDropdownAt } from './dropdown.js';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
-import { reviewerReadOnly } from './editorCommands.js';
-import { getSession, closeSession, listConflicts, conflictField, setConflictsEffect } from './collab.js';
+import { reviewerReadOnly, codeCheckMarkers, bindModalUndo } from './editorCommands.js';
+import { getSession, closeSession, listConflicts, conflictField, setConflictsEffect, yUndo, yRedo } from './collab.js';
 import { EditorState, StateField, StateEffect, Prec, Compartment } from '@codemirror/state';
 import { visualMode, refreshVisual, bumpVisualEpoch } from './visualEditor.js';
 import { Decoration, keymap } from '@codemirror/view';
@@ -33,6 +34,38 @@ import { commentField, setCommentsEffect } from './comments.js';
 import { trackChanges } from './trackChanges.js';
 import { tryHandleEditorKey, isGlobalCombo } from './keybindings.js';
 import { latexCompletionSource } from './latexCompletions.js';
+import { t, tServer } from './i18n.js';
+
+bindModalUndo(yUndo, yRedo);
+
+// CodeMirror's own texts (search bar, folding, screen reader messages), English in the library
+const CM_PHRASES = {
+  Find: t('Suchen'),
+  Replace: t('Ersetzen'),
+  next: t('weiter'),
+  previous: t('zurück'),
+  all: t('alle'),
+  'match case': t('Groß-/Kleinschreibung'),
+  regexp: t('Regex'),
+  'by word': t('ganze Wörter'),
+  replace: t('ersetzen'),
+  'replace all': t('alle ersetzen'),
+  close: t('schließen'),
+  'current match': t('aktueller Treffer'),
+  'on line': t('in Zeile'),
+  'replaced match on line $': t('Treffer in Zeile $ ersetzt'),
+  'replaced $ matches': t('$ Treffer ersetzt'),
+  'Control character': t('Steuerzeichen'),
+  Completions: t('Vorschläge'),
+  'Folded lines': t('Eingeklappte Zeilen'),
+  'Unfolded lines': t('Ausgeklappte Zeilen'),
+  to: t('bis'),
+  'folded code': t('eingeklappter Code'),
+  unfold: t('ausklappen'),
+  'Fold line': t('Zeile einklappen'),
+  'Unfold line': t('Zeile ausklappen'),
+  'Selection deleted': t('Auswahl gelöscht'),
+};
 
 const addFlash = StateEffect.define();
 const clearFlash = StateEffect.define();
@@ -134,7 +167,7 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
     prefs.autocomplete ? autocompletion() : [],
     prefs.closeBrackets ? closeBrackets() : [],
     prefs.dark ? Prec.high(oneDark) : [],
-    prefs.codeCheck || prefs.grammar ? [lintGutter({ markerFilter: (d) => d.source !== 'LanguageTool' }), linter(lintSource, { delay: 1500 })] : [],
+    prefs.codeCheck || prefs.grammar ? [lintGutter({ markerFilter: codeCheckMarkers }), linter(lintSource, { delay: 1500 })] : [],
   ];
   let readOnly = false; // reviewer role: read + comment only
   const readOnlyExt = () => (readOnly ? reviewerReadOnly : []);
@@ -153,7 +186,7 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
 
   function emptyState() {
     return EditorState.create({
-      doc: '% Datei aus dem Dateibaum links öffnen…',
+      doc: t('% Datei aus dem Dateibaum links öffnen…'),
       extensions: [editorTheme, EditorState.readOnly.of(true), EditorView.editable.of(false)], // placeholder is not a file
     });
   }
@@ -173,6 +206,7 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
         // auf der gerade offenen Datei - die Projektsuche in der Rail sucht
         // dagegen dateiübergreifend und kann nicht ersetzen.
         search({ top: false }),
+        EditorState.phrases.of(CM_PHRASES),
         // basicSetup's bundled completionKeymap only binds Enter to accept a
         // suggestion, not Tab - so this adds Tab-to-accept plus tab-stop
         // cycling through synced snippet fields (e.g. \begin{name}/\end{name}).
@@ -276,9 +310,9 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
   // Requires an open collab session for path (collab.openSession).
   function openFile(path) {
     if (activePath && tabs.has(activePath)) {
-      const t = tabs.get(activePath);
-      t.state = view.state;
-      t.scroll = view.scrollDOM.scrollTop;
+      const tab = tabs.get(activePath);
+      tab.state = view.state;
+      tab.scroll = view.scrollDOM.scrollTop;
     }
     const session = getSession(path);
     const cached = tabs.get(path);
@@ -343,6 +377,7 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
   // Öffnet CodeMirrors Suchen/Ersetzen-Leiste unten im Editor (Strg+F,
   // Menü Edit > Find, Lupe in der Formatierungsleiste).
   function openSearch() {
+    showView('code');
     openSearchPanel(view);
     const input = view.dom.querySelector('.cm-search input[name="search"]');
     if (input) {
@@ -368,6 +403,7 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
   // Gemeinsamer Sprung (SyncTeX, Outline, Fehlerliste, Kommentare): Ziel vertikal zentriert (#211).
   // Zweiter Scroll nach dem Layout, falls der Editor nach Datei-/Tab-Wechsel noch nicht vermessen war.
   function jumpToRange(from, to) {
+    showView('code'); // vor focus(): ein unsichtbarer Editor nimmt keinen Fokus (#269)
     const center = () => view.dispatch({ effects: EditorView.scrollIntoView(from, { y: 'center' }) });
     view.dispatch({ selection: { anchor: from, head: to ?? from } });
     center();
@@ -405,7 +441,7 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
   // Active view + every cached tab state.
   function reconfigureAll(effects) {
     if (activePath) view.dispatch({ effects });
-    for (const [p, t] of tabs) if (p !== activePath) t.state = t.state.update({ effects }).state;
+    for (const [p, tab] of tabs) if (p !== activePath) tab.state = tab.state.update({ effects }).state;
   }
 
   // Code-Check: Fehler/Warnungen des letzten Compiles als Gutter-Marken der
@@ -420,7 +456,7 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
         const line = doc.line(Math.min(e.line, doc.lines));
         // Kontext wie im Fehlerpanel: TeX-Quellzeile bis zur Fehlerstelle, nicht die ganze Zeile
         const hint = fixHint(e.message, (e.raw || '').match(/^l\.\d+ (.*)$/m)?.[1]);
-        out.push({ from: line.from, to: line.to, severity: e.level === 'error' ? 'error' : e.level === 'warning' ? 'warning' : 'info', message: e.message + (hint ? `\nVermutlicher Fix: ${hint}` : ''), source: 'LaTeX' });
+        out.push({ from: line.from, to: line.to, severity: e.level === 'error' ? 'error' : e.level === 'warning' ? 'warning' : 'info', message: tServer(e.message) + (hint ? '\n' + t`Vermutlicher Fix: ${hint}` : ''), source: 'LaTeX' });
       }
       // Live beim Tippen, ohne Kompilieren
       if (path && /\.(tex|ltx|sty|cls)$/i.test(path)) out.push(...latexSyntaxDiagnostics(doc.toString()));
@@ -482,6 +518,7 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
     getSelection,
     ltActionsAt,
     openSearch,
+    hasModalKeys: () => prefs.keybindings !== 'none',
     jumpToRange,
     jumpToLine,
     refreshCommentsForPath,

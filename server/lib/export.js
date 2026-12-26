@@ -77,7 +77,7 @@ async function exportProject(root, mainRel, format) {
   const fmt = FORMATS[format];
   if (!fmt) throw new Error('Unbekanntes Format.');
   const baseDir = path.posix.dirname(mainRel);
-  const tex = expandInputs(root, stripComments(fs.readFileSync(safeResolve(root, mainRel), 'utf8')));
+  const tex = expandInputs(root, stripComments(fs.readFileSync(safeResolve(root, mainRel), 'utf8')), mainRel);
 
   const ast = JSON.parse(await pandoc(['--sandbox', '-f', 'latex', '-t', 'json'], tex, root));
   const meta = {};

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { openDropdownAt } from './dropdown.js';
 import { withPid } from './api.js';
+import { t } from './i18n.js';
 
 // Mehrfachauswahl (Strg/Cmd+Klick): bleibt über Neu-Rendern erhalten, bis ein
 // normaler Klick sie aufhebt oder das Löschen durch ist.
@@ -21,10 +22,24 @@ async function deleteSelected(container, ctx) {
   if (selected.size && ctx.onDeleteMany && (await ctx.onDeleteMany(selectedRoots()))) clearSelection(container);
 }
 
-// beim Projektwechsel: gleichnamige Pfade im neuen Projekt dürfen nicht markiert bleiben
+// Zwischenablage des Baums (#294): { path, cut }, gilt nur im selben Projekt.
+let clipboard = null;
+
+// beim Projektwechsel: gleichnamige Pfade im neuen Projekt dürfen nicht markiert oder einfügbar bleiben
 export function resetTreeSelection() {
   selected.clear();
+  clipboard = null;
 }
+
+async function paste(dir, ctx) {
+  const item = clipboard;
+  if (!item) return;
+  if (!item.cut) return ctx.onCopy(item.path, dir);
+  if (dirnameOf(item.path) === dir) return; // liegt schon dort
+  if ((await ctx.onMove(item.path, dir)) && clipboard === item) clipboard = null;
+}
+
+const pasteItem = (dir, ctx) => ({ label: t('Hier einfügen'), write: true, disabled: !clipboard, onClick: () => paste(dir, ctx) });
 
 function pruneSelection(tree) {
   const live = new Set();
@@ -33,15 +48,118 @@ function pruneSelection(tree) {
   for (const p of [...selected]) if (!live.has(p)) selected.delete(p);
 }
 
+// --- Tastatur (#268): ARIA-Tree mit Roving Tabindex ---
+
+// rows: sichtbare Zeilen { level, expanded: true|false bei Ordnern, null bei Dateien }.
+// → { focus: index } | { click: true } | {} (nichts zu tun) | null (Taste gehört nicht dem Baum)
+export function treeKey(key, rows, i) {
+  const row = rows[i];
+  const to = (j) => (j >= 0 && j < rows.length ? { focus: j } : {});
+  if (key === 'ArrowDown') return to(i + 1);
+  if (key === 'ArrowUp') return to(i - 1);
+  if (key === 'Home') return to(0);
+  if (key === 'End') return to(rows.length - 1);
+  if (key === 'Enter' || key === ' ') return { click: true };
+  if (key === 'ArrowRight') {
+    if (row.expanded === false) return { click: true };
+    return row.expanded && rows[i + 1]?.level > row.level ? to(i + 1) : {};
+  }
+  if (key === 'ArrowLeft') {
+    if (row.expanded) return { click: true };
+    for (let j = i - 1; j >= 0; j--) if (rows[j].level < row.level) return to(j);
+    return {};
+  }
+  return null;
+}
+
+// wanted, sonst die nächste noch vorhandene Zeile darunter, sonst darüber, sonst die erste.
+export function nearestPath(before, wanted, after) {
+  const has = new Set(after);
+  if (has.has(wanted)) return wanted;
+  const i = before.indexOf(wanted);
+  if (i !== -1) {
+    const near = [...before.slice(i + 1), ...before.slice(0, i).reverse()].find((p) => has.has(p));
+    if (near !== undefined) return near;
+  }
+  return after[0];
+}
+
+const allRows = (container) => [...container.querySelectorAll('.tree-row')];
+const visibleRows = (container) => allRows(container).filter((r) => !r.closest('.tree-children[hidden]'));
+
+function setTabStop(container, row) {
+  for (const r of allRows(container)) r.tabIndex = r === row ? 0 : -1;
+}
+
+function focusRow(container, path) {
+  const rows = visibleRows(container);
+  (rows.find((r) => r.dataset.path === path) || rows.find((r) => r.tabIndex === 0))?.focus();
+}
+
+// vor dem Neuaufbau nach Umbenennen: der Fokus folgt dem neuen Pfad
+export function treeRenamed(container, from, to) {
+  for (const r of allRows(container)) {
+    const p = r.dataset.path;
+    if (p === from || p.startsWith(from + '/')) r.dataset.path = to + p.slice(from.length);
+  }
+}
+
+function onTreeKey(e, container) {
+  const row = e.target;
+  if (!row.classList?.contains('tree-row') || e.ctrlKey || e.metaKey || e.altKey) return; // z. B. Eingabefelder
+  if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+    e.preventDefault();
+    row.openMenuByKey();
+    return;
+  }
+  if (e.shiftKey) return;
+  const rows = visibleRows(container);
+  const state = rows.map((r) => {
+    const expanded = r.getAttribute('aria-expanded');
+    return { level: Number(r.getAttribute('aria-level')), expanded: expanded === null ? null : expanded === 'true' };
+  });
+  const action = treeKey(e.key, state, rows.indexOf(row));
+  if (!action) return;
+  e.preventDefault();
+  if (action.click) row.click();
+  else if (action.focus !== undefined) rows[action.focus].focus();
+}
+
 export function renderTree(container, tree, ctx) {
   pruneSelection(tree);
+  const before = visibleRows(container);
+  const beforePaths = before.map((r) => r.dataset.path);
+  // Fokus nur wiederherstellen, wenn er vorher im Baum war (nie aus dem Editor holen)
+  const focused = container.contains(document.activeElement) ? document.activeElement.closest('.tree-row')?.dataset.path : undefined;
+  const lastStop = before.find((r) => r.tabIndex === 0)?.dataset.path;
   container.innerHTML = '';
+  container.setAttribute('role', 'tree');
+  container.setAttribute('aria-label', t('Dateibaum'));
   container.appendChild(renderNodes(tree, ctx, container));
+  const rows = visibleRows(container);
+  const paths = rows.map((r) => r.dataset.path);
+  const wanted = focused ?? (paths.includes(ctx.activePath) ? ctx.activePath : lastStop);
+  const stopPath = nearestPath(beforePaths, wanted, paths);
+  const stop = rows.find((r) => r.dataset.path === stopPath);
+  setTabStop(container, stop);
+  if (focused !== undefined) stop?.focus();
+  container.onfocusin = (e) => {
+    const row = e.target.closest('.tree-row');
+    if (row) setTabStop(container, row);
+  };
   setupRootDrop(container, ctx);
-  if (!ctx.onDeleteMany) return;
-  container.tabIndex = -1; // damit die Entf-Taste hier ankommt
+  // Rechtsklick ins Leere: in die Projektwurzel einfügen.
+  container.oncontextmenu = ctx.onCopy
+    ? (e) => {
+      if (!clipboard || document.body.classList.contains('role-reviewer')) return;
+      e.preventDefault();
+      openDropdownAt(e.clientX, e.clientY + 18, [pasteItem('', ctx)], { className: 'context-menu' });
+    }
+    : null;
+  if (ctx.onDeleteMany) container.tabIndex = -1; // damit die Entf-Taste hier ankommt
   container.onkeydown = (e) => {
-    if (e.key === 'Delete' && selected.size) { e.preventDefault(); deleteSelected(container, ctx); }
+    if (e.key === 'Delete' && ctx.onDeleteMany && selected.size) { e.preventDefault(); deleteSelected(container, ctx); }
+    else onTreeKey(e, container);
   };
 }
 
@@ -62,14 +180,21 @@ function joinPath(dir, name) {
 // R4: Zeilenhöhe 28, Pitch 32 (4px margin-bottom), Icon 20px + 4px Abstand,
 // 32px rechts dauerhaft für den ⋮-Button freigehalten, damit der Name beim
 // Auswählen nicht springt.
-function renderNodes(nodes, ctx, container) {
+function renderNodes(nodes, ctx, container, level = 1) {
   const wrap = document.createElement('div');
-  for (const node of nodes) {
+  for (const [index, node] of nodes.entries()) {
     const el = document.createElement('div');
     el.className = 'tree-node';
 
     const row = document.createElement('div');
     row.className = 'tree-row';
+    row.dataset.path = node.path;
+    row.tabIndex = -1;
+    row.setAttribute('role', 'treeitem');
+    row.setAttribute('aria-level', String(level));
+    row.setAttribute('aria-posinset', String(index + 1));
+    row.setAttribute('aria-setsize', String(nodes.length));
+    row.setAttribute('aria-selected', String(node.path === ctx.activePath));
     if (node.path === ctx.activePath) row.classList.add('active');
     if (node.path === ctx.mainFile) row.classList.add('main-file');
     if (ctx.onDeleteMany) {
@@ -94,16 +219,20 @@ function renderNodes(nodes, ctx, container) {
 
     const label = document.createElement('span');
     label.className = 'tree-label';
-    label.textContent = node.name + (node.path === ctx.mainFile ? '  ★' : '');
+    label.textContent = node.name + (node.path === ctx.mainFile ? '  ★' : '') + (node.deleted ? t(' (gelöscht)') : '');
+    if (node.deleted) row.classList.add('tree-deleted');
     label.title = node.name;
+    // sonst läse der Screenreader den „Aktionen“-Knopf als Teil des Namens vor
+    row.setAttribute('aria-label', node.name + (node.path === ctx.mainFile ? t(', Hauptdatei') : '') + (node.deleted ? t(' (gelöscht)') : ''));
     details.appendChild(label);
     row.appendChild(details);
 
     const menuBtn = document.createElement('button');
     menuBtn.type = 'button';
     menuBtn.className = 'tree-menu-btn';
+    menuBtn.tabIndex = -1; // per Tastatur: Umschalt+F10 / Kontextmenü-Taste auf der Zeile
     menuBtn.innerHTML = iconMarkup('dots');
-    menuBtn.title = 'Aktionen';
+    menuBtn.title = t('Aktionen');
     menuBtn.onclick = (e) => {
       e.stopPropagation();
       const rect = menuBtn.getBoundingClientRect();
@@ -114,6 +243,10 @@ function renderNodes(nodes, ctx, container) {
       e.preventDefault();
       e.stopPropagation();
       openNodeMenu(e.clientX, e.clientY + 18, node, ctx, container);
+    };
+    row.openMenuByKey = () => {
+      const rect = row.getBoundingClientRect();
+      openNodeMenu(rect.left + 24, rect.bottom, node, ctx, container, true);
     };
 
     // historyView.js reuses this renderer for its read-only snapshot tree
@@ -133,12 +266,17 @@ function renderNodes(nodes, ctx, container) {
     if (node.type === 'dir') {
       const childrenWrap = document.createElement('div');
       childrenWrap.className = 'tree-children';
-      childrenWrap.appendChild(renderNodes(node.children, ctx, container));
+      childrenWrap.setAttribute('role', 'group');
+      childrenWrap.appendChild(renderNodes(node.children, ctx, container, level + 1));
       let expanded = true;
+      row.setAttribute('aria-expanded', 'true');
       row.addEventListener('click', () => {
         expanded = !expanded;
         icon.innerHTML = iconMarkup(expanded ? 'chevron-down' : 'chevron-right');
-        childrenWrap.style.display = expanded ? 'block' : 'none';
+        childrenWrap.hidden = !expanded;
+        row.setAttribute('aria-expanded', String(expanded));
+        // die Tab-Stelle darf nicht in einem zugeklappten Ordner liegen
+        if (!expanded && allRows(childrenWrap).some((r) => r.tabIndex === 0)) setTabStop(container, row);
       });
       setupDropTarget(row, node.path, ctx);
       el.appendChild(childrenWrap);
@@ -149,7 +287,7 @@ function renderNodes(nodes, ctx, container) {
           e.stopPropagation();
           ctx.onSetMain(node.path);
         });
-        row.title = 'Doppelklick: als Hauptdatei setzen';
+        row.title = t('Doppelklick: als Hauptdatei setzen');
       }
     }
     wrap.appendChild(el);
@@ -168,13 +306,13 @@ function fileIcon(name) {
 
 // --- Kontextmenü (R4: min-width 160 statt der 240 der Toolbar-Menüs) ---
 
-function openNodeMenu(x, y, node, ctx, container) {
+function openNodeMenu(x, y, node, ctx, container, byKey) {
   const isDir = node.type === 'dir';
   const items = [];
-  if (ctx.onRename) items.push({ label: 'Rename', onClick: () => ctx.onRename(node.path, isDir, node.name) });
+  if (ctx.onRename) items.push({ write: true, label: t('Umbenennen'), onClick: () => ctx.onRename(node.path, isDir, node.name) });
   if (!isDir) {
     items.push({
-      label: 'Download',
+      label: t('Herunterladen'),
       icon: 'download',
       onClick: () => {
         const a = document.createElement('a');
@@ -187,31 +325,49 @@ function openNodeMenu(x, y, node, ctx, container) {
     });
   }
   if (!isDir && ctx.onSetMain && node.name.toLowerCase().endsWith('.tex')) {
-    items.push({ type: 'divider' });
+    items.push({ type: 'divider', write: true });
     items.push({
-      label: 'Set as main document',
+      write: true,
+      label: t('Als Hauptdatei setzen'),
       checked: node.path === ctx.mainFile,
       onClick: () => ctx.onSetMain(node.path),
     });
   }
-  if (ctx.onDelete) {
+  if (ctx.onCopy) {
+    const own = dirnameOf(node.path);
     items.push({ type: 'divider' });
+    items.push({ label: t('Duplizieren'), write: true, onClick: () => ctx.onCopy(node.path, own) });
+    items.push({ label: t('Ausschneiden'), write: true, onClick: () => { clipboard = { path: node.path, cut: true }; } });
+    items.push({ label: t('Kopieren'), write: true, icon: 'copy', onClick: () => { clipboard = { path: node.path, cut: false }; } });
+    items.push(pasteItem(isDir ? node.path : own, ctx));
+  }
+  if (ctx.onDelete) {
+    items.push({ type: 'divider', write: true });
     if (ctx.onDeleteMany && selected.size > 1 && selected.has(node.path)) {
-      items.push({ label: `Delete ${selected.size} items`, icon: 'close', onClick: () => deleteSelected(container, ctx) });
+      items.push({ write: true, label: t`${selected.size} Einträge löschen`, icon: 'close', onClick: () => deleteSelected(container, ctx) });
     } else {
-      items.push({ label: 'Delete', icon: 'close', onClick: () => ctx.onDelete(node.path, isDir) });
+      items.push({ write: true, label: t('Löschen'), icon: 'close', onClick: () => ctx.onDelete(node.path, isDir) });
     }
   }
   if (ctx.onCreateFile) {
     // Bei Dateien im Elternordner anlegen.
     const dir = isDir ? node.path : node.path.split('/').slice(0, -1).join('/');
-    items.push({ type: 'divider' });
-    items.push({ label: 'New file', icon: 'note-add', onClick: () => ctx.onCreateFile(dir) });
-    items.push({ label: 'New folder', icon: 'folder-add', onClick: () => ctx.onCreateFolder(dir) });
-    if (ctx.onUploadHere) items.push({ label: 'Upload', icon: 'upload', onClick: () => ctx.onUploadHere(dir) });
+    items.push({ type: 'divider', write: true });
+    items.push({ write: true, label: t('Neue Datei'), icon: 'note-add', onClick: () => ctx.onCreateFile(dir) });
+    items.push({ write: true, label: t('Neuer Ordner'), icon: 'folder-add', onClick: () => ctx.onCreateFolder(dir) });
+    if (ctx.onUploadHere) items.push({ write: true, label: t('Hochladen'), icon: 'upload', onClick: () => ctx.onUploadHere(dir) });
   }
   if (items.length === 0) return;
-  openDropdownAt(x, y, items, { className: 'context-menu' });
+  const onClose = container.contains(document.activeElement) ? () => focusRow(container, node.path) : undefined;
+  const menu = openDropdownAt(x, y, items, { className: 'context-menu', onClose });
+  // die Kontextmenü-Taste löst beim Loslassen sonst noch das Browser-Menü aus
+  menu.addEventListener('contextmenu', (e) => e.preventDefault());
+  if (!byKey) return;
+  // ausgeblendete Einträge (Nur-Lesen) nehmen keinen Fokus an
+  for (const item of menu.querySelectorAll('.ui-dropdown-item')) {
+    item.focus();
+    if (document.activeElement === item) break;
+  }
 }
 
 // --- Drag & drop: internal move (tree -> tree) and upload from the OS ---

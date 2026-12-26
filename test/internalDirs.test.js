@@ -5,7 +5,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
-const { startServer, client, ADMIN_PASSWORD } = require('./_server');
+const { startServer, client, ADMIN_PASSWORD, rootOf } = require('./_server');
 const { assertUserPath } = require('../server/lib/fsTree');
 
 test('#156: assertUserPath prüft jedes kanonische Segment', () => {
@@ -22,7 +22,7 @@ test('#156: Routen weisen interne Pfade ab', async () => {
   try {
     const c = client(srv.base);
     await c.login('admin', ADMIN_PASSWORD);
-    const { root } = (await c.call('POST', '/api/projects/create', { name: 'Intern' })).body;
+    const root = rootOf(srv, (await c.call('POST', '/api/projects/create', { name: 'Intern' })).body);
     const projectId = (await c.call('POST', '/api/projects/open', { root })).body.projectId;
     const pid = { 'X-Project-Id': projectId };
     const marker = path.join(root, '.latex-ide-comments.json');

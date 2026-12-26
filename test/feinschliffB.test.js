@@ -54,14 +54,14 @@ test('Projektnamen: reservierte Namen abgelehnt', () => {
   for (const n of ['users', 'Users', '.trash', '.x', 'abc.']) assert.throws(() => projects.createProject(tmp, n), /reserviert|Punkt/);
 });
 
-test('copyProject lässt Build-Ausgaben und Verlauf weg', () => {
+test('copyProject lässt Build-Ausgaben und Verlauf weg', async () => {
   const dir = fs.mkdtempSync(path.join(tmp, 'c-'));
   const src = projects.createProject(dir, 'A');
   for (const d of ['.latex-ide-out', '.latex-ide-history']) {
     fs.mkdirSync(path.join(src, d));
     fs.writeFileSync(path.join(src, d, 'x'), '1');
   }
-  const dest = projects.copyProject(dir, 'A', 'B');
+  const dest = await projects.copyProject(dir, 'A', 'B');
   assert.ok(fs.existsSync(path.join(dest, 'main.tex')));
   assert.ok(!fs.existsSync(path.join(dest, '.latex-ide-out')) && !fs.existsSync(path.join(dest, '.latex-ide-history')));
 });

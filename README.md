@@ -97,8 +97,8 @@ können dann gelöscht werden.
   ohne Eintrag, Ollama braucht dann `OLLAMA_ORIGINS=<Adresse der IDE>`; die
   Desktop-App braucht beides nicht.
 - `PANDOC` — Pfad zu Pandoc (GPL, läuft als externer Prozess) für
-  File ▸ Download ▸ Markdown/HTML. Im selbst gebauten Docker-Image enthalten,
-  nicht im fertigen Image von ghcr.io
+  File ▸ Download ▸ Markdown/HTML. Im fertigen Image von ghcr.io und
+  standardmäßig im selbst gebauten Docker-Image enthalten
   ([docs/INSTALL-DOCKER.md](docs/INSTALL-DOCKER.md#fertiges-image-nur-bei-öffentlichem-repository));
   ohne Pandoc meldet der Export einen Fehler. Benötigt Pandoc ≥ 2.15 (Ubuntu
   20.04/Debian 11 liefern ältere Versionen, dann Pandoc von pandoc.org installieren).
@@ -131,8 +131,9 @@ start.bat        (Windows)
 ./start.sh       (Linux/macOS)
 ```
 
-Braucht Node 26 und TeX Live (`latexmk`, `synctex`) im `PATH`; öffnet
-`http://localhost:3077`.
+Braucht Node 26 und TeX Live (`latexmk`, `synctex`) im `PATH`. Danach im Browser
+`http://localhost:3077` aufrufen; selbst öffnet sich der Browser nur im Lokalmodus
+(`LOCAL_MODE=1`).
 
 ## Funktionen
 
@@ -249,8 +250,8 @@ Zielmaschine).
 
 ## Bekannte Grenzen (MVP, Stand jetzt)
 
-- Bilddateien werden im Baum angezeigt, aber nicht in einem Bild-Viewer
-  geöffnet (nur Text-Dateien sind editierbar).
+- Bilddateien werden als Vorschau angezeigt, bearbeiten lassen sich nur
+  Textdateien.
 - **Google-Login:** bewusst zurückgestellt, bis der Raspberry-Pi-Deploy mit
   Portweiterleitung/echter Domain steht - Google OAuth verlangt eine
   öffentlich erreichbare HTTPS-Redirect-URI, die auf reinem `localhost` nicht

@@ -8,8 +8,95 @@
 - ⬜ README-Animationen (#232): README auf GitHub öffnen → hero.gif + 3 Feature-GIFs laufen, architecture.svg animiert, im Dark Mode lesbar
 - ⬜ MCP stdio Desktop (#126 Phase 3): Desktop-App → Einstellungen → MCP-Client → lokalen Server hinzufügen (z. B. `npx -y @modelcontextprotocol/server-everything`) → Bestätigungsdialog zeigt Befehl; nach „Erlauben" erscheinen Werkzeuge im KI-Chat; App schließen → kein verwaister node-Prozess (Windows: Enkelprozesse von npx prüfen)
 - ⬜ MCP OAuth (#126 Phase 4b, Web mit `PUBLIC_URL`): Remote-MCP-Server mit OAuth hinzufügen → „Anmelden" öffnet Anbieter-Login → Rückkehrseite „Anmeldung abgeschlossen" → Status „verbunden", Werkzeuge nutzbar
-- ⬜ Compiler-Wahl (#120): Einstellungen → Compiler XeLaTeX, Seite neu laden → bleibt XeLaTeX
 - ⬜ Engine-Erkennung (#120): Projekt auf pdfLaTeX, `\usepackage{fontspec}` einfügen, kompilieren → Log zeigt `[LaTeX-IDE] Compiler automatisch: xelatex`; beurteilen, ob ein UI-Hinweis fehlt
-- ⬜ Umlaut-Pfade (#120): `Kapitel Ü/über eins.tex` per `\input` einbinden, Strg+Klick im PDF → springt in diese Datei (nicht in `.latex-ide-out/…`)
-- ⬜ Erster Fehler (#120): `\undefinedA` + `\undefinedB`, „Bei erstem Fehler stoppen" an → genau eine Fehlerkarte
 - ⬜ Docker (#120/#121, auf FELIXHP kein Docker): `docker compose build --pull` mit `TEXLIVE=apt`, im Container `node scripts/bench/test-matrix.js` und `node scripts/bench/compile-bench.js --quick` → Exit 0, Zeiten mit #121-Kommentar vergleichen
+- ⬜ #288 Visual-Modus: Datei mit `itemize` (darin verschachteltes `enumerate`) und `figure` in „Visual“ öffnen, direkt vor `\end{itemize}`, vor dem verschachtelten `\begin` und in der letzten Zeile von `figure` tippen → Text steht in „Code“, keine Konsolenfehler; ausgeblendete Zeilen sehen ordentlich aus.
+- ⬜ #260 Fehlermarken: `\begin{itemize}` ohne Ende tippen, kurz warten → Unterstreichung und Marke am Rand erscheinen.
+- ⬜ #291 Rückgängig: im Vim-Modus `u`, Strg+R, `:undo`, im Emacs-Modus Strg+/, Strg+_, Strg+Z, C-x u → die Änderung wird zurückgenommen.
+- ⬜ #250 Eingabedialog: in der Windows-App Neues Projekt, Projekt umbenennen, Link einfügen (Menü und Toolbar) und Versions-Label → Dialog liegt oben, Enter = OK, Esc bricht ab, leere Eingabe zeigt den Fehler am Feld.
+- ⬜ #279 Beenden: Lokalmodus, Text tippen, Fenster sofort schließen, App neu starten → der Text ist da.
+- ⬜ #279 Speicherfehler beim Beenden: Projektdatei schreibgeschützt machen, tippen, schließen → Warndialog; „Nicht beenden“ hält das Fenster offen.
+- ⬜ #278 Belegter Port: Port 3178 mit einem anderen Programm belegen, App im Server- und im Lokalmodus starten → Dialog nennt den belegten Port.
+- ⬜ #278 App läuft schon: erst den Browser-Starter, dann die Windows-App starten → die laufende App öffnet sich.
+- ⬜ #277 Update: aus der App aktualisieren → kein TeX-Download, App startet neu; ohne Netz nach „Jetzt aktualisieren“ → Fehlerdialog, App läuft weiter.
+- ⬜ #257 Lizenzhinweise: Release-Build bauen → LICENSES-INSTALLER nennt die Node.js-Version.
+- ⬜ #289 Rolle ändern: zwei Konten, Besitzer stuft ein Mitglied im offenen Editor auf „Kommentieren“ und zurück → Meldung erscheint, Schreibschutz wechselt ohne Neuladen, danach wieder tippen und speichern möglich.
+- ⬜ #289 Offline herabgestuft: Mitglied tippt offline, wird herabgestuft, verbindet sich wieder → Dialog „Nicht übernommener Text“, „Kopieren“ geht (auch über `http://<Server>:3077`), Esc verwirft ihn nicht.
+- ⬜ #289 Mitglied entfernen, während es tippt → Balken „Projekt nicht mehr verfügbar“, kein Offline-Balken, Text wird angeboten; selbst „Verlassen“ → Übersicht ohne Offline-Balken.
+- ⬜ #267 Einladung über `http://<Server>:3077`: neue Einladung → Link steht im Feld, „Kopieren“ geht, Liste aktualisiert sich.
+- ⬜ #290 Kontextmenü über `http://<Server>:3077`: Ausschneiden und Kopieren gehen, Einfügen zeigt den Strg+V-Hinweis.
+- ⬜ #273 KI-Agentenlauf starten und Projekt wechseln → Hinweis im Panel, keine Änderung im neuen Projekt.
+- ⬜ #265 Bild öffnen → Toolbar weg, Pfadzeile zeigt das Bild, Menüs Insert/Format ändern nichts; zurück zur `.tex` → Toolbar wieder da.
+- ⬜ #251 Ordner im Dateibaum auf gleichnamigen Ordner ziehen → Dialog nennt „vollständig ersetzt“ und den Papierkorb; Abbrechen ändert nichts, Bestätigen ersetzt.
+- ⬜ #253 Konto über dem Kontingent, in offener Datei tippen → roter Hinweis, Text ist nach Neuladen noch da.
+- ⬜ #262 Neues Projekt, Umbenennen und Kopieren mit 101 Zeichen, `a/b` oder `..` → Begründung direkt am Feld, Eingabe bleibt stehen.
+- ⬜ #266 Verlauf: Datei mit Text anlegen, kompilieren, löschen, Verlauf öffnen und die Version wählen → Datei steht mit „(gelöscht)“ im Baum, Inhalt ist sichtbar, „Gelöschte Datei aus dieser Version wiederherstellen“ bringt sie in den Dateibaum zurück.
+- ⬜ #266 Verlauf ▸ Papierkorb → Name, Datum, Größe; „Wiederherstellen“ holt die Datei zurück (bei vorhandener Datei verständliche Meldung); „Papierkorb leeren“ fragt nach, Abbrechen löscht nichts; beim Kommentierenden fehlen beide Knöpfe.
+- ⬜ #266 Verlauf hell/dunkel und in schmalem Fenster → gelöschte Einträge lesbar, Kopfzeile passt.
+- ⬜ #274 Nutzer A schlägt Text ein, Nutzer B (Bearbeiten) tippt mitten hinein und klickt „Reject“ → nur der Text von A verschwindet.
+- ⬜ #274 Als Bearbeiter (nicht Eigentümer) einen MCP-Vorschlag eines anderen „Annehmen“, einen zweiten „Ablehnen“ → beides ohne Fehlermeldung; Strg+Z nimmt die angenommene Änderung zurück.
+- ⬜ #274 Text am Dateiende im Vorschlagsmodus löschen, dahinter weiterschreiben, „Reject“ → der alte Text steht vor dem neuen.
+- ⬜ #287 Zwei Nutzer in derselben Datei → Cursor mit richtigem Namen, auch nach Neuladen eines Fensters.
+- ⬜ #285 Projektsuche: in einem großen Projekt nach „e“ suchen → unter den Treffern steht, dass es weitere gibt; bei einer seltenen Suche fehlt der Zusatz.
+- ⬜ #263 Als Admin mit Update-/Quellcode-Hinweis und bei getrenntem Server ein Projekt öffnen → Banner stehen oben, Toolbar, Editor und PDF sind vollständig sichtbar und bis unten scrollbar; × schließt bzw. verkleinert, danach wächst der Editor nach. Auch Projektübersicht, Verlauf, Anmeldeseite, Dunkelmodus, schmales Fenster.
+- ⬜ #292 Einstellungen ▸ Tastenkürzel → Dialog liegt vorn, Escape schließt nur ihn. Aktion A umbelegen, alte Kombination von A an B vergeben, bei A „Zurücksetzen“ → Rückfrage; Abbrechen ändert nichts, OK entfernt die Kombination bei B.
+- ⬜ #293 Kompilieren, Seite neu laden → PDF erscheint ohne Hinweis. Quelldatei ändern → nach etwa 2 s „PDF veraltet“ über dem PDF, der Download fragt nach, Download aus der Übersicht heißt „…-veraltet.pdf“. Neu kompilieren → Hinweis weg; SyncTeX und Fehlerliste wie bisher.
+- ⬜ Emacs-Modus: C-w, C-y, M-y und C-k → M-y ersetzt das eben Eingefügte.
+- ⬜ #282 Windows-App mit Server: eine Datei in der lokalen Kopie außerhalb der IDE ändern, sofort „Jetzt installieren“ → App beendet sich erst, wenn der Installer läuft; die Änderung steht danach auf dem Server.
+- ⬜ #282 Windows-App im Lokalmodus: tippen und sofort bei Windows abmelden → nach Anmeldung und Neustart der App ist der Text da.
+- ⬜ #270 Registrierung ohne SMTP: Überschrift „Konto angelegt“, Text „Konto angelegt, du kannst dich jetzt anmelden.“; mit SMTP: Hinweis auf die Bestätigungsmail und den Klick auf den Link.
+- ⬜ #270 Freigabe-Dialog, auch in schmalem Fenster: „Link erstellen“ bleibt einzeilig im Knopf, die Zeile läuft nicht über.
+- ⬜ #270 Neue Datei `notiz`: deutscher Hinweis am Feld; `x?.tex` und `CON`: Fehlertext am Feld ohne Serverpfad. Neuer Ordner `a?b`: Fehlerdialog im App-Stil.
+- ⬜ #270 Label mit 40 Zeichen: Seitenleiste zeigt Auslassungspunkte, ✎ und × sind klickbar; „Labels ▾“ und Zeilenmenü bleiben im Fenster.
+- ⬜ #270 Verlauf ohne Auswahl: „Links eine Datei und rechts eine Version auswählen, um einen Diff zu sehen.“
+- ⬜ #276 „Mit KI erklären“: Häkchen für Kompilierfehler bleibt danach gesetzt.
+- ⬜ #282 CI extra vor dem nächsten Release einmal von Hand starten (`gh workflow run ci-extra.yml`, erst nach Merge auf master möglich): Jobs „TeX unter Ubuntu“ und „macOS“ sind grün.
+- ⬜ #271 Frisches Konto ohne Projekte: Einstiegstext und „Erstes Projekt anlegen“ sichtbar, der Knopf öffnet den Anlegen-Dialog; Suche ohne Treffer zeigt „Keine Projekte gefunden.“ ohne Knopf.
+- ⬜ #294 „Geteilt mit mir“, Archiv, Papierkorb und ein Label anklicken: Überschrift folgt.
+- ⬜ #294 Einladungslink verwenden, abmelden, denselben Link erneut öffnen: „Einladung ungültig“ mit „Zur Anmeldung“; ein frischer Link zeigt das Formular.
+- ⬜ #271 Projekt in den Papierkorb (einzeln und mehrere), Label löschen, Token widerrufen: Rückfrage erscheint im App-Dialog über dem offenen Fenster, Abbrechen ändert nichts.
+- ⬜ #271 Tastenkürzel ohne Zusatztaste und mit Konflikt belegen: Meldung bzw. Rückfrage erscheint, danach lässt sich weiter belegen.
+- ⬜ #294 Angemeldet einen widerrufenen Beitrittslink öffnen: Meldung erscheint.
+- ⬜ #259 Projekt als ZIP herunterladen (einzeln und Mehrfachauswahl): Archiv lässt sich öffnen.
+- ⬜ #259 Neuinstallation ohne Docker mit gesetztem `ADMIN_PASSWORD`: Nach dem ersten Start ist der Wert in der `.env` leer, die Anmeldung geht.
+- ⬜ #271 Kommentar auf „Erledigt“ setzen: Markierung und Eintrag verschwinden, auch beim zweiten Benutzer; „Erledigte anzeigen“ einschalten und „Wieder öffnen“.
+- ⬜ #271 Fremden Kommentar als Eigentümer bearbeiten: „(bearbeitet von <Name>)“ erscheint.
+- ⬜ #271 Auf „Reviewing“ stellen, neu laden: bleibt „Reviewing“; ein anderes Projekt steht auf „Editing“.
+- ⬜ #271 Netz trennen (Browser und Desktop-App): Offline-Balken erscheint sofort und verschwindet erst, wenn der Server wieder antwortet.
+- ⬜ #271 Als „Kann kommentieren“: kein Neu/Upload/Umbenennen/Löschen/Duplizieren in Leiste, Menü und Kontextmenü.
+- ⬜ #271 Als „Nur lesen“ (Freigabe-Dialog): „· Nur lesen“ neben dem Projektnamen; kompilieren und PDF laden geht; Tippen, Kommentieren, Antworten und „Erledigt“ gibt es nicht; KI nur im Modus „Fragen“.
+- ⬜ #271 Rolle bei offenem Projekt von „Nur lesen“ auf „Kann bearbeiten“ ändern: Hinweis erscheint, Tippen geht ohne Neuladen.
+- ⬜ #271 Review- und Kommentar-Panel schmal ziehen mit langem Dateinamen: Titel vollständig, Dateiname darunter.
+- ⬜ #271 Zwischenablage ohne Berechtigung: Hinweisdialog erscheint.
+- ⬜ #271 Löschen, Mehrfachlöschen, Überschreiben, Wiederherstellen und „Papierkorb leeren“: Esc und Abbrechen ändern nichts.
+- ⬜ #271 Verlauf öffnen: Esc schließt ihn; bei offenem Dialog schließt Esc nur den Dialog.
+- ⬜ #294 Kommentierten Text löschen: „Text wurde gelöscht“; Klick springt zur Stelle oder zeigt den Hinweis.
+- ⬜ #294 `\label{neu}` tippen und sofort `\ref{`: „neu“ wird vorgeschlagen.
+- ⬜ #294 PDF-Suche (Lupe bzw. Strg+F im PDF): Treffer liegen auf den Wörtern, auch bei Zoom; Enter/Umschalt+Enter springt, Esc schließt; in der nativen Ansicht ausgeblendet.
+- ⬜ #294 Dateibaum: Duplizieren, Kopieren/Ausschneiden/Einfügen für Datei und Ordner; Rechtsklick ins Leere fügt in die Wurzel ein.
+- ⬜ #294 Wortzählung ohne vorheriges Kompilieren, im Browser und in der Desktop-App (online und offline).
+- ⬜ #268 Tastatur, Dateibaum: Mit Tab in den Baum (genau ein Halt, sichtbarer Ring, auch hell/dunkel und auf markierter Zeile); Pfeil hoch/runter, rechts/links (Ordner auf/zu, erstes Kind, Elternordner), Pos1/Ende, Enter/Leertaste; nächstes Tab verlässt den Baum.
+- ⬜ #268 Tastatur, Menü: Umschalt+F10 und Kontextmenü-Taste öffnen das Menü an der Zeile (kein zusätzliches Browser-Menü), Pfeiltasten wählen, Esc bringt den Fokus auf die Zeile zurück; auch in der Verlaufsansicht und als „Nur lesen“.
+- ⬜ #268 Tastatur, Fokus: Datei (auch die geöffnete) per Menü umbenennen und löschen, der Fokus bleibt im Baum. Beim Tippen im Editor ändert ein zweiter Nutzer den Baum, der Cursor bleibt im Editor.
+- ⬜ #268 NVDA/Sprachausgabe, Baum: Ansage „Dateibaum“, Name, Ebene, Position, auf-/zugeklappt, ausgewählt (geöffnete Datei); Pfeiltasten kommen im Fokusmodus an.
+- ⬜ #268 NVDA/Sprachausgabe, Knöpfe: Alle Knöpfe der linken Leiste und die Icon-Knöpfe (Dateibaum-Kopf, PDF-Leiste, Schließen) werden mit Namen angesagt.
+- ⬜ #268 Projektliste: „Titel“ und „Zuletzt geändert“ per Tab erreichen, Enter/Leertaste sortiert, NVDA sagt aufsteigend/absteigend an; Aussehen der Spaltenköpfe unverändert.
+- ⬜ #269 390 px, Editor: Nur eine Ansicht sichtbar; „Dateien / Code / PDF“ schalten um; nichts lässt sich seitlich scrollen; Menüleiste bricht um, Untermenüs bleiben im Bild.
+- ⬜ #269 390 px, Wechsel: Datei im Baum, Gliederungseintrag, Suchtreffer, Kommentar und ⌖ in der Fehlerliste führen zu „Code“; „Kompilieren“ (mit und ohne Fehler) bleibt bzw. landet in „PDF“.
+- ⬜ #269 390 px, Panels: In „Dateien“ Suche, Review, Kommentare und KI antippen, jedes füllt die Breite; Schließen führt zu „Code“.
+- ⬜ #269 390 px, SyncTeX: Knopf unten rechts in „Code“ springt ins PDF; Doppeltipp im PDF und Knopf unten rechts springen zurück in den Code.
+- ⬜ #269 390 px, Maße: Nach Code, PDF, Code bleibt die Scrollposition; das PDF passt in die Breite; Cursor und Zeilennummern im Editor sitzen richtig.
+- ⬜ #269 390 px, Dashboard: ☰ klappt die Seitenleiste auf und zu, Wahl eines Eintrags klappt zu; ⋮ zeigt alle Zeilenaktionen; „Labels“ öffnet das Label-Menü an der Zeile; bei geteilten Projekten nur „Öffnen“ und „Labels“.
+- ⬜ #269 390 px, Dialoge: Einstellungen, Freigabe, Profil, Hilfe, Dateien hinzufügen, Server-Verwaltung und Verlauf ragen nicht heraus; Tippen in ein Eingabefeld zoomt auf dem iPhone nicht.
+- ⬜ #269 768 px: dieselben Punkte für Editor, Dashboard (alle Spalten sichtbar) und Dialoge.
+- ⬜ #269 Ab 800 px: Spalten vor dem Verkleinern verschieben, unter 800 px gehen, wieder verbreitern: Aufteilung wie vorher; kein Umschalter, kein ☰, Zeilenaktionen als Einzelknöpfe.
+- ⬜ Desktop-App, Sprache: Einstellung auf „English“ stellen, dann Fenster schließen bzw. lokalen MCP-Server hinzufügen: die Systemdialoge erscheinen auf Englisch, nach dem Zurückstellen auf Deutsch.
+- ⬜ Handy (unter 800 px): KI-Panel öffnen, auf „PDF“ wechseln, im Fehlerlog „Mit KI erklären“ → die Ansicht wechselt zum KI-Panel. Kommentar-Panel öffnen, auf „Code“ wechseln, kommentierte Stelle antippen → Kommentar wird sichtbar. In „PDF“ Menü Bearbeiten → Suchen → Editor mit Suchleiste erscheint.
+- ⬜ Sprache Englisch: KI-Panel (Modus, Hinweis, Kontextzeile, Antwort der KI auf Englisch), Einstellungen → KI und → MCP ohne deutsche Reste und ohne umbrechende Knöpfe.
+- ⬜ Sprache Englisch: Kommentar anlegen/beantworten/erledigen, Review-Panel mit nachverfolgter Änderung, Verlauf samt Papierkorb, Suche mit einem und mehreren Treffern.
+- ⬜ Sprache Deutsch: Gliederung, Suche und Review wie vorher; neu sind nur „Annehmen“/„Ablehnen“ statt „Accept“/„Reject“ und „Datei“/„Dateien“ in der Trefferzeile.
+- ⬜ Sprache Englisch: Anmeldung, Registrierung, Profil und Server-Verwaltung (alle Tabs), Einstellungen (alle Tabs), Freigeben-Dialog, Hilfe (alle Reiter), „Wörter zählen“ und Offline-Balken: keine deutschen Reste, kein Umbruch in Knöpfen und Feldern.
+- ⬜ Einstellungen → Darstellung → „Sprache / Language“ umstellen: Seite lädt neu, Auswahl bleibt nach Neustart des Browsers erhalten; ohne Auswahl gilt die Browsersprache (Deutsch → Deutsch, sonst Englisch).
+- ⬜ Englisch: Startseite, Dateibaum samt Kontextmenü, Menüs mit Untermenüs, Toolbar, Tastenkürzel, Suchleiste (Strg+F), „New file“/„Upload“ und eine Fehlerkarte nach fehlerhaftem Kompilieren: keine deutschen Reste, nichts abgeschnitten.
+- ⬜ Deutsch: vorher englische Beschriftungen in Menüs, Toolbar, Einstellungen, Suchleiste (Strg+F) und Dateibaum sind deutsch und passen ins Layout; eigene Tastenkürzel sind noch da.
+- ⬜ Englisch, Server stoppen: nur der Offline-Balken, keine Fehlerdialoge; eine nie geöffnete Datei meldet sich trotzdem.

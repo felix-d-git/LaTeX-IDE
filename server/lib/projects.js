@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { isIgnored, sameEntry } = require('./fsTree');
@@ -7,6 +8,8 @@ const { extractZip } = require('./unzip');
 
 const TRASH_DIRNAME = '.trash';
 const ARCHIVE_DIRNAME = '.archive';
+const COPY_PREFIX = '.copy-'; // Kopie im Entstehen, noch kein Projekt
+const STALE_COPY = /^\.copy-[0-9a-f]{16}$/; // exactly what copyProject creates
 const INVALID_NAME_RE = /[\\/:*?"<>|]/;
 
 function getLastModified(dir) {
@@ -41,7 +44,7 @@ function listEntries(dir, exclude = []) {
   if (!fs.existsSync(dir)) return [];
   return fs
     .readdirSync(dir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && !exclude.includes(d.name))
+    .filter((d) => d.isDirectory() && !exclude.includes(d.name) && !d.name.startsWith(COPY_PREFIX))
     .map((d) => {
       const root = path.join(dir, d.name);
       return { name: d.name, root, lastModified: getLastModified(root) };
@@ -66,6 +69,8 @@ function listArchived(projectsDir) {
 function assertValidName(name) {
   const trimmed = (name || '').trim();
   if (!trimmed) throw new Error('Projektname darf nicht leer sein.');
+  // Nur neue Namen (#262). Bytes: Dateisysteme erlauben 255 je Ordnername, Rest bleibt für Suffixe.
+  if (trimmed.length > 100 || Buffer.byteLength(trimmed) > 240) throw new Error('Projektname ist zu lang (höchstens 100 Zeichen).');
   if (INVALID_NAME_RE.test(trimmed)) throw new Error('Projektname enthält ungültige Zeichen (\\ / : * ? " < > |).');
   // Punkt-Ordner sind intern (.trash/.archive), 'users' ist der Konten-Ordner des Admins.
   if (trimmed.startsWith('.') || trimmed.toLowerCase() === 'users') throw new Error('Dieser Projektname ist reserviert (kein führender Punkt, nicht "users").');
@@ -84,6 +89,10 @@ function childOf(dir, name) {
   return abs;
 }
 
+// Projektname als Text in \title{…} (#254).
+const TEX_WORDS = { '\\': '\\textbackslash{}', '^': '\\textasciicircum{}', '~': '\\textasciitilde{}' };
+const escapeTex = (s) => s.replace(/[\\{}$&#^_~%]/g, (c) => TEX_WORDS[c] || `\\${c}`);
+
 function createProject(projectsDir, name) {
   const safeName = assertValidName(name);
   const root = path.join(projectsDir, safeName);
@@ -96,7 +105,7 @@ function createProject(projectsDir, name) {
 \\usepackage[T1]{fontenc}
 \\usepackage[ngerman]{babel}
 
-\\title{${safeName}}
+\\title{${escapeTex(safeName)}}
 \\author{}
 \\date{\\today}
 
@@ -126,7 +135,7 @@ function uniqueDest(dir, name) {
 
 // Neues Projekt aus Zip-Bytes; Name = Zip-Name ohne .zip, bei Kollision Suffix _2, _3 ...
 function importZip(projectsDir, zipName, buf, onTotal) {
-  const base = (zipName || '').replace(/\.zip$/i, '').replace(/[\\/:*?"<>|]/g, '_').replace(/^\.+/, '').trim() || 'Import';
+  const base = (zipName || '').replace(/\.zip$/i, '').replace(/[\\/:*?"<>|]/g, '_').replace(/^\.+/, '').slice(0, 100).trim() || 'Import';
   const root = uniqueDest(projectsDir, base);
   fs.mkdirSync(root, { recursive: true });
   try {
@@ -186,28 +195,34 @@ function renameProject(projectsDir, oldName, newName) {
 // Duplicates a project folder ("Copy project" action).
 // Without an explicit newName, auto-suffixes "<name> (Copy)" / "(Copy 2)" / ...
 // (dashboard quick-action); with one (Copy-project modal), uses that name exactly.
-function copyProject(projectsDir, name, newName) {
+// Kopiert in einen eigenen versteckten Ordner und benennt ihn erst fertig um: bei Fehlern wird nur dieser entfernt.
+async function copyProject(projectsDir, name, newName) {
   const src = childOf(projectsDir, name);
   if (!fs.existsSync(src)) throw new Error('Projekt nicht gefunden.');
-  let dest;
-  if (newName) {
-    const safeName = assertValidName(newName);
-    dest = path.join(projectsDir, safeName);
-    if (fs.existsSync(dest)) throw new Error('Ein Projekt mit diesem Namen existiert bereits.');
-  } else {
-    let destName = `${name} (Copy)`;
-    dest = path.join(projectsDir, destName);
-    let i = 1;
-    while (fs.existsSync(dest)) {
-      i += 1;
-      destName = `${name} (Copy ${i})`;
-      dest = path.join(projectsDir, destName);
+  const freeDest = () => {
+    if (newName) {
+      const dest = path.join(projectsDir, assertValidName(newName));
+      if (fs.existsSync(dest)) throw new Error('Ein Projekt mit diesem Namen existiert bereits.');
+      return dest;
     }
-  }
+    let dest = path.join(projectsDir, `${name} (Copy)`);
+    for (let i = 2; fs.existsSync(dest); i++) dest = path.join(projectsDir, `${name} (Copy ${i})`);
+    return dest;
+  };
+  freeDest(); // belegten Namen vor dem Kopieren ablehnen
   // Build-Ausgaben (aller Nutzer), Verlauf, Collab-Zustand und Papierkorb gehören nicht in die Kopie.
   const skip = new Set(['.latex-ide-out', '.latex-ide-history', '.latex-ide-yjs', '.trash']);
-  fs.cpSync(src, dest, { recursive: true, filter: (from) => !(path.dirname(from) === src && skip.has(path.basename(from))) });
-  return dest;
+  const tmp = path.join(projectsDir, COPY_PREFIX + crypto.randomBytes(8).toString('hex'));
+  fs.mkdirSync(tmp);
+  try {
+    await fs.promises.cp(src, tmp, { recursive: true, filter: (from) => !(path.dirname(from) === src && skip.has(path.basename(from))) });
+    const dest = freeDest(); // ohne await bis zum Umbenennen: keine andere Anfrage dazwischen
+    fs.renameSync(tmp, dest);
+    return dest;
+  } catch (e) {
+    await fs.promises.rm(tmp, { recursive: true, force: true });
+    throw e;
+  }
 }
 
 function archiveProject(projectsDir, name) {
@@ -228,7 +243,22 @@ function unarchiveProject(projectsDir, name) {
   return dest;
 }
 
+// Server start: remove what a crash left in the middle of a copy (#259). Real folders only, no links.
+function removeStaleCopies(projectsDir) {
+  let entries;
+  try { entries = fs.readdirSync(projectsDir, { withFileTypes: true }); } catch { return; }
+  for (const e of entries) {
+    if (!e.isDirectory() || !STALE_COPY.test(e.name)) continue;
+    try {
+      fs.rmSync(path.join(projectsDir, e.name), { recursive: true, force: true });
+    } catch (err) {
+      console.error('[copy] Rest nicht löschbar:', e.name, err.message);
+    }
+  }
+}
+
 module.exports = {
+  removeStaleCopies,
   TRASH_DIRNAME,
   ARCHIVE_DIRNAME,
   getLastModified,
@@ -245,4 +275,5 @@ module.exports = {
   restoreProject,
   deleteProjectPermanently,
   renameProject,
+  childOf,
 };

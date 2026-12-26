@@ -27,10 +27,12 @@ const { WebSocketServer } = require('ws');
 const { ZipArchive } = require('archiver');
 
 const { canonRel, buildTree, findByName, pickStartFile, isTextFile, safeResolve, assertUserPath, isIgnored, decodeText, toUtf8Text, NOT_UTF8_MSG } = require('./lib/fsTree');
-const { compile, findMainCandidate, mainPathError, OUT_DIR, BACKEND, pdfNameFor } = require('./lib/compile');
+const { compile, findMainCandidate, mainPathError, OUT_DIR, BACKEND, pdfNameFor, pdfStatus } = require('./lib/compile');
 // tectonic has no openin_any=p: a document could \input other users' projects or auth-data.json.
 if (BACKEND !== 'latexmk') throw new Error('TEX_BACKEND=tectonic ist nur für die Desktop-App erlaubt (liest Dateien außerhalb des Projekts).');
 const { searchProject, collectRefs } = require('./lib/search');
+const pipeZip = require('./lib/pipeZip');
+const { safeErrors } = require('./lib/errors');
 const { startWatcher } = require('./lib/watcher');
 const projects = require('./lib/projects');
 const treeOps = require('./lib/treeOps');
@@ -48,7 +50,7 @@ const mailer = require('./lib/mailer');
 const authMw = require('./lib/authMiddleware');
 const { audit, clip, recent: auditRecent, warning: auditWarning, TRAVERSAL } = require('./lib/audit');
 const collab = require('./lib/collab');
-const { createMcp, textPath } = require('./lib/mcp');
+const { createMcp, textPath, capPerms } = require('./lib/mcp');
 const legal = require('./lib/legal');
 const { rawMime, setUserContentHeaders } = require('./lib/userContent');
 const { securityHeaders, cspReportHandler, REPORT_PATH: CSP_REPORT_PATH } = require('./lib/securityHeaders');
@@ -103,6 +105,7 @@ app.use((req, res, next) => {
 });
 // CSP, X-Frame-Options, nosniff, Referrer-Policy on every answer (#115); CSP_REPORT_ONLY=1 = only report.
 app.use(securityHeaders());
+app.use(safeErrors); // #256: keine Serverpfade in Fehlermeldungen
 // Container-Healthcheck: vor der Session-Middleware, damit die Probe keine Sitzungen anlegt.
 app.get('/healthz', (req, res) => res.type('text/plain').send('ok'));
 const launchKey = require('./lib/launchKey');
@@ -125,6 +128,11 @@ const bigJson = express.json({ limit: '50mb' });
 app.use((req, res, next) => (BIG_JSON_PATHS.has(req.path) ? next() : smallJson(req, res, next)));
 // Express 5 leaves req.body undefined without a body; the routes destructure it.
 app.use((req, res, next) => { req.body ??= {}; next(); });
+// The remembered folder sizes (#259) only survive a series of uploads: anything else may change them.
+app.use((req, res, next) => {
+  if (req.method !== 'GET' && req.path !== '/api/tree/upload') limits.forgetSizes();
+  next();
+});
 app.use(cookieParser());
 app.use(authMw.createSessionMiddleware());
 app.use(authMw.ensureCsrfCookie);
@@ -159,9 +167,12 @@ let yjsReviewerWss = null; // same /yjs, but small maxPayload for reviewers
 function closeUserSockets(userId) {
   for (const s of [wss, yjsWss, yjsReviewerWss]) if (s) s.clients.forEach((c) => c.userId === userId && c.close(1008, 'session changed'));
 }
+// Logout ends this session only; the user's other devices stay connected (#259).
+function closeSessionSockets(sessionId) {
+  for (const s of [wss, yjsWss, yjsReviewerWss]) if (s) s.clients.forEach((c) => c.sessionId === sessionId && c.close(1008, 'session changed'));
+}
 const lastAutocompileAt = new Map(); // root -> timestamp, throttles autocompile-on-save
 const AUTOCOMPILE_THROTTLE_MS = 5000;
-const wordCountByOut = new Map(); // abs output dir -> { words, headers, mathInline, mathDisplay }, refreshed on each successful compile
 
 // userId = who saved; null (collab persist) = everyone who has the project open.
 // Throttled calls are not dropped: the last one is replayed once the window is over.
@@ -327,6 +338,11 @@ function sharedRootsOf(userId) {
 // Label key of an own project: folder name, '.trash/<name>', '.archive/<name>'.
 const labelKeyOf = (projectsDir, root) => path.relative(projectsDir, root).split(path.sep).join('/');
 
+// Before a project folder is moved (also the one that is open right now, #255): nothing typed may be lost.
+function saveOpenDocs(root) {
+  if (!collab.flushRoot(root)) throw new Error('Offene Änderungen konnten nicht gespeichert werden, das Projekt bleibt unverändert.');
+}
+
 // Owner moved a project folder: per-root state, the label and its watcher go along. Users who had
 // it open follow a rename; into trash/archive it's dropped as their active project.
 function projectMoved(req, projectsDir, oldRoot, newRoot) {
@@ -352,7 +368,7 @@ function projectFresh(req, projectsDir, root) {
   state.moveLabelKey(req.user.id, labelKeyOf(projectsDir, root), null);
 }
 
-// 'owner' | 'editor' | 'reviewer' (read + comment only) | null
+// 'owner' | 'editor' | 'reviewer' (read + comment only) | 'viewer' (read + compile only) | null
 function roleOf(user, root) {
   if (!user || !root) return null;
   if (canManageRoot(user, root)) return 'owner';
@@ -373,8 +389,7 @@ function ensureWatcher(root) {
   }
   const onEvent = (msg) => {
     // Edited on disk outside the IDE -> fold into the live doc; clients get it via Yjs.
-    // ponytail: an external edit landing within the 500ms persist window of a live edit
-    // wins over that edit (last writer); fine for occasional external tools.
+    // Unsaved typing is merged with it; on a conflict both versions are kept (collab.foldDisk).
     if (msg.type === 'fileChanged') collab.applyExternalText(root, msg.path, msg.content);
     if (msg.type === 'fileDeleted') collab.onPathMoved(root, msg.path, null);
     broadcast(root, msg);
@@ -456,10 +471,42 @@ function searchAllowed(user) {
 // Resource limits (#158): env = default, admin values from auth-data.json apply immediately.
 limits.setOverrides(auth.getSettings().limits);
 // 413 (quota) / 507 (free space) as error with status; the surrounding catch passes e.status on.
-function checkSpace(req, addBytes) {
-  const dir = userProjectsDir(req.user);
-  limits.checkQuota(req.user, dir, addBytes);
-  limits.checkFree(PROJECTS_DIR, addBytes);
+// The one quota + free space check before writing. Growth only: making files smaller or deleting
+// must work over the quota too.
+function checkSpace(user, addBytes) {
+  if (addBytes > 0) limits.checkQuota(user, userProjectsDir(user), addBytes);
+  limits.checkFree(PROJECTS_DIR, Math.max(0, addBytes));
+}
+
+// Space in a project counts for its owner, whoever writes (#253).
+function checkRootSpace(root, addBytes) {
+  const owner = auth.findUserById(ownerIdOf(root));
+  if (owner) checkSpace(owner, addBytes);
+}
+
+// Bytes a write replaces.
+function fileSize(abs) {
+  try {
+    const st = fs.statSync(abs);
+    return st.isFile() ? st.size : 0;
+  } catch {
+    return 0;
+  }
+}
+
+// Live edits are never refused (typed text must not get lost), the windows only get a hint.
+// ponytail: walks the owner's folder at most once a minute; cache sizes if that gets slow.
+const quotaChecked = new Map(); // ownerId -> time of the last check
+function warnQuota(root) {
+  const id = ownerIdOf(root);
+  if (Date.now() - (quotaChecked.get(id) || 0) < 60000) return;
+  quotaChecked.set(id, Date.now());
+  const owner = auth.findUserById(id);
+  try {
+    if (owner) limits.checkQuota(owner, userProjectsDir(owner), 0);
+  } catch (e) {
+    broadcast(root, { type: 'quotaExceeded', message: `${e.message} Änderungen an geöffneten Dateien werden weiterhin gespeichert.` });
+  }
 }
 // Local mode has no mail and only one login-free account: these routes have nothing to do there.
 const notLocal = (req, res, next) => (authMw.LOCAL_MODE ? res.status(404).json({ error: 'Im lokalen Modus nicht verfügbar.' }) : next());
@@ -486,6 +533,12 @@ function sendVerifyMail(req, user) {
     text: `Hallo ${user.username || ''},\n\nbitte bestätige deine E-Mail-Adresse (Link gültig 48 Stunden):\n${req.linkBase}/?verify=${token}\n\nFalls du dich nicht registriert hast, ignoriere diese Mail.`,
   });
 }
+
+// Nur gültig/ungültig, damit die Anmeldeseite bei verbrauchten Links kein Formular zeigt (#294).
+app.post('/api/auth/invite-check', notLocal, limitToken, (req, res) => {
+  if (!auth.getValidInvite(String(req.body.token || ''))) return res.status(400).json({ error: 'Der Einladungslink ist ungültig, abgelaufen oder bereits verwendet.' });
+  res.json({ ok: true });
+});
 
 // Registration stays invite-gated: without a valid admin token nobody gets an account.
 app.post('/api/auth/register', limitRegister, ah(async (req, res) => {
@@ -561,7 +614,9 @@ app.post('/api/auth/login', limitLogin, limitLoginAccount, ah(async (req, res) =
 }));
 
 app.post('/api/auth/logout', (req, res) => {
+  const sessionId = req.sessionID;
   req.session.destroy(() => {
+    closeSessionSockets(sessionId);
     res.clearCookie('latex_ide_sid');
     res.json({ ok: true });
   });
@@ -671,6 +726,7 @@ app.put('/api/admin/mail', authMw.requireAuth, authMw.requireAdmin, (req, res) =
   const { smtp, verifyMode: mode } = req.body || {};
   if (mode !== undefined && !VERIFY_MODES.includes(mode)) return res.status(400).json({ error: 'Ungültiger Bestätigungsmodus.' });
   const prev = auth.getSettings().smtp;
+  let next; // undefined = SMTP unchanged
   if (smtp !== undefined) {
     const host = String((smtp && smtp.host) || '').trim();
     const port = Number(smtp && smtp.port) || 587;
@@ -681,7 +737,7 @@ app.put('/api/admin/mail', authMw.requireAuth, authMw.requireAdmin, (req, res) =
       return res.status(400).json({ error: 'Host, Port oder Benutzer geändert: Das SMTP-Passwort muss neu eingegeben werden.' });
     }
     // Empty host = back to .env. Password: undefined keeps the stored one (same target), '' removes it.
-    const next = host ? {
+    next = host ? {
       host,
       port,
       secure: !!smtp.secure,
@@ -689,11 +745,13 @@ app.put('/api/admin/mail', authMw.requireAuth, authMw.requireAdmin, (req, res) =
       pass: smtp.pass === undefined ? (sameTarget && prev.pass) || '' : String(smtp.pass),
       from: String(smtp.from || '').trim(),
     } : null;
-    mailer.setSmtp(next);
-    auth.setSettings({ smtp: next });
   }
-  if (mode === 'mail' && !mailer.isConfigured()) return res.status(400).json({ error: 'Bestätigung per Mail braucht einen funktionierenden SMTP-Zugang.' });
-  if (mode !== undefined) auth.setSettings({ verifyMode: mode });
+  // Check everything first, then save (#259): a 400 must not leave half of the request behind.
+  const configured = next === undefined ? mailer.isConfigured() : !!(next || process.env.SMTP_HOST);
+  if (mode === 'mail' && !configured) return res.status(400).json({ error: 'Bestätigung per Mail braucht einen funktionierenden SMTP-Zugang.' });
+  const patch = { ...(next !== undefined && { smtp: next }), ...(mode !== undefined && { verifyMode: mode }) };
+  if (Object.keys(patch).length) auth.setSettings(patch);
+  if (next !== undefined) mailer.setSmtp(next);
   audit('admin_mail_changed', req, { smtpHost: smtp && clip(smtp.host, 64), smtpUser: smtp && clip(smtp.user, 64), verifyMode: mode });
   res.json(mailState());
 });
@@ -743,9 +801,21 @@ const APP_VERSION = require('../package.json').version;
 // INSTALL_KIND=windows (set by the Windows installer): no cron/server-update.sh, update = run the new Setup.
 const INSTALL_KIND = process.env.INSTALL_KIND || '';
 let releaseCache = { at: 0, version: null, url: null };
+let releaseFailure = { at: 0, error: null };
 
 async function latestRelease() {
   if (Date.now() - releaseCache.at < 6 * 3600e3) return releaseCache;
+  // After a failure (rate limit, no network) don't ask again for 10 minutes (#259).
+  if (Date.now() - releaseFailure.at < 10 * 60e3) throw releaseFailure.error;
+  try {
+    return await fetchRelease();
+  } catch (e) {
+    releaseFailure = { at: Date.now(), error: e };
+    throw e;
+  }
+}
+
+async function fetchRelease() {
   const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'LatexIDE-Server' };
   if (process.env.UPDATE_TOKEN) headers.Authorization = `Bearer ${process.env.UPDATE_TOKEN}`;
   const r = await fetch(`https://api.github.com/repos/${UPDATE_REPO}/releases/latest`, { headers, signal: AbortSignal.timeout(10000) });
@@ -795,7 +865,10 @@ app.post('/api/admin/update', authMw.requireAuth, authMw.requireAdmin, (req, res
 app.get('/api/admin/audit', authMw.requireAuth, authMw.requireAdmin, (req, res) => {
   const limit = Math.max(1, Math.min(1000, parseInt(req.query.limit, 10) || 200));
   const event = typeof req.query.event === 'string' && req.query.event ? req.query.event : undefined;
-  res.json({ entries: auditRecent({ limit, event }), warning: auditWarning() });
+  // Namen statt Kennungen in der Anzeige (#271); gespeichert bleibt die Kennung.
+  const userName = (id) => auth.findUserById(id)?.username || `gelöschtes Konto (${String(id).slice(0, 8)})`;
+  const entries = auditRecent({ limit, event }).map((e) => (e.user ? { ...e, userName: userName(e.user) } : e));
+  res.json({ entries, warning: auditWarning() });
 });
 
 // --- MCP endpoint for external AI tools (own Bearer tokens, see lib/mcp.js) ---
@@ -812,7 +885,7 @@ const mcpTokenFirst = (req, res, next) => {
   audit('mcp_auth_fail', req);
   res.status(401).set('WWW-Authenticate', 'Bearer').json({ error: 'Ungültiger oder widerrufener Token.' });
 };
-const mcp = createMcp({ searchAllowed, PROJECTS_DIR, version: APP_VERSION, state, mcpProjects, projectIdOf, canAccessRoot, roleOf, runCompile, compileAllowed, broadcast, pathMoved, mustChangePassword: authMw.mustChangePassword });
+const mcp = createMcp({ searchAllowed, PROJECTS_DIR, version: APP_VERSION, state, mcpProjects, projectIdOf, canAccessRoot, roleOf, runCompile, compileAllowed, broadcast, pathMoved, mustChangePassword: authMw.mustChangePassword, checkSpace: checkRootSpace });
 app.post('/mcp', limitMcp, mcpTokenFirst, bigJson, ah(mcp));
 app.get('/mcp', (req, res) => res.status(405).set('Allow', 'POST').json({ error: 'Nur POST.' }));
 
@@ -820,8 +893,11 @@ app.get('/mcp', (req, res) => res.status(405).set('Allow', 'POST').json({ error:
 app.use('/api', authMw.requireAuth);
 // #176: `..` segments (or an absolute `file`) in query/body fields: log only, the routes still refuse them themselves.
 app.use('/api', (req, res, next) => {
+  const projectRoute = req.path.startsWith('/projects/');
   for (const src of [req.query, req.body]) {
     for (const [k, v] of Object.entries(src || {})) {
+      // A project name of just `..` is a typo (400 from the route), not an attack (#262).
+      if (projectRoute && v === '..' && ['name', 'newName', 'oldName'].includes(k)) continue;
       if (typeof v === 'string' && (TRAVERSAL.test(v) || (k === 'file' && path.isAbsolute(v)))) audit('path_traversal_attempt', req, { param: clip(k, 32), value: clip(v) });
     }
   }
@@ -835,15 +911,17 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
-// Reviewers may read, compile and comment, but not change the project.
+// Reviewers may read, compile and comment, viewers read and compile; neither changes the project.
 const REVIEWER_BLOCKED = /^\/api\/(collab\/raw|file|tree|main-file|settings|replace|import|history\/label|compile\/clear-cache)(\/|$)/i;
+const COMMENT_ROUTES = /^\/api\/comments(\/|$)/i;
+const noWriteText = (user, root) => (roleOf(user, root) === 'reviewer' ? 'Du hast in diesem Projekt nur Kommentarrechte.' : 'Du darfst dieses Projekt nur lesen.');
 app.use((req, res, next) => {
-  if (req.method === 'GET' || !REVIEWER_BLOCKED.test(req.path)) return next();
+  const comment = COMMENT_ROUTES.test(req.path);
+  // Without req.user no /api route was matched (e.g. /API/…): ends as 404.
+  if (!req.user || req.method === 'GET' || req.method === 'HEAD' || !(comment || REVIEWER_BLOCKED.test(req.path))) return next();
   const { root } = windowRoot(req); // errors are answered by the route itself
-  if (root && roleOf(req.user, root) === 'reviewer') {
-    return res.status(403).json({ error: 'Du hast in diesem Projekt nur Kommentarrechte.' });
-  }
-  next();
+  if (!root || canWriteRoot(req.user, root) || (comment && roleOf(req.user, root) === 'reviewer')) return next();
+  res.status(403).json({ error: noWriteText(req.user, root) });
 });
 
 // --- Built-in AI chat: the model runs in the browser (user's own key), tools run here with the
@@ -853,9 +931,10 @@ const AI_CONFIRM = new Set(['create', 'delete', 'move', 'compile']); // only aft
 const limitAi = authMw.rateLimit('ai', 300, 60 * 1000, (req) => req.user.id);
 function aiPerms(req, root) {
   const role = roleOf(req.user, root);
-  const mode = role === 'reviewer' && req.body.mode === 'agent' ? 'suggest' : AI_MODES[req.body.mode] ? req.body.mode : 'ask';
+  const wanted = AI_MODES[req.body.mode] ? req.body.mode : 'ask';
+  const mode = role === 'viewer' ? 'ask' : role === 'reviewer' && wanted === 'agent' ? 'suggest' : wanted;
   const perms = AI_MODES[mode].concat(mode === 'agent' && req.body.allowCompile === true ? ['compile'] : []);
-  return { mode, perms: role === 'reviewer' ? perms.filter((p) => p === 'read' || p === 'comment') : perms };
+  return { mode, perms: capPerms(role, perms) };
 }
 app.post('/api/ai/tools', limitAi, (req, res) => {
   const root = requireRoot(req, res);
@@ -882,7 +961,7 @@ app.post('/api/ai/tool', limitAi, bigJson, ah(async (req, res) => {
 app.post('/api/ai/snapshot', limitAi, (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
-  if (roleOf(req.user, root) === 'reviewer') return res.status(403).json({ error: 'Du hast in diesem Projekt nur Kommentarrechte.' });
+  if (!canWriteRoot(req.user, root)) return res.status(403).json({ error: noWriteText(req.user, root) });
   collab.flushRoot(root);
   const entry = safeSnapshot(root, { trigger: 'ai', label: `vor KI: ${String(req.body.label || '').slice(0, 60)}` });
   res.json({ ok: !!entry, id: entry && entry.id });
@@ -1030,7 +1109,7 @@ function mcpScope(req, existing) {
   if (!browser && !(authMw.LOCAL_MODE && !req.headers.authorization)) throw Object.assign(new Error('Nur aus einer Browser-Anmeldung heraus möglich.'), { status: 403 });
   const ids = new Set([...mcpProjects(req.user).map((p) => p.id), ...Object.keys((existing && existing.projects) || {})]);
   const sel = req.body.projects && typeof req.body.projects === 'object' ? req.body.projects : null;
-  if (sel) for (const id of Object.keys(sel)) if (!ids.has(id)) throw Object.assign(new Error('Kein Zugriff auf Projekt ' + id), { status: 403 });
+  if (sel) for (const id of Object.keys(sel)) if (!ids.has(id)) throw Object.assign(new Error(`Kein Zugriff auf Projekt ${id}`), { status: 403 });
   return { perms: req.body.perms, projects: sel };
 }
 // Neuer Token: Standard = ausgewählte Projekte; "alle Projekte" (projects null) nur mit ausdrücklichem allProjects: true.
@@ -1043,7 +1122,7 @@ app.post('/api/auth/mcp-token', (req, res) => {
   try {
     const token = auth.createMcpToken(req.user.id, { name: req.body.name, ...newMcpScope(req) });
     audit('mcp_token_created', req, { name: clip(req.body.name, 64) });
-    res.json({ token });
+    res.json({ token, id: auth.listMcpTokens(req.user.id).at(-1).id });
   } catch (e) {
     res.status(e.status || 400).json({ error: e.message });
   }
@@ -1101,7 +1180,7 @@ function shareInfo(root, user, hideId) {
   };
 }
 
-const SHARE_ROLES = ['editor', 'reviewer'];
+const { SHARE_ROLES } = state;
 
 function requireManagedRoot(req, res) {
   const root = requireRoot(req, res);
@@ -1132,6 +1211,7 @@ app.post('/api/share', limitShare, (req, res) => {
   const ids = state.getShares(key);
   if (!ids.includes(target.id)) state.setShares(key, [...ids, target.id]);
   state.setRole(key, target.id, role);
+  broadcast(key, { type: 'roleChanged', role }, target.id);
   audit('share_added', req, { pid: projectIdOf(root), target: target.id, role });
   res.json(shareInfo(root, req.user, target.id));
 });
@@ -1144,6 +1224,7 @@ app.post('/api/share/role', (req, res) => {
     return res.status(400).json({ error: 'Ungültige Rolle oder kein Mitglied.' });
   }
   state.setRole(key, req.body.userId, req.body.role);
+  broadcast(key, { type: 'roleChanged', role: req.body.role }, req.body.userId);
   audit('share_role', req, { pid: projectIdOf(root), target: req.body.userId, role: req.body.role });
   res.json(shareInfo(root, req.user));
 });
@@ -1295,7 +1376,8 @@ app.put('/api/collab/raw', express.raw({ type: () => true, limit: '200mb' }), (r
     const abs = assertUserPath(root, rel);
     if (!checkSyncBase(req, root, abs)) return res.status(409).json({ error: 'Die Datei wurde inzwischen geändert.', conflict: true });
     const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-    checkSpace(req, buf.length);
+    checkRootSpace(root, buf.length - fileSize(abs));
+    collab.flushRoot(root); // a deliberate overwrite replaces the saved state, it is not merged
     if (isTextFile(rel)) state.markSelfWrite(abs, buf);
     fs.mkdirSync(path.dirname(abs), { recursive: true });
     fs.writeFileSync(abs, buf);
@@ -1359,9 +1441,10 @@ app.post('/api/import/project-file', (req, res) => {
     collab.flushRoot(src);
     const data = fs.readFileSync(safeResolve(src, req.body.path));
     const name = req.body.name || path.posix.basename(req.body.path);
+    checkRootSpace(root, data.length);
     res.json({ path: treeOps.uploadFile(root, req.body.dir, name, data.toString('base64')) });
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    res.status(e.status || 400).json({ error: e.message });
   }
 });
 
@@ -1386,9 +1469,10 @@ app.post('/api/import/url', limitImport, ah(async (req, res) => {
   try {
     const { data, finalUrl, headers } = await fetchUrl(req.body.url);
     const name = String(req.body.name || '').trim() || nameFromUrl(finalUrl, headers);
+    checkRootSpace(root, data.length);
     res.json({ path: treeOps.uploadFile(root, req.body.dir, name, data.toString('base64')) });
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    res.status(e.status || 400).json({ error: e.message });
   }
 }));
 
@@ -1404,13 +1488,15 @@ function appendOrUpload(root, dir, name, text, replace = false) {
     const relPath = path.relative(root, abs).split(path.sep).join('/');
     const old = replace ? '' : decodeText(fs.readFileSync(abs));
     if (old === null) throw new Error(NOT_UTF8_MSG);
-    safeSnapshot(root, { trigger: 'import', label: `Vor Literatur-Import: ${relPath}` });
     const content = replace ? text : old.replace(/\s*$/, '\n\n') + text;
+    checkRootSpace(root, Buffer.byteLength(content) - fileSize(abs));
+    safeSnapshot(root, { trigger: 'import', label: `Vor Literatur-Import: ${relPath}` });
     state.markSelfWrite(abs, content);
     fs.writeFileSync(abs, content, 'utf8');
     collab.applyExternalText(root, relPath, content);
     return relPath;
   }
+  checkRootSpace(root, Buffer.byteLength(text));
   return treeOps.uploadFile(root, dir, name, Buffer.from(text).toString('base64'));
 }
 
@@ -1425,7 +1511,7 @@ app.post('/api/import/doi', limitImport, ah(async (req, res) => {
     if (!bib.startsWith('@')) throw new Error('doi.org lieferte kein BibTeX.');
     res.json({ path: appendOrUpload(root, req.body.dir, req.body.name || 'references.bib', bib + '\n') });
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    res.status(e.status || 400).json({ error: e.message });
   }
 }));
 
@@ -1490,7 +1576,7 @@ app.post('/api/import/zotero', limitImport, ah(async (req, res) => {
     }
     res.json({ path: appendOrUpload(root, dir, name, parts.filter(Boolean).join('\n\n') + '\n', true) });
   } catch (e) {
-    res.status(400).json({ error: 'Zotero: ' + e.message });
+    res.status(e.status || 400).json({ error: `Zotero: ${e.message}` });
   }
 }));
 
@@ -1522,6 +1608,8 @@ app.post('/api/languagetool', bigJson, ah(async (req, res) => {
 // Lists never carry absolute server paths: clients address projects by projectId.
 const idOrNull = (root) => (root ? projectIdOf(root) : null);
 const publicEntry = ({ root, ...p }) => ({ ...p, id: projectIdOf(root) });
+// #256: den absoluten Pfad erfährt nur der lokale Modus, Clients adressieren per projectId.
+const projectRef = (root) => ({ projectId: projectIdOf(root), ...(authMw.LOCAL_MODE && { root }) });
 
 app.get('/api/projects/list', (req, res) => {
   const projectsDir = userProjectsDir(req.user);
@@ -1578,10 +1666,10 @@ app.post('/api/projects/open', (req, res) => {
 app.post('/api/projects/create', (req, res) => {
   try {
     const projectsDir = userProjectsDir(req.user);
-    checkSpace(req, 1024); // main.tex template
+    checkSpace(req.user, 1024); // main.tex template
     const root = projects.createProject(projectsDir, req.body.name || '');
     projectFresh(req, projectsDir, root);
-    res.json({ root, projectId: projectIdOf(root) });
+    res.json(projectRef(root));
   } catch (e) {
     res.status(e.status || 400).json({ error: e.message });
   }
@@ -1591,44 +1679,45 @@ app.post('/api/projects/rename', (req, res) => {
   const { oldName, newName } = req.body;
   const projectsDir = userProjectsDir(req.user);
   const root = path.resolve(path.join(projectsDir, oldName || ''));
-  if (state.getActiveRoot(req.user.id) === root) {
-    return res.status(400).json({ error: 'Bitte zuerst ein anderes Projekt öffnen, bevor dieses umbenannt wird.' });
-  }
   try {
     // Save first, send editors away only once the (synchronous) move worked.
-    collab.flushRoot(root);
+    saveOpenDocs(root);
     const newRoot = projects.renameProject(projectsDir, oldName, newName);
     collab.closeRoot(root);
     projectMoved(req, projectsDir, root, path.resolve(newRoot));
-    res.json({ root: newRoot });
+    res.json(projectRef(newRoot));
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
 });
 
-app.post('/api/projects/copy', (req, res) => {
+// Pro Nutzerordner nacheinander: sonst bestehen parallele Kopien alle dieselbe Kontingentprüfung.
+const copyQueue = new Map(); // projectsDir -> Ende der letzten Kopie
+app.post('/api/projects/copy', ah(async (req, res) => {
   try {
     const projectsDir = userProjectsDir(req.user);
-    collab.flushRoot(path.resolve(path.join(projectsDir, req.body.name || ''))); // live edits into the copy
-    checkSpace(req, limits.dirSize(path.join(projectsDir, String(req.body.name || '')))); // upper bound (copy skips history)
-    const root = projects.copyProject(projectsDir, req.body.name, req.body.newName);
-    projectFresh(req, projectsDir, root);
-    state.copyRoot(path.join(projectsDir, req.body.name), root);
-    res.json({ root, projectId: projectIdOf(root) });
+    const run = (copyQueue.get(projectsDir) || Promise.resolve()).then(async () => {
+      const src = projects.childOf(projectsDir, req.body.name); // validated before anything walks the path (#283)
+      collab.flushRoot(src); // live edits into the copy
+      checkSpace(req.user, limits.dirSize(src)); // upper bound (copy skips history)
+      const root = await projects.copyProject(projectsDir, req.body.name, req.body.newName);
+      projectFresh(req, projectsDir, root);
+      state.copyRoot(path.join(projectsDir, req.body.name), root);
+      return root;
+    });
+    copyQueue.set(projectsDir, run.catch(() => {}));
+    res.json(projectRef(await run));
   } catch (e) {
     res.status(e.status || 400).json({ error: e.message });
   }
-});
+}));
 
 app.post('/api/projects/archive', (req, res) => {
   const { name } = req.body;
   const projectsDir = userProjectsDir(req.user);
   const root = path.resolve(path.join(projectsDir, name || ''));
-  if (state.getActiveRoot(req.user.id) === root) {
-    return res.status(400).json({ error: 'Bitte zuerst ein anderes Projekt öffnen, bevor dieses archiviert wird.' });
-  }
   try {
-    collab.flushRoot(root);
+    saveOpenDocs(root);
     const dest = projects.archiveProject(projectsDir, name);
     collab.closeRoot(root);
     projectMoved(req, projectsDir, root, path.resolve(dest));
@@ -1643,7 +1732,7 @@ app.post('/api/projects/unarchive', (req, res) => {
     const projectsDir = userProjectsDir(req.user);
     const root = projects.unarchiveProject(projectsDir, req.body.name);
     projectMoved(req, projectsDir, path.resolve(projectsDir, projects.ARCHIVE_DIRNAME, req.body.name), path.resolve(root));
-    res.json({ root });
+    res.json(projectRef(root));
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
@@ -1655,9 +1744,9 @@ app.post('/api/projects/upload-zip', zipBody, (req, res) => {
   if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'Keine Zip-Datei empfangen.' });
   try {
     const projectsDir = userProjectsDir(req.user);
-    const root = projects.importZip(projectsDir, String(req.query.name || ''), req.body, (total) => checkSpace(req, total));
+    const root = projects.importZip(projectsDir, String(req.query.name || ''), req.body, (total) => checkSpace(req.user, total));
     projectFresh(req, projectsDir, root);
-    res.json({ root, projectId: projectIdOf(root) });
+    res.json(projectRef(root));
   } catch (e) {
     res.status(e.status || 400).json({ error: e.message });
   }
@@ -1691,8 +1780,7 @@ app.get('/api/projects/download/zip', (req, res) => {
   res.setHeader('Content-Disposition', 'attachment; filename="projekte.zip"');
   setUserContentHeaders(res, 'application/zip');
   const archive = new ZipArchive({ zlib: { level: 9 } });
-  archive.on('error', (err) => res.status(500).end(err.message));
-  archive.pipe(res);
+  pipeZip(archive, res);
   const used = new Set();
   for (const root of list) {
     collab.flushRoot(root);
@@ -1720,9 +1808,19 @@ function labelFields(body, partial) {
   return out;
 }
 
+// Je Nutzer jeder Name nur einmal, ohne Groß-/Kleinschreibung (Randleerzeichen entfernt labelFields, #271).
+function assertLabelNameFree(userId, name, id) {
+  const key = (n) => String(n).trim().normalize('NFC').toLowerCase();
+  const { labels } = state.getLabels(userId);
+  const own = labels.find((l) => l.id === id);
+  if (own && key(own.name) === key(name)) return; // Bestandsdubletten bleiben änderbar (z. B. Farbe)
+  if (labels.some((l) => l.id !== id && key(l.name) === key(name))) throw new Error(`Ein Label „${name}“ gibt es schon.`);
+}
+
 app.post('/api/labels', (req, res) => {
   try {
     const f = labelFields(req.body, false);
+    assertLabelNameFree(req.user.id, f.name);
     res.json(state.addLabel(req.user.id, f.name, f.color));
   } catch (e) {
     res.status(400).json({ error: e.message });
@@ -1731,7 +1829,9 @@ app.post('/api/labels', (req, res) => {
 
 app.put('/api/labels/:id', (req, res) => {
   try {
-    const l = state.updateLabel(req.user.id, req.params.id, labelFields(req.body, true));
+    const f = labelFields(req.body, true);
+    if (f.name !== undefined) assertLabelNameFree(req.user.id, f.name, req.params.id);
+    const l = state.updateLabel(req.user.id, req.params.id, f);
     if (!l) return res.status(404).json({ error: 'Label nicht gefunden.' });
     res.json(l);
   } catch (e) {
@@ -1765,8 +1865,7 @@ app.get('/api/projects/:name/download/zip', (req, res) => {
   res.attachment(`${req.params.name}.zip`); // RFC 5987 filename*: names outside Latin-1 no longer make setHeader throw
   setUserContentHeaders(res, 'application/zip');
   const archive = new ZipArchive({ zlib: { level: 9 } });
-  archive.on('error', (err) => res.status(500).end(err.message));
-  archive.pipe(res);
+  pipeZip(archive, res);
   archive.directory(root, false, (entry) => {
     const parts = entry.name.split('/');
     return parts.some((p) => isIgnored(p)) ? false : entry;
@@ -1786,7 +1885,8 @@ app.get('/api/projects/:name/download/pdf', (req, res) => {
   if (!main) return res.status(404).json({ error: 'Keine .tex-Hauptdatei gefunden.' });
   const pdfAbs = path.join(root, outRelFor(root, req.user.id), pdfNameFor(main));
   if (!fs.existsSync(pdfAbs)) return res.status(404).json({ error: 'Noch kein PDF für dieses Projekt kompiliert.' });
-  res.attachment(`${req.params.name}.pdf`);
+  collab.flushRoot(root);
+  res.attachment(`${req.params.name}${pdfStatus(root, pdfAbs, main).stale ? '-veraltet' : ''}.pdf`);
   setUserContentHeaders(res, 'application/pdf');
   streamFile(res, pdfAbs);
 });
@@ -1805,11 +1905,8 @@ app.post('/api/projects/trash', (req, res) => {
     }
   }
   const root = path.resolve(path.join(projectsDir, name || ''));
-  if (state.getActiveRoot(req.user.id) === root) {
-    return res.status(400).json({ error: 'Bitte zuerst ein anderes Projekt öffnen, bevor dieses in den Papierkorb verschoben wird.' });
-  }
   try {
-    collab.flushRoot(root);
+    saveOpenDocs(root);
     const dest = projects.trashProject(projectsDir, name);
     collab.closeRoot(root);
     projectMoved(req, projectsDir, root, path.resolve(dest));
@@ -1824,7 +1921,7 @@ app.post('/api/projects/restore', (req, res) => {
     const projectsDir = userProjectsDir(req.user);
     const root = projects.restoreProject(projectsDir, req.body.name);
     projectMoved(req, projectsDir, path.resolve(projectsDir, projects.TRASH_DIRNAME, req.body.name), path.resolve(root));
-    res.json({ root });
+    res.json(projectRef(root));
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
@@ -1849,20 +1946,25 @@ app.get('/api/tree', (req, res) => {
   res.json({ tree: buildTree(root), mainFile: mainFileOf(root), projectId: projectIdOf(root) });
 });
 
-app.get('/api/file', (req, res) => {
+// Larger files would block memory/event loop as JSON; download and /api/raw stream them.
+const MAX_FILE_JSON = 20 * 1024 * 1024;
+
+app.get('/api/file', async (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
   try {
     const abs = safeResolve(root, req.query.path);
     collab.flushRoot(root);
+    if ((await fs.promises.stat(abs)).size > MAX_FILE_JSON) {
+      return res.status(413).json({ error: 'Die Datei ist zu groß zum Anzeigen (max. 20 MB). Bitte herunterladen.' });
+    }
+    const buf = await fs.promises.readFile(abs);
     if (isTextFile(req.query.path)) {
-      const buf = fs.readFileSync(abs);
       const text = decodeText(buf);
       if (text !== null) return res.json({ path: req.query.path, content: text, binary: false });
       // Read-only view of a Latin-1 file; editing needs "Nach UTF-8 umwandeln".
       res.json({ path: req.query.path, content: new TextDecoder('windows-1252').decode(buf), binary: false, notUtf8: true });
     } else {
-      const buf = fs.readFileSync(abs);
       res.json({ path: req.query.path, content: buf.toString('base64'), binary: true });
     }
   } catch (e) {
@@ -1922,8 +2024,22 @@ app.post('/api/tree/move', (req, res) => {
     }
     res.json({ ok: true, path: relPath });
   } catch (e) {
-    if (e.conflict) return res.status(409).json({ conflict: true, error: e.message });
+    if (e.conflict) return res.status(409).json({ conflict: true, isDir: e.isDir, error: e.message });
     res.status(400).json({ error: e.message });
+  }
+});
+
+// Duplizieren / Kopieren+Einfügen im Dateibaum (#294). Reviewer: über REVIEWER_BLOCKED gesperrt.
+app.post('/api/tree/copy', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  try {
+    saveOpenDocs(root); // die Kopie bekommt den Live-Stand
+    const relPath = treeOps.copyPath(root, req.body.path, req.body.targetDir, (bytes) => checkRootSpace(root, bytes));
+    res.json({ ok: true, path: relPath });
+  } catch (e) {
+    // fs-Fehler nennen Serverpfade
+    res.status(e.status || 400).json({ error: e.code ? 'Kopieren fehlgeschlagen.' : e.message });
   }
 });
 
@@ -1946,8 +2062,13 @@ app.post('/api/tree/upload', bigJson, (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
   try {
-    checkSpace(req, Math.floor(String(req.body.content || '').length * 0.75));
+    if (req.body.overwrite) limits.forgetSizes(); // measure fresh; also covers the history snapshot below
+    // Überschreiben zählt nur den Zuwachs.
+    const replaced = req.body.overwrite ? fileSize(safeResolve(root, path.join(String(req.body.dir || ''), String(req.body.name || '')))) : 0;
+    checkRootSpace(root, Math.floor(String(req.body.content || '').length * 0.75) - replaced);
+    if (req.body.overwrite) collab.flushRoot(root);
     const relPath = treeOps.uploadFile(root, req.body.dir, req.body.name, req.body.content, !!req.body.overwrite);
+    if (req.body.overwrite) limits.forgetSizes();
     // Überschriebene Textdatei: offene Editoren live auf den neuen Inhalt setzen
     if (req.body.overwrite && isTextFile(relPath)) {
       collab.applyExternalText(root, relPath, decodeText(Buffer.from(req.body.content, 'base64')));
@@ -2054,6 +2175,7 @@ async function doCompile(root, main, outRel, to, meta, auto) {
   collab.flushRoot(root);
   const t0 = Date.now();
   const result = await compile(root, main, state.getProjectSettings(root), outRel);
+  limits.forgetSizes(); // the output grew the folder
   result.durationMs = Date.now() - t0;
   try {
     if (result.pdfPath) state.addCompileTime(root, { ms: result.durationMs, at: new Date().toISOString(), ...meta });
@@ -2064,13 +2186,6 @@ async function doCompile(root, main, outRel, to, meta, auto) {
   broadcast(root, { type: 'compileStatus', status, log: result.log, errors: result.errors || [], warnings: result.warnings || [] }, to);
   if (result.pdfPath) broadcast(root, { type: 'pdfChanged', path: result.pdfPath }, to);
   safeSnapshot(root, { trigger: auto ? 'autocompile' : 'compile' });
-  if (result.pdfPath) {
-    try {
-      wordCountByOut.set(path.join(root, outRel), wordcount.countWords(root, main));
-    } catch (e) {
-      // best-effort - word count just stays unavailable for this root
-    }
-  }
   return result;
 }
 
@@ -2088,21 +2203,32 @@ app.post('/api/compile', limitCompile, ah(async (req, res) => {
 
 // "Clear cached files" im Log: Ausgabeordner (aux, PDF, synctex …) löschen.
 // Group mode clears the shared folder incl. the per-user ones (just caches).
-app.post('/api/compile/clear-cache', (req, res) => {
+app.post('/api/compile/clear-cache', ah(async (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
-  fs.rmSync(path.join(root, outRelFor(root, req.user.id)), { recursive: true, force: true });
+  const dir = path.join(root, outRelFor(root, req.user.id));
+  // Same queue as the runs (#259): never delete under a running latexmk. A run requested
+  // from now on starts after the clearing, it doesn't join one that is queued before it.
+  queuedCompile.delete(dir);
+  const cleared = compileChain.then(() => fs.rmSync(dir, { recursive: true, force: true }));
+  compileChain = cleared.catch(() => {});
+  await cleared;
   res.json({ ok: true });
-});
+}));
 
 // --- Settings ---
 
 app.get('/api/wordcount', (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
-  const stats = wordCountByOut.get(path.join(root, outRelFor(root, req.user.id)));
-  if (!stats) return res.status(404).json({ error: 'File not found or not readable.' });
-  res.json(stats);
+  const main = mainFileOf(root);
+  if (!main) return res.status(404).json({ error: 'Keine .tex-Hauptdatei gefunden.' });
+  try {
+    collab.flushRoot(root); // noch nicht gespeicherte Eingaben zählen mit
+    res.json(wordcount.countWords(root, main));
+  } catch {
+    res.status(404).json({ error: 'Datei nicht gefunden oder nicht lesbar.' });
+  }
 });
 
 app.get('/api/settings', (req, res) => {
@@ -2140,6 +2266,14 @@ app.get('/api/pdf', (req, res) => {
   } catch (e) {
     res.status(404).json({ error: e.message });
   }
+});
+
+// #293: vorhandenes PDF und ob Quelldateien neuer sind. Zugriffsprüfung wie GET /api/pdf.
+app.get('/api/pdf/status', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  collab.flushRoot(root); // noch nicht gespeicherte Änderungen zählen mit
+  res.json(pdfStatus(root, activeMainPdfAbs(root, req.user.id), mainFileOf(root)));
 });
 
 // Raw byte stream for previewing arbitrary project files (images, reference
@@ -2190,8 +2324,7 @@ app.get('/api/download/zip', (req, res) => {
   res.attachment(`${name}.zip`);
   setUserContentHeaders(res, 'application/zip');
   const archive = new ZipArchive({ zlib: { level: 9 } });
-  archive.on('error', (err) => res.status(500).end(err.message));
-  archive.pipe(res);
+  pipeZip(archive, res);
   archive.directory(root, false, (entry) => {
     const parts = entry.name.split('/');
     return parts.some((p) => isIgnored(p)) ? false : entry;
@@ -2251,7 +2384,7 @@ app.get('/api/comments', (req, res) => {
 
 function canWriteRoot(user, root) {
   const role = roleOf(user, root);
-  return !!role && role !== 'reviewer';
+  return role === 'owner' || role === 'editor';
 }
 
 function authorOf(user) {
@@ -2312,7 +2445,7 @@ app.patch('/api/comments/:id', (req, res) => {
   const text = commentText(req, res);
   if (!text) return;
   const relPath = req.body.path;
-  const r = comments.edit(root, relPath, req.params.id, null, text, (c) => mayChange(req.user, root, c));
+  const r = comments.edit(root, relPath, req.params.id, null, text, (c) => mayChange(req.user, root, c), authorOf(req.user));
   commentResult(res, root, relPath, r);
 });
 
@@ -2331,7 +2464,7 @@ app.patch('/api/comments/:id/replies/:rid', (req, res) => {
   const text = commentText(req, res);
   if (!text) return;
   const relPath = req.body.path;
-  const r = comments.edit(root, relPath, req.params.id, req.params.rid, text, (c) => mayChange(req.user, root, c));
+  const r = comments.edit(root, relPath, req.params.id, req.params.rid, text, (c) => mayChange(req.user, root, c), authorOf(req.user));
   commentResult(res, root, relPath, r);
 });
 
@@ -2342,13 +2475,40 @@ app.delete('/api/comments/:id/replies/:rid', (req, res) => {
   commentResult(res, root, relPath, comments.removeReply(root, relPath, req.params.id, req.params.rid, (c) => mayChange(req.user, root, c)));
 });
 
+// Erledigt / wieder offen: jeder mit Schreib- oder Kommentarrecht (Positivliste, neue Rollen bleiben draussen).
+app.post('/api/comments/:id/resolve', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  if (!['owner', 'editor', 'reviewer'].includes(roleOf(req.user, root))) return res.status(403).json({ error: 'Kein Kommentarrecht.' });
+  const { path: relPath, resolved } = req.body;
+  if (typeof resolved !== 'boolean') return res.status(400).json({ error: 'resolved ist erforderlich.' });
+  const r = comments.setResolved(root, relPath, req.params.id, resolved);
+  if (r === false) return res.status(409).json({ error: 'Vorschläge werden angenommen oder abgelehnt.' });
+  commentResult(res, root, relPath, r);
+});
+
+// Annehmen eines Vorschlags reservieren: nur wer den Zuschlag hat, schreibt ihn in die Datei.
+const claimed = new Map(); // comment id -> gueltig bis
+app.post('/api/comments/:id/claim', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  if (!canWriteRoot(req.user, root)) return res.status(403).json({ error: 'Nur mit Schreibrecht.' });
+  const { id } = req.params;
+  if (req.body.release) claimed.delete(id);
+  else if (claimed.get(id) > Date.now() || comments.authorIdOf(root, req.body.path, id) === undefined) {
+    return res.status(409).json({ error: 'Der Vorschlag wird oder wurde bereits von jemand anderem bearbeitet.' });
+  } else claimed.set(id, Date.now() + 30000);
+  res.json({ ok: true });
+});
+
 app.delete('/api/comments/:id', (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
   const relPath = req.query.path;
   if (!relPath) return res.status(400).json({ error: 'path ist erforderlich.' });
   // Altkommentare ohne Autor bleiben fuer alle loeschbar (wie bisher).
-  const ok = comments.remove(root, relPath, req.params.id, (c) => !c.author || mayChange(req.user, root, c));
+  // Vorschlaege darf jeder mit Schreibrecht annehmen/ablehnen.
+  const ok = comments.remove(root, relPath, req.params.id, (c) => !c.author || mayChange(req.user, root, c) || (c.suggestion && canWriteRoot(req.user, root)));
   if (ok === null) return res.status(403).json({ error: 'Nur eigene Kommentare (oder der Eigentuemer) duerfen geloescht werden.' });
   if (ok) broadcast(root, { type: 'commentsChanged', path: relPath });
   res.json({ ok });
@@ -2395,29 +2555,70 @@ app.post('/api/history/restore', (req, res) => {
   if (!canWriteRoot(req.user, root)) return res.status(403).json({ error: 'Kein Schreibrecht.' });
   const { id, file } = req.body;
   try {
-    if (!id || !file || !isTextFile(file) || isIgnored(file.split('/')[0])) throw new Error('id und Textdatei sind erforderlich.');
-    const abs = safeResolve(root, file);
+    if (!id || typeof file !== 'string' || !isTextFile(file)) throw new Error('id und Textdatei sind erforderlich.');
+    const abs = assertUserPath(root, file);
     const buf = history.readSnapshotBuffer(root, id, file);
     if (buf === null) throw new Error('Datei war in dieser Version nicht vorhanden.');
-    collab.flushRoot(root);
+    if (!treeOps.noLinks(root, abs)) throw new Error('Der Zielpfad ist eine Verknüpfung, es wurde nichts geändert.');
+    checkRootSpace(root, buf.length - fileSize(abs));
+    saveOpenDocs(root);
     history.snapshot(root, { trigger: 'restore' }); // aktuellen Stand sichern
+    // Gelöschte Datei (#266): fehlende Ordner wieder anlegen; steht etwas im Weg, bleibt es stehen.
+    try {
+      fs.mkdirSync(path.dirname(abs), { recursive: true });
+      if (fs.statSync(abs, { throwIfNoEntry: false })?.isDirectory()) throw new Error('Ordner');
+    } catch {
+      return res.status(409).json({ error: `„${file}“ kann nicht wiederhergestellt werden: am Zielpfad liegt inzwischen ein Ordner bzw. eine Datei statt eines Ordners.` });
+    }
     state.markSelfWrite(abs, buf);
     fs.writeFileSync(abs, buf);
     collab.applyExternalText(root, file, decodeText(buf)); // live fuer alle offenen Editoren
     const entry = safeSnapshot(root, { label: `Wiederhergestellt: ${file}`, trigger: 'restore' });
     res.json({ ok: true, entry });
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    res.status(e.status || 400).json({ error: e.message });
+  }
+});
+
+// Projekt-Papierkorb (.trash): ansehen alle Mitglieder, ändern nur mit Schreibrecht.
+app.get('/api/history/trash', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  res.json({ items: treeOps.listTrash(root) });
+});
+
+app.post('/api/history/trash/restore', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  if (!canWriteRoot(req.user, root)) return res.status(403).json({ error: 'Kein Schreibrecht.' });
+  try {
+    collab.flushRoot(root); // ungespeicherte Eingaben zählen als vorhandene Datei
+    res.json({ ok: true, path: treeOps.restoreTrash(root, req.body.id) });
+  } catch (e) {
+    // fs-Fehler tragen Serverpfade, nie weitergeben.
+    res.status(e.conflict ? 409 : 400).json({ error: e.code ? 'Wiederherstellen fehlgeschlagen.' : e.message });
+  }
+});
+
+app.delete('/api/history/trash', (req, res) => {
+  const root = requireRoot(req, res);
+  if (!root) return;
+  if (!canWriteRoot(req.user, root)) return res.status(403).json({ error: 'Kein Schreibrecht.' });
+  try {
+    treeOps.emptyTrash(root);
+    res.json({ ok: true });
+  } catch {
+    res.status(500).json({ error: 'Papierkorb konnte nicht vollständig geleert werden.' });
   }
 });
 
 // --- Search / Replace ---
 
-app.get('/api/refs', (req, res) => {
+app.get('/api/refs', ah(async (req, res) => {
   const root = requireRoot(req, res);
   if (!root) return;
-  res.json(collectRefs(root));
-});
+  res.json(await collectRefs(root));
+}));
 
 app.get('/api/search', limitSearch, async (req, res) => {
   const root = requireRoot(req, res);
@@ -2429,7 +2630,7 @@ app.get('/api/search', limitSearch, async (req, res) => {
       caseSensitive: caseSensitive === 'true',
       wholeWord: wholeWord === 'true',
     });
-    res.json({ results });
+    res.json({ results, more: results.more });
   } catch (e) {
     res.status(400).json({ error: e.message });
   }
@@ -2449,16 +2650,18 @@ app.post('/api/file/convert-utf8', (req, res) => {
     collab.flushRoot(root);
     history.snapshot(root, { label: `Vor UTF-8-Umwandlung: ${file}`, trigger: 'restore' });
     const content = toUtf8Text(buf);
+    checkRootSpace(root, Buffer.byteLength(content) - buf.length);
     state.markSelfWrite(abs, content);
     fs.writeFileSync(abs, content, 'utf8');
     collab.applyExternalText(root, file, content);
     res.json({ ok: true, converted: true });
   } catch (e) {
-    res.status(400).json({ error: e.message });
+    res.status(e.status || 400).json({ error: e.message });
   }
 });
 
 // Last middleware: thrown/rejected route errors answer 500 instead of crashing the server.
+const BODY_ERRORS = { 'entity.too.large': 'Die Anfrage ist zu groß.', 'entity.parse.failed': 'Ungültige Anfrage.' };
 app.use((err, req, res, next) => {
   const ref = crypto.randomBytes(4).toString('hex');
   if (!err.status || err.status >= 500) {
@@ -2467,7 +2670,7 @@ app.use((err, req, res, next) => {
   }
   if (res.headersSent) return next(err);
   // Node errors carry absolute paths: never hand them to the client.
-  res.status(err.status || 500).json({ error: err.status && err.status < 500 ? err.message : `Interner Fehler (Referenz ${ref}).` });
+  res.status(err.status || 500).json({ error: err.status && err.status < 500 ? BODY_ERRORS[err.type] || err.message : `Interner Fehler (Referenz ${ref}).` });
 });
 
 const server = http.createServer(app);
@@ -2475,14 +2678,21 @@ wss = new WebSocketServer({ noServer: true, maxPayload: collab.WS_MAX_PAYLOAD })
 yjsWss = new WebSocketServer({ noServer: true, maxPayload: collab.WS_MAX_PAYLOAD });
 yjsReviewerWss = new WebSocketServer({ noServer: true, maxPayload: collab.REVIEWER_MAX_PAYLOAD });
 
+// Dateien, deren Speichern gerade scheitert (für flushAll).
+// ponytail: wird ein Projekt währenddessen verschoben/gelöscht, bleibt der Eintrag -> eine Warnung zu viel beim Beenden.
+const unsaved = new Set();
 collab.setHooks({
   markSelfWrite: (root, rel, text) => state.markSelfWrite(safeResolve(root, rel), text),
   onPersist: (root) => {
     safeSnapshot(root, { trigger: 'autosave' });
     maybeAutocompile(root, null);
+    warnQuota(root);
   },
   // Disk write failed (retried with backoff) / works again: tell the windows on this project.
-  onSaveState: (root, rel, failed) => broadcast(root, { type: 'saveFailed', path: rel, failed }),
+  onSaveState: (root, rel, failed) => {
+    unsaved[failed ? 'add' : 'delete'](`${path.basename(root)}/${rel}`);
+    broadcast(root, { type: 'saveFailed', path: rel, failed });
+  },
 });
 
 function rejectUpgrade(socket, code, text) {
@@ -2540,15 +2750,18 @@ async function handleUpgrade(req, socket, head) {
   // Re-checked per message: revoked/demoted/deleted users lose access on the open socket too.
   const readOnly = () => {
     const u = auth.findUserById(userId);
-    return u && canAccessRoot(u, root) ? roleOf(u, root) === 'reviewer' : null;
+    return u && canAccessRoot(u, root) ? !canWriteRoot(u, root) : null;
   };
-  // A reviewer may only set/remove anchors of their own comments (deleting: comment already gone is fine).
+  // A reviewer may only set/remove anchors of their own comments (deleting: comment already gone is fine), a viewer none.
   const ownsAnchor = (id, isDelete) => {
+    if (roleOf(auth.findUserById(userId), root) === 'viewer') return false;
     const a = comments.authorIdOf(root, rel, id);
     return a === userId || (isDelete && a === undefined);
   };
   (readOnly() ? yjsReviewerWss : yjsWss).handleUpgrade(req, socket, head, (ws) => {
     ws.userId = userId;
+    ws.userName = auth.toPublicUser(user).username;
+    ws.sessionId = req.wsSessionId;
     ws.root = path.resolve(root);
     collab.handleConnection(ws, root, rel, url.searchParams.get('epoch'), readOnly, ownsAnchor);
   });
@@ -2565,6 +2778,7 @@ wss.on('connection', (ws, req) => {
     .then((userId) => {
       if (!userId) return ws.close();
       ws.userId = userId;
+      ws.sessionId = req.wsSessionId;
     });
   ws.on('message', async (data) => {
     await ready;
@@ -2646,6 +2860,28 @@ async function checkInitialPassword() {
   initialPasswordHint(pending);
 }
 
+// ADMIN_PASSWORD only counts at the very first start: once the admin account is saved, the clear text
+// has no business staying in .env (#181/#259, Docker passes it as environment and has no .env file here).
+function removeEnvAdminPassword() {
+  if (!auth.users.some((u) => u.isAdmin)) return;
+  const file = path.join(__dirname, '..', '.env');
+  try {
+    if (!fs.existsSync(file)) return;
+    const real = fs.realpathSync(file);
+    const old = fs.readFileSync(real, 'utf8');
+    const next = old.replace(/^([ \t]*(?:export[ \t]+)?ADMIN_PASSWORD[ \t]*=)[^\r\n]*/gm, '$1');
+    delete process.env.ADMIN_PASSWORD;
+    if (next === old) return;
+    // tmp + rename: a crash mid-write must not truncate the .env (SESSION_SECRET etc.).
+    const tmp = real + '.tmp';
+    fs.writeFileSync(tmp, next, { mode: fs.statSync(real).mode & 0o777 });
+    fs.renameSync(tmp, real);
+    console.log('[auth] ADMIN_PASSWORD wurde aus der .env entfernt (nur beim ersten Start nötig).');
+  } catch (e) {
+    console.warn('[auth] ADMIN_PASSWORD konnte nicht aus der .env entfernt werden, bitte von Hand leeren:', e.message);
+  }
+}
+
 // Creates the admin account on first boot (no users.json yet) from
 // ADMIN_EMAIL/ADMIN_PASSWORD, and migrates the old single-user
 // activeRoot/recentRoots from workspace.json onto that admin so they keep
@@ -2688,12 +2924,13 @@ function restoreWatchers() {
 
 // Sync-Papierkorb (.trash im Projekt) aller Projekte unter PROJECTS_DIR nach 30 Tagen leeren.
 // Fremde, per Pfad geöffnete Ordner bleiben unberührt; geparkte Projekte laufen erst nach dem Zurückholen ab.
-function purgeAllTrash() {
+function purgeAllTrash({ atStart = false } = {}) {
   const subdirs = (d) => (fs.existsSync(d) ? fs.readdirSync(d, { withFileTypes: true }) : [])
     .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
     .map((e) => path.join(d, e.name));
   const usersDir = path.join(PROJECTS_DIR, 'users');
   for (const base of [PROJECTS_DIR, ...subdirs(usersDir)]) {
+    if (atStart) projects.removeStaleCopies(base); // only before listen(): later a copy may be under way
     for (const root of subdirs(base)) {
       if (root === usersDir) continue;
       try {
@@ -2704,6 +2941,14 @@ function purgeAllTrash() {
     }
   }
 }
+
+// Electron-Shell vor dem Beenden (#279): offene Änderungen schreiben; liefert die Dateien, bei denen das scheitert.
+async function flushAll() {
+  collab.flushAll();
+  if (!unsaved.size) await vault.flush(); // flush beendet den Vault-Watcher: nur, wenn die App wirklich endet
+  return [...unsaved];
+}
+module.exports = { flushAll };
 
 // docker stop / Ctrl+C: get pending live edits onto disk first.
 function shutdown() {
@@ -2735,13 +2980,15 @@ const LOCAL_IDLE_MS = Number(process.env.LOCAL_IDLE_MS) || 30000;
 
 bootstrapAdmin()
   .then(() => {
+    removeEnvAdminPassword();
     restoreWatchers();
-    purgeAllTrash();
-    setInterval(purgeAllTrash, 86400000).unref();
+    purgeAllTrash({ atStart: true });
+    setInterval(() => purgeAllTrash(), 86400000).unref();
     if (authMw.LOCAL_MODE) {
       // Zweiter Start, während schon einer läuft: nur den Browser öffnen.
       server.on('error', (e) => {
         if (e.code !== 'EADDRINUSE') throw e;
+        if (process.env.LIDE_ELECTRON) return process.emit('lide-listen-error', e); // main.js zeigt den Dialog (#278)
         launchKey.openRunning(path.dirname(PROJECTS_DIR), PORT);
         process.exit(0);
       });

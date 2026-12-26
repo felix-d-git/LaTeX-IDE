@@ -7,24 +7,30 @@ import {
   comboFromEvent,
   requiresModifier,
 } from './keybindings.js';
+import { askConfirm, showMessage } from './dialogs.js';
+import { t } from './i18n.js';
+
+const KEY_LABELS = { ctrl: t('Strg'), shift: t('Umschalt'), space: t('Leertaste'), pageup: t('Bild auf'), pagedown: t('Bild ab') };
 
 function comboLabel(combo) {
   return combo
     .split('+')
-    .map((p) => (p.length === 1 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1)))
+    .map((p) => KEY_LABELS[p] || (p.length === 1 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1)))
     .join(' + ');
 }
+
+const confirmClash = (combo, label) => askConfirm({ title: t('Tastenkürzel belegt'), text: t`„${combo}“ ist schon „${label}“ zugeordnet. Dort entfernen und hier verwenden?`, okText: t('Übernehmen') });
 
 // Feste CodeMirror-Kürzel (nicht über die Hotkey-Einstellungen änderbar).
 const EDITOR_DEFAULTS = {
   Editor: [
-    ['Rückgängig', 'ctrl+z'], ['Wiederholen', 'ctrl+y'], ['Alles auswählen', 'ctrl+a'],
-    ['Zeile kommentieren', 'ctrl+/'],
-    ['Einrücken / Ausrücken', 'tab', 'shift+tab'], ['Gehe zu Zeile', 'ctrl+alt+g'],
+    [t('Rückgängig'), 'ctrl+z'], [t('Wiederholen'), 'ctrl+y'], [t('Alles auswählen'), 'ctrl+a'],
+    [t('Zeile kommentieren'), 'ctrl+/'],
+    [t('Einrücken / Ausrücken'), 'tab', 'shift+tab'], [t('Gehe zu Zeile'), 'ctrl+alt+g'],
   ],
   Autovervollständigung: [
-    ['Vorschläge öffnen', 'ctrl+space'], ['Vorschlag übernehmen', 'enter', 'tab'],
-    ['Nächstes Platzhalterfeld', 'tab'], ['Schließen', 'escape'],
+    [t('Vorschläge öffnen'), 'ctrl+space'], [t('Vorschlag übernehmen'), 'enter', 'tab'],
+    [t('Nächstes Platzhalterfeld'), 'tab'], [t('Schließen'), 'escape'],
   ],
 };
 
@@ -43,9 +49,9 @@ export function setupShortcutsReference() {
   function show() {
     const bindings = Object.values(getEffectiveBindings()).filter((b) => b.combos.length);
     grid.innerHTML =
-      section('Allgemein', bindings.filter((b) => b.scope === 'global').map((b) => [b.label, ...b.combos])) +
+      section(t('Allgemein'), bindings.filter((b) => b.scope === 'global').map((b) => [b.label, ...b.combos])) +
       section('Editor', [...bindings.filter((b) => b.scope === 'editor').map((b) => [b.label, ...b.combos]), ...EDITOR_DEFAULTS.Editor]) +
-      section('Autovervollständigung', EDITOR_DEFAULTS.Autovervollständigung);
+      section(t('Autovervollständigung'), EDITOR_DEFAULTS.Autovervollständigung);
     modal.classList.remove('hidden');
   }
 
@@ -93,7 +99,7 @@ export function setupHotkeySettings() {
         chip.textContent = comboLabel(combo);
         const remove = document.createElement('button');
         remove.textContent = '×';
-        remove.title = 'Entfernen';
+        remove.title = t('Entfernen');
         remove.addEventListener('click', () => {
           setCombosForAction(id, def.combos.filter((c) => c !== combo));
           render();
@@ -105,7 +111,7 @@ export function setupHotkeySettings() {
       const addBtn = document.createElement('button');
       addBtn.className = 'hotkey-add';
       addBtn.dataset.actionId = id;
-      addBtn.textContent = capturingFor === id ? 'Taste drücken…' : '+ Hotkey';
+      addBtn.textContent = capturingFor === id ? t('Taste drücken…') : '+ Hotkey';
       addBtn.addEventListener('click', () => {
         capturingFor = id;
         render();
@@ -117,9 +123,9 @@ export function setupHotkeySettings() {
       row.appendChild(combosEl);
 
       const resetBtn = document.createElement('button');
-      resetBtn.textContent = 'Zurücksetzen';
-      resetBtn.addEventListener('click', () => {
-        resetAction(id);
+      resetBtn.textContent = t('Zurücksetzen');
+      resetBtn.addEventListener('click', async () => {
+        await resetAction(id, confirmClash);
         render();
       });
       row.appendChild(resetBtn);
@@ -128,7 +134,7 @@ export function setupHotkeySettings() {
     }
   }
 
-  list.addEventListener('keydown', (e) => {
+  list.addEventListener('keydown', async (e) => {
     if (!capturingFor) return;
     e.preventDefault();
     e.stopPropagation();
@@ -140,22 +146,20 @@ export function setupHotkeySettings() {
     const combo = comboFromEvent(e);
     if (!combo) return; // just a bare modifier key, keep waiting
     if (!requiresModifier(combo)) {
-      alert('Hotkeys benötigen mindestens eine Modifikatortaste (Strg/Alt/Cmd), damit normales Tippen nicht blockiert wird.');
+      await showMessage({ title: t('Modifikatortaste fehlt'), text: t('Hotkeys benötigen mindestens eine Modifikatortaste (Strg/Alt/Cmd), damit normales Tippen nicht blockiert wird.') });
+      list.querySelector(`.hotkey-add[data-action-id="${capturingFor}"]`)?.focus(); // weiter aufnehmen
       return;
     }
+    const target = capturingFor;
+    capturingFor = null; // während der Rückfrage nichts aufnehmen
     const bindings = getEffectiveBindings();
-    const def = bindings[capturingFor];
-    const clash = Object.entries(bindings).find(([id, d]) => id !== capturingFor && d.scope === def.scope && d.combos.includes(combo));
-    if (clash && !confirm(`„${combo}" ist schon „${clash[1].label}" zugeordnet. Dort entfernen und hier verwenden?`)) {
-      capturingFor = null;
-      render();
-      return;
-    }
+    const def = bindings[target];
+    const clash = Object.entries(bindings).find(([id, d]) => id !== target && d.scope === def.scope && d.combos.includes(combo));
+    if (clash && !(await confirmClash(combo, clash[1].label))) return render();
     if (clash) setCombosForAction(clash[0], clash[1].combos.filter((c) => c !== combo));
     if (!def.combos.includes(combo)) {
-      setCombosForAction(capturingFor, [...def.combos, combo]);
+      setCombosForAction(target, [...def.combos, combo]);
     }
-    capturingFor = null;
     render();
   });
 

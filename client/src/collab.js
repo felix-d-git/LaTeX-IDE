@@ -13,6 +13,9 @@ import { EditorView, Decoration } from '@codemirror/view';
 import { ySyncFacet } from 'y-codemirror.next';
 import { api } from './api.js';
 import { offlineBanner } from './offlineBanner.js';
+import { offerText } from './clipboard.js';
+import { showMessage } from './dialogs.js';
+import { t } from './i18n.js';
 
 // Undo covers the review map too: the tracked-change entry that trackChanges
 // records right after a local edit belongs to the same undo step as the edit.
@@ -25,9 +28,10 @@ const COLORS = ['#1f77b4', '#d62728', '#2ca02c', '#9467bd', '#ff7f0e', '#17becf'
 let projectId = null;
 let me = { name: 'Ich', color: COLORS[0] };
 const sessions = new Map(); // path -> session
-const opening = new Map(); // path -> Promise<session>
+const opening = new Map(); // Projekt + Pfad -> Promise<session>
+const openKey = (path) => `${projectId}\n${path}`;
 let maxPayload = 64 * 1024 * 1024; // server's WebSocket limit, updated from /api/collab/epoch
-let hooks = { onStatus: () => {}, onConflicts: () => {}, onReset: () => {}, onGone: () => {}, onProjectGone: () => {} };
+let hooks = { onStatus: () => {}, onConflicts: () => {}, onReset: () => {}, onGone: () => {}, onProjectGone: () => {}, onRevoked: () => {} };
 
 const store = {
   get(k, fallback) {
@@ -79,6 +83,21 @@ export function trackPosition(path, index) {
   };
 }
 
+// Edits the server may not have: made while disconnected, or so recent that they may still be in flight.
+// ponytail: no per-update ack in the protocol, hence the 10 s window.
+const unsynced = (s) => s.pending.length > 0 || Date.now() - (s.lastEdit || 0) < 10000;
+export function unsavedTexts() {
+  return [...sessions.values()].filter(unsynced).map((s) => ({ path: s.path, text: s.ytext.toString() }));
+}
+
+// Promoted from reviewer: the open sockets still have the reviewer's small message limit.
+export function reconnectSessions() {
+  for (const s of sessions.values()) {
+    s.provider.disconnect();
+    s.provider.connect();
+  }
+}
+
 export function getSession(path) {
   return sessions.get(path) || null;
 }
@@ -109,11 +128,12 @@ function deltaRanges(delta) {
 
 export function openSession(path) {
   if (sessions.has(path)) return Promise.resolve(sessions.get(path));
-  if (!opening.has(path)) {
-    const p = createSession(path).finally(() => opening.delete(path));
-    opening.set(path, p);
+  const key = openKey(path);
+  if (!opening.has(key)) {
+    const p = createSession(path).finally(() => opening.delete(key));
+    opening.set(key, p);
   }
-  return opening.get(path);
+  return opening.get(key);
 }
 
 // BroadcastChannel per epoch: tabs with a different doc identity must not merge (text would double).
@@ -125,17 +145,21 @@ function newProvider(pid, path, epoch, ydoc, opts = {}) {
 }
 
 // Unsynced offline edits would vanish with the old cache (4404 renamed/deleted, 4409 new epoch):
-// keep the local text as <name>.offline-konflikt<ext> (same name as server/lib/localSync.js).
+// keep the local text as <name>.offline-konflikt<ext> (like server/lib/localSync.js). No overwrite:
+// the server picks a free name, so an earlier rescue survives.
 async function rescueOffline(path, text) {
   const i = path.lastIndexOf('/');
   const base = path.slice(i + 1);
   const dot = base.lastIndexOf('.');
-  const name = (dot > 0 ? base.slice(0, dot) : base) + '.offline-konflikt' + (dot > 0 ? base.slice(dot) : '');
+  // Altbestand mit Namen, die der Server nicht neu anlegt (#270): für die Kopie entschärfen.
+  const name = ((dot > 0 ? base.slice(0, dot) : base) + '.offline-konflikt' + (dot > 0 ? base.slice(dot) : ''))
+    .replace(/[<>:"|?*\x00-\x1f]/g, '_')
+    .replace(/^(?=(con|prn|aux|nul|com[1-9]|lpt[1-9])\s*\.)/i, '_');
   try {
-    await api.uploadFile(path.slice(0, Math.max(i, 0)), name, btoa(unescape(encodeURIComponent(text))), true);
-    alert(`Offline-Änderungen an "${path}" konnten nicht mehr zusammengeführt werden und wurden als "${name}" gesichert.`);
+    const saved = await api.uploadFile(path.slice(0, Math.max(i, 0)), name, btoa(unescape(encodeURIComponent(text))), false);
+    showMessage({ title: t('Offline-Änderungen gesichert'), text: t`Offline-Änderungen an "${path}" konnten nicht mehr zusammengeführt werden und wurden als "${saved.path.split(/[\\/]/).pop()}" gesichert.` });
   } catch (e) {
-    alert(`Offline-Änderungen an "${path}" gingen verloren (Sicherung fehlgeschlagen: ${e.message}).`);
+    offerText(t`Offline-Änderungen an "${path}" konnten nicht gesichert werden (${e.message}). Bitte kopieren:`, text);
   }
 }
 
@@ -148,7 +172,7 @@ async function createSession(path) {
     if (offline && store.get(epochKey, null)) throw Object.assign(new Error('offline'), { data: { offline: true }, status: 503 });
     const r = await api.collabEpoch(path);
     // Server answers for the *active* project - a project switch in between would mix caches.
-    if (r.projectId !== pid) throw Object.assign(new Error('Projekt wurde gewechselt.'), { status: 409 });
+    if (r.projectId !== pid) throw Object.assign(new Error(t('Projekt wurde gewechselt.')), { status: 409 });
     epoch = r.epoch;
     if (r.maxPayload) maxPayload = r.maxPayload;
     store.set(epochKey, epoch);
@@ -156,7 +180,7 @@ async function createSession(path) {
     // real server answer (404, 403) - not an offline situation; the desktop app answers 503 {offline}
     if (e.status && !(e.data && e.data.offline)) throw e;
     epoch = store.get(epochKey, null);
-    if (!epoch) throw new Error('Offline – diese Datei wurde auf diesem Gerät noch nie geöffnet und ist daher nicht zwischengespeichert.');
+    if (!epoch) throw new Error(t('Offline – diese Datei wurde auf diesem Gerät noch nie geöffnet und ist daher nicht zwischengespeichert.'));
   }
   const dbName = `latex-ide:${pid}:${path}:${epoch}`;
   const ydoc = new Y.Doc();
@@ -166,7 +190,7 @@ async function createSession(path) {
   const hasLocal = ydoc.store.clients.size > 0;
 
   // 1009 = message too large: retrying would resend the same update forever.
-  const provider = newProvider(pid, path, epoch, ydoc, { shouldReconnect: (ev) => ev.code !== 1009 && !(ev.code >= 4400 && ev.code < 4500) });
+  const provider = newProvider(pid, path, epoch, ydoc, { shouldReconnect: (ev) => ev.code !== 1009 && ev.reason !== 'access revoked' && !(ev.code >= 4400 && ev.code < 4500) });
   provider.awareness.setLocalStateField('user', { ...me, colorLight: me.color + '33' });
   const undoManager = createUndoManager(ydoc);
 
@@ -193,6 +217,7 @@ async function createSession(path) {
   s.toAbs = abs;
 
   ytext.observe((event, tr) => {
+    if (tr.local) s.lastEdit = Date.now();
     if (tr.local && !provider.synced) {
       for (const [a, b] of deltaRanges(event.delta)) s.pending.push([rel(a), rel(b)]);
       // serialising the whole list per keystroke is slow and eats the localStorage quota
@@ -219,9 +244,15 @@ async function createSession(path) {
   });
 
   provider.on('connection-close', (ev) => {
+    if (projectId !== pid) return; // spät gekommene Antwort des alten Projekts: gleichnamige Datei im neuen in Ruhe lassen
     const code = ev && ev.code;
     if ((code === 4409 || code === 4404) && s.pending.length) rescueOffline(path, ytext.toString());
-    if (code === 4409 || code === 4403) {
+    // 4415: the server dropped its unsaved state too, so very recent edits count as well.
+    if (code === 4415 && unsynced(s)) rescueOffline(path, ytext.toString());
+    if (code === 4403) offerText(t`Deine Änderungen an "${path}" wurden nicht übernommen, du hast hier kein Schreibrecht. Deine Fassung zum Kopieren:`, ytext.toString());
+    if (code === 1008 && ev.reason === 'access revoked') {
+      hooks.onRevoked();
+    } else if (code === 4409 || code === 4403) {
       // 4409: Server re-created this doc (state lost) - our cache belongs to the old
       // identity and would duplicate the text if merged.
       // 4403: Reviewer change rejected - the cache holds text the server never took.
@@ -235,7 +266,11 @@ async function createSession(path) {
       closeSession(path);
       hooks.onGone(path);
     } else if (code === 4410) {
-      // Owner renamed/archived/trashed the project: this path is dead, edits were saved before.
+      // Owner renamed/archived/trashed the project: this path is dead. Edits the server had were saved
+      // before, offline ones never got there. All files at once: onProjectGone closes the other sessions.
+      for (const o of sessions.values()) {
+        if (o.pending.length) offerText(t`Das Projekt wurde umbenannt, archiviert oder gelöscht. Deine Offline-Änderungen an "${o.path}" zum Kopieren:`, o.ytext.toString());
+      }
       closeSession(path);
       hooks.onProjectGone();
     } else if (code === 4415) {
@@ -243,10 +278,11 @@ async function createSession(path) {
       closeSession(path);
       hooks.onReset(path);
     } else if (code === 1009) {
-      alert(
-        `Diese Änderung ist zu groß für die Live-Synchronisierung (max. ${Math.round(maxPayload / 1048576)} MB) und wurde NICHT auf dem Server gespeichert. ` +
-          'Bitte rückgängig machen (Strg+Z) oder die Datei über Hochladen ersetzen.',
-      );
+      showMessage({
+        title: t('Änderung zu groß'),
+        text: t`Diese Änderung ist zu groß für die Live-Synchronisierung (max. ${Math.round(maxPayload / 1048576)} MB) und wurde NICHT auf dem Server gespeichert.` +
+          ' ' + t('Bitte rückgängig machen (Strg+Z) oder die Datei über Hochladen ersetzen.'),
+      });
       // Stays disconnected (banner shows "offline") until the document fits again, e.g. after Strg+Z.
       const retry = () => {
         if (Y.encodeStateAsUpdate(ydoc).length >= maxPayload) return;
@@ -274,14 +310,14 @@ async function createSession(path) {
           provider.destroy();
           idb.destroy();
           ydoc.destroy();
-          reject(new Error('Server nicht erreichbar und keine lokale Kopie vorhanden.'));
+          reject(new Error(t('Server nicht erreichbar und keine lokale Kopie vorhanden.')));
         }, offline ? 3000 : 15000);
   });
   if (projectId !== pid) {
     provider.destroy();
     idb.destroy();
     ydoc.destroy();
-    throw new Error('Projekt wurde gewechselt.');
+    throw new Error(t('Projekt wurde gewechselt.'));
   }
   sessions.set(path, s);
   hooks.onStatus(isOnline());
@@ -362,7 +398,7 @@ async function prewarmWorker(queue) {
   const pid = projectId;
   for (let path; (path = queue.shift()); ) {
     if (projectId !== pid || !navigator.onLine || offlineBanner.isOffline()) return;
-    if (sessions.has(path) || opening.has(path)) continue;
+    if (sessions.has(path) || opening.has(openKey(path))) continue;
     try {
       const r = await api.collabEpoch(path);
       if (r.projectId !== pid) return;
@@ -424,7 +460,7 @@ export const yRedo = (view) => {
 // --- CodeMirror: conflict line highlight ---
 
 export const setConflictsEffect = StateEffect.define();
-const conflictLine = Decoration.line({ attributes: { class: 'cm-collab-conflict', title: 'Offline-Konflikt – im Review-Panel prüfen' } });
+const conflictLine = Decoration.line({ attributes: { class: 'cm-collab-conflict', title: t('Offline-Konflikt – im Review-Panel prüfen') } });
 
 export const conflictField = StateField.define({
   create: () => Decoration.none,

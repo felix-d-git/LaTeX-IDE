@@ -35,10 +35,14 @@ function makeVault(dataKey, vaultDir) {
   let state = null; // { gen, entries: {name: sha256} }
   function saveManifest() {
     const gen = state.gen;
+    state.dirty = true; // bleibt stehen, wenn das Schreiben scheitert (flush holt es nach, #282)
     const f = MANIFEST + '.tmp';
     fs.writeFileSync(f, JSON.stringify({ gen, entries: state.entries, mac: macOf(gen, state.entries) }));
     fs.renameSync(f, MANIFEST);
+    state.dirty = false;
   }
+  // Sonst fehlt nach einem gescheiterten del() der Eintrag nur im Ordner -> Start-Abbruch "geloescht".
+  const saveIfDirty = () => { if (state && state.dirty) saveManifest(); };
   const bump = () => { state.gen++; saveManifest(); };
   const hasManifest = () => fs.existsSync(MANIFEST);
   // Prueft Signatur + Konsistenz mit dem Ordnerinhalt; wirft bei jeder Abweichung.
@@ -126,7 +130,7 @@ function makeVault(dataKey, vaultDir) {
       || /\.(tmp|lock|swp)$/.test(parts[parts.length - 1]);
   }
 
-  return { put, del, decrypt, excluded, nameOf, hasManifest, loadManifest, initEmpty };
+  return { put, del, saveIfDirty, decrypt, excluded, nameOf, hasManifest, loadManifest, initEmpty };
 }
 
 // Vault -> Klartextordner. Jeder defekte Eintrag bricht ab (sonst Datenverlust beim spaeteren Spiegeln).
@@ -193,18 +197,23 @@ function start() {
   const rel = (abs) => path.relative(dataDir, abs).split(path.sep).join('/');
   // seen: rel -> mtimeMs der zuletzt gespiegelten (bzw. wiederhergestellten) Fassung; bleibt dauerhaft
   // stehen, damit flush() beim Herunterfahren alles nachholen kann, was der Watcher noch nicht gemeldet hat.
-  const sync = (r) => {
-    timers.delete(r);
+  const mirror = (r) => {
     const abs = path.join(dataDir, r);
     let st;
-    try { st = fs.statSync(abs); } catch { seen.delete(r); v.del(r); return v.del(r + '/'); }
+    try { st = fs.statSync(abs); } catch { v.del(r); v.del(r + '/'); return seen.delete(r); } // erst nach Erfolg vergessen
     if (st.isDirectory()) { // nur leere Ordner brauchen einen eigenen Eintrag
       if (!fs.readdirSync(abs).length) v.put(r + '/', Buffer.alloc(0));
       else v.del(r + '/');
       return;
     }
     if (!st.isFile() || seen.get(r) === st.mtimeMs) return;
-    try { v.put(r, fs.readFileSync(abs), st.mtimeMs); seen.set(r, st.mtimeMs); } catch (e) { console.error(`[vault] Spiegeln von ${r} fehlgeschlagen: ${e.message}`); }
+    v.put(r, fs.readFileSync(abs), st.mtimeMs);
+    seen.set(r, st.mtimeMs);
+  };
+  // Laeuft im Timer: ein Schreibfehler (Platte voll) darf den Server nicht beenden (#287).
+  const sync = (r) => {
+    timers.delete(r);
+    try { mirror(r); } catch (e) { console.error(`[vault] Spiegeln von ${r} fehlgeschlagen: ${e.message}`); }
   };
   const queue = (abs) => {
     const r = rel(abs);
@@ -242,7 +251,7 @@ function start() {
   active = {
     flush() {
       for (const [r, t] of [...timers]) { clearTimeout(t); sync(r); }
-      try { sweep(); } catch (e) { console.error('[vault] Abschluss-Sync fehlgeschlagen:', e.message); }
+      try { try { sweep(); } finally { v.saveIfDirty(); } } catch (e) { console.error('[vault] Abschluss-Sync fehlgeschlagen:', e.message); }
       return watcher.close();
     },
     // Synchroner Write-Through fuer sicherheitskritische Dateien (#161): wirft, wenn der Spiegel fehlschlaegt.

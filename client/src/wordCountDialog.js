@@ -1,27 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
 import { api } from './api.js';
+import { t } from './i18n.js';
 
-export function setupWordCountDialog() {
+export function setupWordCountDialog({ getTexts }) {
   const modal = document.getElementById('word-count-dialog');
   const body = document.getElementById('word-count-body');
   const btnClose = document.getElementById('btn-close-word-count');
 
   async function show() {
     modal.classList.remove('hidden');
-    body.textContent = 'Loading…';
+    body.textContent = t('Wird geladen…');
     try {
-      const stats = await api.getWordCount();
+      const stats = await api.getWordCount(getTexts());
       body.innerHTML = '';
-      const note = document.createElement('p');
-      note.className = 'word-count-note';
-      note.textContent = 'Stand: letztes Kompilieren';
-      body.appendChild(note);
       const rows = [
-        ['Total Words', stats.words],
-        ['Headers', stats.headers],
-        ['Math Inline', stats.mathInline],
-        ['Math Display', stats.mathDisplay],
+        [t('Wörter gesamt'), stats.words],
+        [t('Überschriften'), stats.headers],
+        [t('Formeln im Text'), stats.mathInline],
+        [t('Abgesetzte Formeln'), stats.mathDisplay],
       ];
       for (const [label, value] of rows) {
         const row = document.createElement('div');
@@ -38,7 +35,7 @@ export function setupWordCountDialog() {
       body.innerHTML = '';
       const p = document.createElement('p');
       p.className = 'word-count-error';
-      p.textContent = e.status === 404 ? 'Noch nicht kompiliert – bitte zuerst „Kompilieren" drücken.' : e.message;
+      p.textContent = e.message;
       body.appendChild(p);
     }
   }

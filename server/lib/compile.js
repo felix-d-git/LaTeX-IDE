@@ -6,7 +6,7 @@ const path = require('path');
 const fs = require('fs');
 const { childEnv } = require('./childEnv');
 const { detectProjectEngine } = require('./detectEngine');
-const { isIgnored } = require('./fsTree');
+const { isIgnored, TEXT_EXTENSIONS } = require('./fsTree');
 
 const OUT_DIR = '.latex-ide-out';
 
@@ -149,6 +149,23 @@ function sharedFontCacheDirs() {
   return fontCacheDirs;
 }
 
+// A TeX tree can lack an engine's format (its installer could not run xetex, #120). TeX builds a
+// missing one itself, but inside a run with -output-directory that fails: mktexfmt inherits
+// TEXMF_OUTPUT_DIRECTORY and cannot write its log. So let kpsewhich find or build it beforehand.
+const FORMAT_ENGINE = { pdflatex: 'pdftex', xelatex: 'xetex', lualatex: 'luahbtex' };
+const formats = {};
+function ensureFormat(compiler) {
+  const name = Object.hasOwn(FORMAT_ENGINE, compiler) ? compiler : 'pdflatex';
+  formats[name] ??= new Promise((resolve) => {
+    execFile('kpsewhich', [`-engine=${FORMAT_ENGINE[name]}`, '-mktex=fmt', `${name}.fmt`], { env: childEnv(), cwd: os.tmpdir(), timeout: 180000, windowsHide: true }, (err, stdout) => {
+      const found = !err && !!String(stdout).trim();
+      if (!found) delete formats[name]; // try again next time, the run's own log names the problem
+      resolve(found);
+    });
+  });
+  return formats[name];
+}
+
 // The font name database (\setmainfont{Name}) lives only in luaotfload's writable cache.
 // Building it scans every TeX and system font (7 s with BasicTeX on a fast Mac, far longer
 // with texlive-full on a Pi), so an output folder starts with a copy of one built
@@ -207,6 +224,33 @@ function failed(message, file = '') {
 }
 
 // outRel: output dir relative to root (per-user subdir of OUT_DIR on the server).
+const SOURCE_EXT = new Set([...TEXT_EXTENSIONS, '.png', '.jpg', '.jpeg', '.gif', '.bmp', '.svg', '.eps', '.pdf', '.otf', '.ttf']);
+
+// #293: ist eine Quelldatei neuer als das PDF?
+// ponytail: nur Änderungszeiten - Löschen/Umbenennen allein fällt nicht auf; dafür bräuchte es eine Dateiliste je Lauf.
+function newerSource(dir, since, skip) {
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (isIgnored(e.name)) continue;
+    const abs = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      if (newerSource(abs, since, skip)) return true;
+    } else if (e.isFile() && abs !== skip && SOURCE_EXT.has(path.extname(e.name).toLowerCase())) {
+      try {
+        if (fs.statSync(abs).mtimeMs > since) return true;
+      } catch {} // gerade gelöscht
+    }
+  }
+  return false;
+}
+
+// Antwort von GET /api/pdf/status (Server und Desktop): relativer PDF-Pfad oder null, plus "veraltet".
+function pdfStatus(root, pdfAbs, mainRelPath) {
+  if (!pdfAbs || !fs.existsSync(pdfAbs)) return { path: null, stale: false };
+  // Ein PDF gleichen Namens im Projektordner stammt aus einem Lauf außerhalb der IDE.
+  const skip = path.join(root, pdfNameFor(mainRelPath));
+  return { path: path.relative(root, pdfAbs).split(path.sep).join('/'), stale: newerSource(root, fs.statSync(pdfAbs).mtimeMs, skip) };
+}
+
 async function compile(root, mainRelPath, settings = {}, outRel = OUT_DIR, timeoutMs = COMPILE_TIMEOUT_MS) {
   // Every caller (web, desktop, MCP, autocompile) passes through here before latexmk runs.
   const bad = mainPathError(mainRelPath);
@@ -234,6 +278,7 @@ async function compile(root, mainRelPath, settings = {}, outRel = OUT_DIR, timeo
       await seedFontNames(outDir);
     } catch {} // without a copy luaotfload builds the database itself
   }
+  if (BACKEND === 'latexmk') await ensureFormat(settings.compiler);
   return new Promise((resolve) => {
     const [cmd, args] = texCommand(mainRelPath, settings, outRel.split(path.sep).join('/'));
 
@@ -249,6 +294,7 @@ async function compile(root, mainRelPath, settings = {}, outRel = OUT_DIR, timeo
     // reads; the trailing separator appends TeX's default search path.
     const mainDir = path.dirname(mainRelPath).split(path.sep).join('/');
     if (mainDir !== '.') env.TEXINPUTS = `./${mainDir}${path.delimiter}${process.env.TEXINPUTS || ''}`;
+    const startedAt = Date.now();
     const proc = spawn(cmd, args, { cwd: root, env, detached: !isWin, windowsHide: true });
     running.add(proc);
 
@@ -290,12 +336,10 @@ async function compile(root, mainRelPath, settings = {}, outRel = OUT_DIR, timeo
     }, timeoutMs);
 
     proc.on('error', (err) => {
-      finish({
-        success: false,
-        log: `Konnte "${cmd}" nicht starten: ${err.message}\nIst ${cmd === 'tectonic' ? 'Tectonic' : 'TeX Live/MiKTeX'} im PATH installiert?`,
-        errors: [],
-        pdfPath: null,
-      });
+      // Ohne err.message: die nennt ggf. Serverpfade (#261)
+      const prog = cmd === 'tectonic' ? 'Tectonic' : 'TeX Live/MiKTeX';
+      const msg = `"${cmd}" konnte nicht gestartet werden (${err.code}). Ist ${prog} installiert und im PATH?`;
+      finish({ ...failed(msg), log: log + msg });
     });
 
     proc.on('close', (code) => {
@@ -303,7 +347,18 @@ async function compile(root, mainRelPath, settings = {}, outRel = OUT_DIR, timeo
       const pdfName = pdfNameFor(mainRelPath);
       const pdfAbs = path.join(outDir, pdfName);
       const pdfExists = fs.existsSync(pdfAbs);
+      // PDF-Zeit = Start des Laufs (#293), damit während des Laufs Geändertes als neuer gilt.
+      // Nur wenn dieser Lauf es geschrieben hat (latexmk -g/Tectonic tun das immer), nicht das alte PDF.
+      if (pdfExists && fs.statSync(pdfAbs).mtimeMs >= startedAt - 100) {
+        try {
+          fs.utimesSync(pdfAbs, new Date(startedAt), new Date(startedAt));
+        } catch {}
+      }
       const { errors, warnings, infos } = parseLog(log, root);
+      // Gescheitert ohne erkannte Fehlerzeile (z. B. xelatex startet nicht): nicht stumm bleiben.
+      if (code !== 0 && !errors.length) {
+        errors.push({ file: '', line: null, message: `Kompilieren fehlgeschlagen: ${failureReason(log)}`, hint: '', raw: '' });
+      }
       finish({
         warnings,
         infos,
@@ -402,4 +457,11 @@ function parseLog(log, root) {
   return { errors: real.length ? real : errors, warnings, infos };
 }
 
-module.exports = { compile, findMainCandidate, mainPathError, OUT_DIR, parseLog, BACKEND, pdfNameFor, COMPILE_TIMEOUT_MS, texCommand, luaLatexCommand, luaEnv, seedFontNames, LUA_SANDBOX, FONT_CACHE_DIR };
+// Wichtigste Logzeile eines Laufs ohne TeX-Fehlerzeile: Ladefehler des Programms, sonst latexmks eigene Zusammenfassung.
+function failureReason(log) {
+  const m = log.match(/^(.*error while loading shared libraries: .*?|I can't find the format file .*?)\r?$/m)
+    || log.match(/^Collected error summary.*\r?\n\s*(.+?)\r?$/m);
+  return m ? m[1] : 'siehe Log';
+}
+
+module.exports = { ensureFormat, failureReason, pdfStatus, compile, findMainCandidate, mainPathError, OUT_DIR, parseLog, BACKEND, pdfNameFor, COMPILE_TIMEOUT_MS, texCommand, luaLatexCommand, luaEnv, seedFontNames, LUA_SANDBOX, FONT_CACHE_DIR };

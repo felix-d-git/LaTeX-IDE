@@ -2,7 +2,8 @@
 #   apt  (default) - Debian's texlive-full in the image (~5 GB, TeX Live 2022).
 #   host - nothing in the image; a TeX Live installation is bind-mounted read-only
 #          at /data/texlive (the path it was installed to). Used on the Pi, where
-#          TeX Live 2025 lives on the SSD and the SD card stays free.
+#          TeX Live 2025 lives on the SSD and the SD card stays free. Only the shared
+#          libraries it expects from the system are installed (XeTeX: fontconfig, xindy: ncurses).
 # PANDOC=1 (default) installs pandoc for the Word/Markdown/HTML export, also in the
 # image published on ghcr.io (sources of its static libs: docs/INSTALL-DOCKER.md; their
 # copyright files: container-image.yml adds /usr/share/doc/pandoc/static-libs on top).
@@ -61,7 +62,8 @@ RUN printf 'path-include /usr/share/doc/*/NOTICE*\n' > /etc/dpkg/dpkg.cfg.d/zz-k
     && apt-get install -y --no-install-recommends perl ca-certificates \
     && if [ "$PANDOC" != "0" ]; then apt-get install -y --no-install-recommends pandoc \
       && echo "WARNING: PANDOC=1: copyright notices of the libraries statically linked into pandoc (/usr/share/doc/pandoc/static-libs) are only added by container-image.yml; add them with scripts/pandoc-copyright.py before redistributing this image (docs/INSTALL-DOCKER.md)." >&2; fi \
-    && if [ "$TEXLIVE" = "apt" ]; then apt-get install -y --no-install-recommends texlive-full latexmk; fi \
+    && if [ "$TEXLIVE" = "apt" ]; then apt-get install -y --no-install-recommends texlive-full latexmk; \
+      else apt-get install -y --no-install-recommends libfontconfig1 libncurses6; fi \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

@@ -4,6 +4,7 @@
 <html lang="de">
 <head>
   <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>LaTeX-IDE</title>
   <script src="/theme-init.js"></script>
   <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
@@ -66,6 +67,9 @@
     </defs>
   </svg>
 
+  <!-- Banner (Offline, Admin, Sync, Projekt weg) im Seitenfluss, damit sie nichts überdecken (#263) -->
+  <div id="banners"></div>
+
   <div id="auth-view" class="hidden">
     <div id="auth-box">
       <h1>LaTeX-IDE</h1>
@@ -75,7 +79,7 @@
     </div>
   </div>
 
-  <div id="app">
+  <div id="app" data-view="code">
     <!-- R1/R2/R3: EINE 40px-Toolbar mit drei Gruppen (links Menü, Mitte
          Projekttitel, rechts Aktionen) statt der bisherigen zwei Zeilen. -->
     <nav id="topbar">
@@ -101,40 +105,47 @@
         </div>
         <div class="toolbar-button-container">
           <button id="btn-share" class="primary" title="Projekt freigeben">
-            <span class="button-content"><svg class="ui-icon"><use href="#i-share"></use></svg>Share</span>
+            <span class="button-content"><svg class="ui-icon"><use href="#i-share"></use></svg>Freigeben</span>
           </button>
         </div>
       </div>
+    </nav>
+
+    <!-- #269: nur unter 800 px sichtbar (style.css) -->
+    <nav id="view-switch" aria-label="Ansicht">
+      <button type="button" data-view="files" aria-pressed="false">Dateien</button>
+      <button type="button" data-view="code" aria-pressed="true">Code</button>
+      <button type="button" data-view="pdf" aria-pressed="false">PDF</button>
     </nav>
 
     <div id="main">
       <!-- R4: Icon-Rail, 40px fest -->
       <nav id="rail">
         <div id="rail-tabs">
-          <button id="btn-rail-files" class="rail-tab is-active" data-pane="pane-files" data-tip="Dateibaum">
+          <button id="btn-rail-files" class="rail-tab is-active" data-pane="pane-files" data-tip="Dateibaum" aria-label="Dateibaum">
             <svg class="ui-icon"><use href="#i-file"></use></svg>
           </button>
-          <button id="btn-search" class="rail-tab" data-pane="search-panel" data-tip="Projektsuche">
+          <button id="btn-search" class="rail-tab" data-pane="search-panel" data-tip="Projektsuche" aria-label="Projektsuche">
             <svg class="ui-icon"><use href="#i-search"></use></svg>
           </button>
-          <button id="btn-review" class="rail-tab" data-pane="review-panel" data-tip="Review">
+          <button id="btn-review" class="rail-tab" data-pane="review-panel" data-tip="Review" aria-label="Review">
             <svg class="ui-icon"><use href="#i-review"></use></svg>
           </button>
-          <button id="btn-comments" class="rail-tab" data-pane="comments-panel" data-tip="Kommentare">
+          <button id="btn-comments" class="rail-tab" data-pane="comments-panel" data-tip="Kommentare" aria-label="Kommentare">
             <svg class="ui-icon"><use href="#i-comment"></use></svg>
           </button>
-          <button id="btn-ai" class="rail-tab" data-pane="ai-panel" data-tip="KI-Assistent (Strg+Alt+I)">
+          <button id="btn-ai" class="rail-tab" data-pane="ai-panel" data-tip="KI-Assistent (Strg+Alt+I)" aria-label="KI-Assistent (Strg+Alt+I)">
             <svg class="ui-icon"><use href="#i-robot"></use></svg>
           </button>
         </div>
         <div id="rail-footer">
-          <button id="btn-help" class="rail-tab" data-tip="Hilfe & Einführung">
+          <button id="btn-help" class="rail-tab" data-tip="Hilfe & Einführung" aria-label="Hilfe & Einführung">
             <svg class="ui-icon"><use href="#i-help"></use></svg>
           </button>
-          <button id="btn-settings" class="rail-tab" data-tip="Einstellungen">
+          <button id="btn-settings" class="rail-tab" data-tip="Einstellungen" aria-label="Einstellungen">
             <svg class="ui-icon"><use href="#i-settings"></use></svg>
           </button>
-          <button id="btn-profile" class="rail-tab" data-tip="Profil">
+          <button id="btn-profile" class="rail-tab" data-tip="Profil" aria-label="Profil">
             <svg class="ui-icon"><use href="#i-user"></use></svg>
           </button>
         </div>
@@ -147,19 +158,19 @@
           <div id="file-tree-header">
             <button class="file-tree-expand-collapse" aria-label="Dateibaum ein-/ausklappen">
               <svg class="ui-icon"><use href="#i-chevron-down"></use></svg>
-              <h4 class="title">File tree</h4>
+              <h4 class="title">Dateibaum</h4>
             </button>
             <div id="file-tree-actions">
-              <button id="btn-tree-new-file" title="Neue Datei">
+              <button id="btn-tree-new-file" title="Neue Datei" aria-label="Neue Datei" class="write-action">
                 <svg class="ui-icon"><use href="#i-note-add"></use></svg>
               </button>
-              <button id="btn-tree-new-folder" title="Neuer Ordner">
+              <button id="btn-tree-new-folder" title="Neuer Ordner" aria-label="Neuer Ordner" class="write-action">
                 <svg class="ui-icon"><use href="#i-folder-add"></use></svg>
               </button>
-              <button id="btn-tree-upload" title="Datei hochladen">
+              <button id="btn-tree-upload" title="Datei hochladen" aria-label="Datei hochladen" class="write-action">
                 <svg class="ui-icon"><use href="#i-upload"></use></svg>
               </button>
-              <button id="btn-tree-close" title="Panel schließen">
+              <button id="btn-tree-close" title="Panel schließen" aria-label="Panel schließen">
                 <svg class="ui-icon"><use href="#i-close"></use></svg>
               </button>
             </div>
@@ -170,7 +181,7 @@
             <div class="outline-header">
               <button class="outline-toggle" aria-label="Gliederung ein-/ausklappen">
                 <svg class="ui-icon"><use href="#i-chevron-down"></use></svg>
-                <span>File outline</span>
+                <span>Gliederung</span>
               </button>
             </div>
             <div class="outline-body" id="outline-body"></div>
@@ -180,7 +191,7 @@
         <div id="search-panel" class="rail-pane hidden">
           <div class="rail-panel-header">
             <strong>Projektsuche</strong>
-            <button id="btn-close-search" class="panel-close" title="Schließen">
+            <button id="btn-close-search" class="panel-close" title="Schließen" aria-label="Schließen">
               <svg class="ui-icon"><use href="#i-close"></use></svg>
             </button>
           </div>
@@ -203,14 +214,14 @@
         <div id="review-panel" class="rail-pane hidden">
           <div class="rail-panel-header">
             <strong>Review <span id="review-file-label"></span></strong>
-            <button id="btn-close-review" class="panel-close" title="Schließen">
+            <button id="btn-close-review" class="panel-close" title="Schließen" aria-label="Schließen">
               <svg class="ui-icon"><use href="#i-close"></use></svg>
             </button>
           </div>
           <div id="review-panel-body">
-            <select id="review-mode-select" autocomplete="off" title="Editing vs. Reviewing (Tracked Changes)">
-              <option value="editing">Editing</option>
-              <option value="reviewing">Reviewing</option>
+            <select id="review-mode-select" autocomplete="off" title="Bearbeiten oder überprüfen (Änderungen verfolgen)">
+              <option value="editing">Bearbeitungsmodus</option>
+              <option value="reviewing">Überprüfungsmodus</option>
             </select>
             <div id="review-empty">Keine nachverfolgten Änderungen in dieser Datei.</div>
             <div id="review-list"></div>
@@ -220,12 +231,13 @@
         <div id="comments-panel" class="rail-pane hidden">
           <div class="rail-panel-header">
             <strong>Kommentare <span id="comments-file-label"></span></strong>
-            <button id="btn-close-comments" class="panel-close" title="Schließen">
+            <button id="btn-close-comments" class="panel-close" title="Schließen" aria-label="Schließen">
               <svg class="ui-icon"><use href="#i-close"></use></svg>
             </button>
           </div>
           <div id="comments-panel-body">
             <button id="btn-add-comment" class="primary">Kommentar zur Auswahl</button>
+            <label id="comments-resolved-toggle" class="hidden"><input type="checkbox" id="comments-show-resolved" autocomplete="off" /> <span id="comments-resolved-label"></span></label>
             <div id="comments-list"></div>
           </div>
         </div>
@@ -234,8 +246,8 @@
           <div class="rail-panel-header">
             <strong>KI-Assistent</strong>
             <select id="ai-mode" autocomplete="off" title="Fragen: nur lesen · Vorschlagen: Vorschläge zum Annehmen · Agent: ändert selbst (nachverfolgt)"></select>
-            <button id="ai-new" class="panel-close" title="Neuer Chat">+</button>
-            <button id="btn-close-ai" class="panel-close" title="Schließen">
+            <button id="ai-new" class="panel-close" title="Neuer Chat" aria-label="Neuer Chat">+</button>
+            <button id="btn-close-ai" class="panel-close" title="Schließen" aria-label="Schließen">
               <svg class="ui-icon"><use href="#i-close"></use></svg>
             </button>
           </div>
@@ -245,7 +257,7 @@
               <label><input type="checkbox" data-ai-ctx="excerpt" checked> Ausschnitt</label>
               <label><input type="checkbox" data-ai-ctx="whole"> Ganze Datei</label>
               <label><input type="checkbox" data-ai-ctx="selection" checked> Auswahl</label>
-              <label><input type="checkbox" data-ai-ctx="errors" checked> Fehler</label>
+              <label><input type="checkbox" data-ai-ctx="errors" checked> Fehlermeldungen</label>
               <label><input type="checkbox" data-ai-ctx="files"> Dateiliste</label>
             </div>
             <div id="ai-budget"></div>
@@ -295,40 +307,51 @@
                 <svg class="ui-icon"><use href="#i-bug"></use></svg>
                 <span id="error-badge" class="badge hidden">0</span>
               </button>
-              <button id="btn-download-pdf" title="Kompiliertes PDF herunterladen">
+              <button id="btn-download-pdf" title="Kompiliertes PDF herunterladen" aria-label="Kompiliertes PDF herunterladen">
                 <svg class="ui-icon"><use href="#i-download"></use></svg>
               </button>
-              <button id="btn-close-errors" class="back-to-pdf hidden">Back to PDF</button>
+              <button id="btn-close-errors" class="back-to-pdf hidden">Zurück zum PDF</button>
             </div>
             <div class="toolbar-pdf-right">
               <div id="toolbar-pdf-controls">
-                <button id="pdf-prev" class="icon-btn" title="Vorherige Seite">
+                <button id="pdf-prev" class="icon-btn" title="Vorherige Seite" aria-label="Vorherige Seite">
                   <svg class="ui-icon"><use href="#i-chevron-left"></use></svg>
                 </button>
-                <button id="pdf-next" class="icon-btn" title="Nächste Seite">
+                <button id="pdf-next" class="icon-btn" title="Nächste Seite" aria-label="Nächste Seite">
                   <svg class="ui-icon"><use href="#i-chevron-right"></use></svg>
                 </button>
                 <input id="pdf-page-input" class="page-input" value="1" aria-label="Seite" />
                 <span id="pdf-page-label">–/–</span>
-                <button id="pdf-zoom-out" class="icon-btn" title="Verkleinern">
+                <button id="pdf-zoom-out" class="icon-btn" title="Verkleinern" aria-label="Verkleinern">
                   <svg class="ui-icon"><use href="#i-zoom-out"></use></svg>
                 </button>
-                <button id="pdf-zoom-in" class="icon-btn" title="Vergrößern">
+                <button id="pdf-zoom-in" class="icon-btn" title="Vergrößern" aria-label="Vergrößern">
                   <svg class="ui-icon"><use href="#i-zoom-in"></use></svg>
                 </button>
                 <button id="pdf-zoom-level" class="zoom-select" aria-expanded="false" title="Zoomstufe">100%</button>
+                <button id="pdf-search-btn" class="icon-btn" title="Im PDF suchen (Strg+F)" aria-label="Im PDF suchen">
+                  <svg class="ui-icon"><use href="#i-search"></use></svg>
+                </button>
               </div>
             </div>
           </div>
 
-          <div id="pdf-container"><div id="pdf-empty">Noch kein PDF kompiliert.</div></div>
+          <div id="pdf-stale" class="hidden" role="status">PDF veraltet – Quelldateien wurden seit dem Kompilieren geändert</div>
+          <div id="pdf-search" class="hidden" role="search">
+            <input id="pdf-search-input" aria-label="Suchbegriff" placeholder="Im PDF suchen" autocomplete="off" />
+            <span id="pdf-search-count" aria-live="polite"></span>
+            <button type="button" id="pdf-search-prev" class="icon-btn" title="Vorheriger Treffer (Umschalt+Enter)" aria-label="Vorheriger Treffer"><svg class="ui-icon"><use href="#i-chevron-up"></use></svg></button>
+            <button type="button" id="pdf-search-next" class="icon-btn" title="Nächster Treffer (Enter)" aria-label="Nächster Treffer"><svg class="ui-icon"><use href="#i-chevron-down"></use></svg></button>
+            <button type="button" id="pdf-search-close" class="icon-btn" title="Suche schließen (Esc)" aria-label="Suche schließen"><svg class="ui-icon"><use href="#i-close"></use></svg></button>
+          </div>
+          <div id="pdf-container" tabindex="-1"><div id="pdf-empty">Noch kein PDF kompiliert.</div></div>
 
           <!-- R1: SyncTeX als schwebende Pille auf dem Editor/PDF-Resizer -->
           <div id="sync-bar">
-            <button id="btn-sync-to-pdf" title="Cursor-Position im PDF anzeigen (Code → PDF)">
+            <button id="btn-sync-to-pdf" title="Cursor-Position im PDF anzeigen (Code → PDF)" aria-label="Cursor-Position im PDF anzeigen (Code → PDF)">
               <svg class="ui-icon"><use href="#i-sync-right"></use></svg>
             </button>
-            <button id="btn-sync-to-code" title="Zuletzt im PDF angeklickte Stelle im Code anzeigen (PDF → Code)">
+            <button id="btn-sync-to-code" title="Zuletzt im PDF angeklickte Stelle im Code anzeigen (PDF → Code)" aria-label="Zuletzt im PDF angeklickte Stelle im Code anzeigen (PDF → Code)">
               <svg class="ui-icon"><use href="#i-sync-left"></use></svg>
             </button>
           </div>
@@ -337,9 +360,9 @@
           <div id="log-panel" class="hidden">
             <div id="log-panel-header">
               <div id="log-tabs" role="tablist">
-                <button class="log-tab active" role="tab" data-level="all">All logs <span class="log-count"></span></button>
-                <button class="log-tab" role="tab" data-level="error">Errors <span class="log-count"></span></button>
-                <button class="log-tab" role="tab" data-level="warning">Warnings <span class="log-count"></span></button>
+                <button class="log-tab active" role="tab" data-level="all">Alle Meldungen <span class="log-count"></span></button>
+                <button class="log-tab" role="tab" data-level="error">Fehlermeldungen <span class="log-count"></span></button>
+                <button class="log-tab" role="tab" data-level="warning">Warnungen <span class="log-count"></span></button>
                 <button class="log-tab" role="tab" data-level="info">Info <span class="log-count"></span></button>
               </div>
             </div>
@@ -349,17 +372,18 @@
               <pre id="pdf-log-view" class="hidden"></pre>
             </div>
             <div id="log-panel-footer">
-              <button id="btn-clear-cache">Clear cached files</button>
-              <button id="btn-other-logs" aria-expanded="false">Other logs and files ▴</button>
+              <button id="btn-clear-cache">Zwischengespeicherte Dateien löschen</button>
+              <button id="btn-other-logs" aria-expanded="false">Weitere Logs und Dateien ▴</button>
             </div>
           </div>
         </section>
       </div>
     </div>
 
-    <!-- R8: Dashboard „All projects" -->
+    <!-- R8: Dashboard „All projects“ -->
     <section id="projects-view" class="hidden">
       <nav class="dash-nav">
+        <button type="button" id="btn-dash-menu" aria-label="Seitenleiste ein- oder ausblenden" aria-expanded="false" aria-controls="dash-sidebar">☰</button>
         <img class="dash-logo" src="/logo.svg" alt="" width="28" height="28">
         <span class="dash-nav-title">LaTeX-IDE</span>
         <div class="dash-nav-actions">
@@ -370,7 +394,7 @@
         </div>
       </nav>
       <div class="dash-body">
-        <aside class="dash-sidebar">
+        <aside class="dash-sidebar" id="dash-sidebar">
           <div class="dash-sidebar-group">
             <div class="dash-sidebar-heading">Projekte</div>
             <button id="tab-projects" class="dash-link active">Alle Projekte</button>
@@ -393,7 +417,7 @@
           </div>
         </aside>
         <div class="dash-content">
-          <h1>Alle Projekte</h1>
+          <h1 id="dash-title">Alle Projekte</h1>
           <div class="dash-toolbar">
             <div class="dash-search-wrap">
               <svg class="ui-icon dash-search-icon"><use href="#i-search"></use></svg>
@@ -429,15 +453,18 @@
               <thead>
                 <tr>
                   <th class="c-select"><input type="checkbox" id="projects-select-all" aria-label="Alle auswählen" /></th>
-                  <th data-sort="name" class="sortable">Titel<span class="sort-arrow"></span></th>
+                  <th data-sort="name" class="sortable" aria-sort="none"><button type="button">Titel<span class="sort-arrow" aria-hidden="true"></span></button></th>
                   <th>Eigentümer</th>
-                  <th data-sort="lastModified" class="sortable">Zuletzt geändert<span class="sort-arrow"></span></th>
+                  <th data-sort="lastModified" class="sortable" aria-sort="descending"><button type="button">Zuletzt geändert<span class="sort-arrow" aria-hidden="true"></span></button></th>
                   <th>Aktionen</th>
                 </tr>
               </thead>
               <tbody id="projects-table-body"></tbody>
             </table>
-            <div id="projects-empty" class="hidden">Keine Projekte gefunden.</div>
+            <div id="projects-empty" class="hidden">
+              <p id="projects-empty-text">Keine Projekte gefunden.</p>
+              <button id="projects-empty-new" class="btn-new-project hidden">Erstes Projekt anlegen</button>
+            </div>
           </div>
         </div>
       </div>
@@ -448,7 +475,7 @@
       <div class="dialog-box" style="max-width:500px">
         <div class="dialog-header">
           <h3>Kommentar hinzufügen</h3>
-          <button id="btn-cancel-comment" class="dialog-close" title="Schließen">
+          <button id="btn-cancel-comment" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -468,14 +495,14 @@
       <div class="dialog-box" style="max-width:760px">
         <div class="dialog-header">
           <h3>Tastenkürzel</h3>
-          <button id="btn-close-hotkeys" class="dialog-close" title="Schließen">
+          <button id="btn-close-hotkeys" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
         <div class="dialog-body-pad">
           <p id="hotkey-settings-hint">
-            Klicke „+ Hotkey" und drücke danach die gewünschte Tastenkombination
-            (mindestens mit Strg/Alt/Umschalt). Eine Kombination darf sowohl
+            Klicke „+ Hotkey“ und drücke danach die gewünschte Tastenkombination
+            (mindestens mit Strg, Alt oder Cmd). Eine Kombination darf sowohl
             einer Editor- als auch einer Global-Aktion zugewiesen sein — sie
             beeinflussen sich nicht gegenseitig, da Editor-Kürzel nur bei Fokus
             im Editor greifen. Hinweis: Strg+Alt-Kombinationen entsprechen auf
@@ -491,8 +518,8 @@
       <div class="modal-backdrop"></div>
       <div class="dialog-box modal-lg">
         <div class="dialog-header">
-          <h3>Hotkeys</h3>
-          <button id="btn-close-shortcuts" class="dialog-close" title="Schließen">
+          <h3>Tastenkürzel</h3>
+          <button id="btn-close-shortcuts" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -505,7 +532,7 @@
       <div class="dialog-box" style="max-width:560px">
         <div class="dialog-header">
           <h3>Projekt öffnen</h3>
-          <button id="btn-cancel-open" class="dialog-close" title="Schließen">
+          <button id="btn-cancel-open" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -522,20 +549,21 @@
 
     <div id="share-dialog" class="hidden">
       <div class="modal-backdrop"></div>
-      <div class="dialog-box" style="max-width:560px">
+      <div class="dialog-box" style="max-width:720px">
         <div class="dialog-header">
           <h3>Freigabe</h3>
-          <button id="btn-close-share" class="dialog-close" title="Schließen">
+          <button id="btn-close-share" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
         <div class="dialog-body-pad">
-          <p class="share-hint">Mitglieder arbeiten live mit dir – „Kann kommentieren" heißt lesen, kompilieren und kommentieren, aber nichts ändern. Alle brauchen ein bestätigtes Konto.</p>
+          <p class="share-hint">Mitglieder arbeiten live mit dir – „Kann kommentieren“ heißt lesen, kompilieren und kommentieren, aber nichts ändern; „Nur lesen“ heißt ansehen, kompilieren und PDF laden. Alle brauchen ein bestätigtes Konto.</p>
           <div id="share-invite-row">
             <input id="share-login-input" placeholder="Benutzername oder E-Mail" />
             <select id="share-role-select">
               <option value="editor">Kann bearbeiten</option>
               <option value="reviewer">Kann kommentieren</option>
+              <option value="viewer">Nur lesen</option>
             </select>
             <button id="btn-share-invite" class="primary">Hinzufügen</button>
           </div>
@@ -551,18 +579,18 @@
       <div class="modal-backdrop"></div>
       <div class="dialog-box modal-lg">
         <div class="dialog-header">
-          <h3>Settings</h3>
-          <button id="btn-close-settings" class="dialog-close" title="Schließen">
+          <h3>Einstellungen</h3>
+          <button id="btn-close-settings" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
         <div class="dialog-body">
           <div id="settings-tabs">
             <button class="tab-btn active" data-settings-tab="editor">Editor</button>
-            <button class="tab-btn" data-settings-tab="spelling">Spelling and language</button>
+            <button class="tab-btn" data-settings-tab="spelling">Rechtschreibung und Sprache</button>
             <button class="tab-btn" data-settings-tab="compiler">Compiler</button>
-            <button class="tab-btn" data-settings-tab="references">References</button>
-            <button class="tab-btn" data-settings-tab="appearance">Appearance</button>
+            <button class="tab-btn" data-settings-tab="references">Literatur</button>
+            <button class="tab-btn" data-settings-tab="appearance">Darstellung</button>
             <button class="tab-btn" data-settings-tab="ki">KI</button>
             <button class="tab-btn" data-settings-tab="mcp">MCP</button>
             <button class="tab-btn" data-settings-link="account">Konto ↗</button>
@@ -577,7 +605,7 @@
       <div class="dialog-box" style="max-width:860px">
         <div class="dialog-header">
           <h3>Server-Verwaltung</h3>
-          <button id="btn-close-admin" class="dialog-close" title="Schließen">
+          <button id="btn-close-admin" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -599,7 +627,7 @@
       <div class="dialog-box" style="max-width:640px">
         <div class="dialog-header">
           <h3>Profil</h3>
-          <button id="btn-close-profile" class="dialog-close" title="Schließen">
+          <button id="btn-close-profile" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -612,7 +640,7 @@
       <div class="dialog-box modal-lg">
         <div class="dialog-header">
           <h3>Hilfe &amp; Einführung</h3>
-          <button id="btn-close-help" class="dialog-close" title="Schließen">
+          <button id="btn-close-help" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
@@ -627,15 +655,16 @@
       <div id="history-view-header">
         <h1>Verlauf</h1>
         <div id="history-tabs">
-          <button id="history-tab-all" class="tab-btn active">All history</button>
+          <button id="history-tab-all" class="tab-btn active">Gesamter Verlauf</button>
           <button id="history-tab-labels" class="tab-btn">Labels</button>
+          <button id="history-tab-trash" class="tab-btn">Papierkorb</button>
         </div>
         <button id="btn-close-history">✕ Zurück zum Editor</button>
       </div>
       <div id="history-body">
         <aside id="history-file-tree"></aside>
         <section id="history-diff-pane">
-          <div id="history-diff-empty">Version links auswählen, um einen Diff zu sehen.</div>
+          <div id="history-diff-empty">Links eine Datei und rechts eine Version auswählen, um einen Diff zu sehen.</div>
           <div id="history-restore-bar" class="hidden"><button id="btn-history-restore" class="primary">Diese Datei auf die gewählte Version zurücksetzen</button></div>
           <div id="history-diff-content" class="hidden"></div>
         </section>
@@ -647,18 +676,18 @@
       <div class="modal-backdrop"></div>
       <div class="dialog-box" style="max-width:700px">
         <div class="dialog-header">
-          <h3>Add files</h3>
-          <button id="btn-close-new-file" class="dialog-close" title="Schließen">
+          <h3>Dateien hinzufügen</h3>
+          <button id="btn-close-new-file" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
         <div class="dialog-body">
           <div id="new-file-tabs">
-            <button class="tab-btn active" data-nf-tab="new">New file</button>
-            <button class="tab-btn" data-nf-tab="upload">Upload</button>
-            <button class="tab-btn" data-nf-tab="other-project">From another project</button>
-            <button class="tab-btn" data-nf-tab="external-url">From external URL</button>
-            <button class="tab-btn" data-nf-tab="references">References (Zotero, .bib, DOI)</button>
+            <button class="tab-btn active" data-nf-tab="new">Neue Datei</button>
+            <button class="tab-btn" data-nf-tab="upload">Hochladen</button>
+            <button class="tab-btn" data-nf-tab="other-project">Aus anderem Projekt</button>
+            <button class="tab-btn" data-nf-tab="external-url">Von externer URL</button>
+            <button class="tab-btn" data-nf-tab="references">Literatur (Zotero, .bib, DOI)</button>
           </div>
           <div id="new-file-tab-body"></div>
         </div>
@@ -669,16 +698,16 @@
       <div class="modal-backdrop"></div>
       <div class="dialog-box" style="max-width:500px">
         <div class="dialog-header">
-          <h3>New folder</h3>
-          <button id="btn-close-new-folder" class="dialog-close" title="Schließen">
+          <h3>Neuer Ordner</h3>
+          <button id="btn-close-new-folder" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
         <div class="dialog-body-pad">
-          <input id="new-folder-name-input" placeholder="Folder name" />
+          <input id="new-folder-name-input" placeholder="Ordnername" />
           <div class="dialog-buttons">
-            <button id="btn-cancel-new-folder" class="btn-secondary">Cancel</button>
-            <button id="btn-confirm-new-folder" class="primary">Create</button>
+            <button id="btn-cancel-new-folder" class="btn-secondary">Abbrechen</button>
+            <button id="btn-confirm-new-folder" class="primary">Anlegen</button>
           </div>
         </div>
       </div>
@@ -688,16 +717,16 @@
       <div class="modal-backdrop"></div>
       <div class="dialog-box" style="max-width:500px">
         <div class="dialog-header">
-          <h3>Copy project</h3>
-          <button id="btn-close-copy-project" class="dialog-close" title="Schließen">
+          <h3>Projekt kopieren</h3>
+          <button id="btn-close-copy-project" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
         <div class="dialog-body-pad">
-          <label>New name<input id="copy-project-name-input" /></label>
+          <label>Neuer Name<input id="copy-project-name-input" maxlength="100" /></label>
           <div class="dialog-buttons">
-            <button id="btn-cancel-copy-project" class="btn-secondary">Cancel</button>
-            <button id="btn-confirm-copy-project" class="primary">Copy</button>
+            <button id="btn-cancel-copy-project" class="btn-secondary">Abbrechen</button>
+            <button id="btn-confirm-copy-project" class="primary">Kopieren</button>
           </div>
         </div>
       </div>
@@ -707,13 +736,13 @@
       <div class="modal-backdrop"></div>
       <div class="dialog-box" style="max-width:440px">
         <div class="dialog-header">
-          <h3>Word count</h3>
-          <button id="btn-close-word-count" class="dialog-close" title="Schließen">
+          <h3>Wörter zählen</h3>
+          <button id="btn-close-word-count" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
         <div class="dialog-body-pad">
-          <div id="word-count-body">Loading…</div>
+          <div id="word-count-body">Lädt…</div>
         </div>
       </div>
     </div>
@@ -723,18 +752,54 @@
       <div class="dialog-box" style="max-width:500px">
         <div class="dialog-header">
           <h3>Datei existiert bereits</h3>
-          <button id="btn-upload-conflict-close" class="dialog-close" title="Schließen">
+          <button id="btn-upload-conflict-close" class="dialog-close" title="Schließen" aria-label="Schließen">
             <svg class="ui-icon"><use href="#i-close"></use></svg>
           </button>
         </div>
         <div class="dialog-body-pad">
-          <p>„<span id="upload-conflict-name"></span>" gibt es in diesem Ordner schon. Hochgeladene Datei überschreiben oder überspringen?</p>
+          <p>Die Datei „<span id="upload-conflict-name"></span>" gibt es in diesem Ordner schon. Hochgeladene Datei überschreiben oder überspringen?</p>
           <label id="upload-conflict-all-row"><input type="checkbox" id="upload-conflict-all" /> Für alle weiteren Konflikte übernehmen</label>
           <div class="dialog-buttons">
             <button class="btn-secondary" id="btn-upload-skip">Überspringen</button>
             <button id="btn-upload-overwrite" class="primary">Überschreiben</button>
           </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ersatz für prompt/confirm/alert (dialogs.js) -->
+  <div id="app-dialog" class="hidden" role="dialog" aria-modal="true" aria-labelledby="app-dialog-title">
+    <div class="modal-backdrop"></div>
+    <div class="dialog-box">
+      <div class="dialog-header">
+        <h3 id="app-dialog-title"></h3>
+        <button type="button" id="app-dialog-close" class="dialog-close" title="Schließen" aria-label="Schließen">
+          <svg class="ui-icon"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+      <form id="app-dialog-form" class="dialog-body-pad" novalidate>
+        <p id="app-dialog-text"></p>
+        <div id="app-dialog-field">
+          <label id="app-dialog-label" for="app-dialog-input"></label>
+          <input id="app-dialog-input" autocomplete="off" aria-describedby="app-dialog-error" />
+          <p id="app-dialog-error" role="alert"></p>
+        </div>
+        <div class="dialog-buttons">
+          <button type="button" id="app-dialog-cancel" class="btn-secondary">Abbrechen</button>
+          <button type="submit" id="app-dialog-ok" class="primary">OK</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="rescue-dialog" class="hidden" role="alertdialog" aria-labelledby="rescue-title">
+    <div class="modal-backdrop"></div>
+    <div class="dialog-box" style="max-width:640px">
+      <div class="dialog-header"><h3 id="rescue-title">Nicht übernommener Text</h3></div>
+      <div class="dialog-body-pad">
+        <div id="rescue-items" style="max-height:60vh;overflow:auto"></div>
+        <div class="dialog-buttons"><button type="button" class="btn-secondary" id="rescue-close">Schließen (Text verwerfen)</button></div>
       </div>
     </div>
   </div>

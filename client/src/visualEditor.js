@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
-import { StateField, StateEffect } from '@codemirror/state';
-import { EditorView, Decoration, WidgetType } from '@codemirror/view';
+import { StateField, StateEffect, Prec } from '@codemirror/state';
+import { EditorView, Decoration, WidgetType, keymap } from '@codemirror/view';
 import katex from 'katex';
 import { withPid } from './api.js';
+import { t } from './i18n.js';
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs'; // Legacy-Build, siehe pdfViewer.js
 
 // Visual-Modus: dieselbe LaTeX-Quelle, nur per Dekorationen
@@ -213,7 +214,7 @@ class ImageWidget extends WidgetType {
     if (!this.file || /\.eps$/i.test(this.file)) {
       const note = document.createElement('span');
       note.className = this.file ? 'cm-v-chip' : 'cm-v-chip cm-v-missing';
-      note.textContent = this.file ? this.rawPath : `Bild fehlt: ${this.rawPath}`;
+      note.textContent = this.file ? this.rawPath : t`Bild fehlt: ${this.rawPath}`;
       el.appendChild(note);
       return el;
     }
@@ -223,7 +224,7 @@ class ImageWidget extends WidgetType {
     img.addEventListener('load', () => view.requestMeasure());
     const url = withPid(`/api/raw?path=${encodeURIComponent(this.file)}`);
     if (/\.pdf$/i.test(this.file)) {
-      pdfThumb(url).then((src) => (img.src = src)).catch(() => (img.alt = `PDF nicht lesbar: ${this.rawPath}`));
+      pdfThumb(url).then((src) => (img.src = src)).catch(() => (img.alt = t`PDF nicht lesbar: ${this.rawPath}`));
     } else {
       img.src = url;
     }
@@ -374,9 +375,9 @@ const columnAligns = (spec) =>
 
 function cellParts(tex) {
   const parts = [];
-  const pushText = (t) => {
-    const p = plain(t).replace(ESCAPED, '$1');
-    if (p) parts.push({ text: (/^\s/.test(t) ? ' ' : '') + p + (/\s$/.test(t) ? ' ' : '') });
+  const pushText = (str) => {
+    const p = plain(str).replace(ESCAPED, '$1');
+    if (p) parts.push({ text: (/^\s/.test(str) ? ' ' : '') + p + (/\s$/.test(str) ? ' ' : '') });
   };
   let pos = 0;
   for (const m of scanMath(tex, 0, tex.length)) {
@@ -470,14 +471,14 @@ function build(state, resolveImage, getPreamble) {
     title = { title: preambleArg(pre, 'title'), author: preambleArg(pre, 'author'), date: preambleArg(pre, 'date') };
     // Beim Öffnen steht der Cursor auf 0 → Präambel bleibt trotzdem zu; Klick springt ans Ende der Zeile.
     if (!check('preamble', 0, line.to)) {
-      decos.push(Decoration.replace({ widget: new TextWidget('Präambel', 'cm-v-preamble', true, line.to), block: true }).range(0, line.to));
+      decos.push(Decoration.replace({ widget: new TextWidget(t('Präambel'), 'cm-v-preamble', true, line.to), block: true }).range(0, line.to));
     }
   }
   const end = s.indexOf('\\end{document}', bodyFrom);
   if (end >= 0) {
     const line = doc.lineAt(end);
     bodyTo = line.from;
-    if (!touched(line.from, text.length)) decos.push(Decoration.replace({ block: true }).range(line.from, text.length));
+    if (!touched(line.from, text.length)) decos.push(hidden.range(line.from, text.length));
   }
 
   // Kapiteldateien haben keine eigene Präambel: die der Hauptdatei gilt mit, eigene Definitionen zuletzt.
@@ -519,8 +520,9 @@ function build(state, resolveImage, getPreamble) {
 
   // 4) Zeilenweise: Listen (Aufzählungszeichen/Nummern), reine Umgebungszeilen, \maketitle.
   const lists = [];
+  // Ohne `block`: ein Block-Replace ohne Widget bringt beim Tippen davor das DOM-Lesen zum Absturz (#288).
   const hideLine = (line) => {
-    if (!touched(line.from, line.to)) decos.push(Decoration.replace({ block: true }).range(line.from, line.to));
+    if (!touched(line.from, line.to)) decos.push(hidden.range(line.from, line.to));
   };
   for (let n = doc.lineAt(bodyFrom).number + (bodyFrom > 0 ? 1 : 0); n <= doc.lines; n++) {
     const line = doc.line(n);
@@ -604,7 +606,7 @@ function build(state, resolveImage, getPreamble) {
 }
 
 // Eine Zeile reinen Texts kann keine Struktur ändern (auch nicht mit dem Getippten).
-const plainLine = (t) => !!t.trim() && !/[\\$%{}&~[\]]/.test(t);
+const plainLine = (s) => !!s.trim() && !/[\\$%{}&~[\]]/.test(s);
 
 // Getippt in einer reinen Textzeile außerhalb gerenderter Konstrukte: Dekorationen nur verschieben.
 // ponytail: mehrzeiliges \newcommand in einer Kapiteldatei fällt hier durch, bis zum nächsten Neuaufbau.
@@ -622,6 +624,27 @@ function reusable(v, tr) {
     });
   });
   return ok && n === 1;
+}
+
+// Enter in einer Liste wie in Textprogrammen: nächster Eintrag; auf dem leeren letzten Eintrag endet die Liste.
+export function listEnter({ state, dispatch }) {
+  const { main, ranges } = state.selection;
+  if (state.readOnly || ranges.length > 1 || !main.empty) return false;
+  const line = state.doc.lineAt(main.head);
+  const m = /^(\s*)\\item(?:\s*\[[^\]]*\])?(?:\s+|$)/.exec(line.text);
+  if (!m || main.head < line.from + m[0].length) return false;
+  if (line.text.length > m[0].length) {
+    dispatch(state.update(state.replaceSelection(`\n${m[1]}\\item `), { scrollIntoView: true, userEvent: 'input' }));
+    return true;
+  }
+  const next = line.number < state.doc.lines && state.doc.line(line.number + 1);
+  if (!next || !/^\s*\\end\{(itemize|enumerate|description)\}\s*$/.test(next.text)) return false;
+  dispatch(state.update({
+    changes: [{ from: line.from, to: next.from }, { from: next.to, insert: '\n' }],
+    selection: { anchor: next.to - (next.from - line.from) + 1 },
+    scrollIntoView: true, userEvent: 'input',
+  }));
+  return true;
 }
 
 export function visualMode({ resolveImage, getPreamble = () => '' }) {
@@ -647,7 +670,7 @@ export function visualMode({ resolveImage, getPreamble = () => '' }) {
     },
     provide: (f) => EditorView.decorations.from(f, (v) => v.deco),
   });
-  return [field, EditorView.editorAttributes.of({ class: 'cm-visual' })];
+  return [field, Prec.high(keymap.of([{ key: 'Enter', run: listEnter }])), EditorView.editorAttributes.of({ class: 'cm-visual' })];
 }
 
 export const _forTests = { parseTabular, parseMacros, parseGraphicspath };

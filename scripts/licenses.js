@@ -435,7 +435,7 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`,
 // Parts of the package under other licenses than its LICENSE file.
 const EXTRA_NOTICES = {
   hono: {
-    version: '4.13.24',
+    version: '4.13.28',
     notices: [
       {
         title: 'Parts derived from goober (MIT)',

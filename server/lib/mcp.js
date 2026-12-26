@@ -4,7 +4,7 @@
 // AI tools (Claude Desktop/Code, Cursor) can work on projects with a per-user token.
 // JSON-RPC 2.0 by hand - the handful of methods needed don't justify the SDK.
 // Token rights (single switches): read, comment, edit, create, delete, move, compile - for all projects or per selected project.
-// Access to a project is always bounded by the user's own access (owner/admin/shared member); reviewers get at most read+comment.
+// Access to a project is always bounded by the user's own access (owner/admin/shared member); reviewers get at most read+comment, viewers read.
 const fs = require('fs');
 const path = require('path');
 const auth = require('./auth');
@@ -14,8 +14,9 @@ const collab = require('./collab');
 const mcpAuthor = (a) => ({ id: a.user.id, name: `${auth.toPublicUser(a.user).username} (KI: ${a.name})`, via: 'mcp' });
 const comments = require('./comments');
 const treeOps = require('./treeOps');
-const { buildTree, isTextFile, safeResolve, isIgnored, canonRel } = require('./fsTree');
+const { buildTree, isTextFile, safeResolve, isIgnored, canonRel, assertNewNames } = require('./fsTree');
 const { searchProject } = require('./search');
+const { errorText } = require('./errors');
 const { findMainCandidate } = require('./compile');
 const legal = require('./legal');
 
@@ -85,6 +86,12 @@ function summarize(result) {
   return head + part('Fehler', result.errors || []) + part('Warnungen', result.warnings || []) + (!(result.errors || []).length && !result.success ? '\nLog-Ende:\n' + result.log.split('\n').slice(-15).join('\n') : '');
 }
 
+// Rights of a token/chat mode, capped by the user's role in the project (allow-list: unknown role = read only).
+function capPerms(role, perms) {
+  if (role === 'owner' || role === 'editor') return perms;
+  return perms.filter((p) => p === 'read' || (p === 'comment' && role === 'reviewer'));
+}
+
 function createMcp(ctx) {
   const lastCompile = new Map(); // root -> compact text of the last compile
   const jobs = new Map(); // root -> compile job (one at a time per project)
@@ -108,7 +115,7 @@ function createMcp(ctx) {
     const total = job.actualMs !== undefined ? job.actualMs : job.endedAt - job.startedAt;
     const diff = total - job.estimateMs;
     const dev = `Dauer ${secs(total)}, geschätzt ${secs(job.estimateMs)}, Abweichung ${diff >= 0 ? '+' : '-'}${secs(Math.abs(diff))} (${diff >= 0 ? '+' : '-'}${Math.round((100 * Math.abs(diff)) / job.estimateMs)} %).`;
-    return `Fertig (100 %). ${dev}\n${job.text}`;
+    return `Fertig (100 %). ${dev}\n${asData(job.text)}`;
   }
 
   // Token's project scope + the user's own access, both enforced per call.
@@ -127,7 +134,7 @@ function createMcp(ctx) {
   // Rights of the token in one project, capped by the user's role there.
   function permsAt(a, root) {
     const list = (a.projects ? a.projects[ctx.projectIdOf(root)] : a.perms) || [];
-    return ctx.roleOf(a.user, root) === 'reviewer' ? list.filter((p) => p === 'read' || p === 'comment') : list;
+    return capPerms(ctx.roleOf(a.user, root), list);
   }
 
   const anyPerms = (a) => new Set(a.projects ? Object.values(a.projects).flat() : a.perms);
@@ -195,7 +202,7 @@ function createMcp(ctx) {
         if (!ctx.searchAllowed(a.user)) throw new Error('Zu viele Suchanfragen. Bitte später erneut probieren.');
         const res = await searchProject(root, String(args.query || ''), { regex: !!args.regex, caseSensitive: !!args.case_sensitive });
         const rows = res.slice(0, 50).map((r) => `${r.file}:${r.line}: ${cap(r.lineText.trim())}`);
-        return rows.length ? asData(rows.join('\n') + (res.length > 50 ? `\n… (${res.length - 50} weitere Zeilen)` : '')) : 'Keine Treffer.';
+        return rows.length ? asData(rows.join('\n') + (res.length > 50 || res.more ? `\n… (${res.more ? 'mindestens ' : ''}${Math.max(res.length - 50, 1)} weitere Zeilen)` : '')) : 'Keine Treffer.';
       }
     ),
 
@@ -301,6 +308,7 @@ function createMcp(ctx) {
         const root = resolveRoot(a, args);
         const rel = textPath(root, args.path);
         if (typeof args.new_text !== 'string') throw new Error('new_text fehlt.');
+        ctx.checkSpace?.(root, Buffer.byteLength(args.new_text) - Buffer.byteLength(String(args.old_text ?? '')));
         let line;
         try {
           // Built-in AI agent: tracked change, accepted/rejected in the review panel.
@@ -333,15 +341,19 @@ function createMcp(ctx) {
       async (a, args) => {
         const root = resolveRoot(a, args);
         const rel = anyPath(root, args.path);
+        assertNewNames(root, safeResolve(root, rel));
         if (args.encoding === 'base64') {
           const abs = safeResolve(root, rel);
           if (fs.existsSync(abs)) throw new Error('Datei existiert bereits.');
+          const data = Buffer.from(String(args.content || ''), 'base64');
+          ctx.checkSpace?.(root, data.length);
           fs.mkdirSync(path.dirname(abs), { recursive: true });
-          fs.writeFileSync(abs, Buffer.from(String(args.content || ''), 'base64'));
+          fs.writeFileSync(abs, data);
           return `${rel} hochgeladen (${fs.statSync(abs).size} B).`;
         }
         if (args.encoding && args.encoding !== 'utf8') throw new Error('encoding: "utf8" oder "base64".');
         textPath(root, rel);
+        ctx.checkSpace?.(root, Buffer.byteLength(String(args.content || '')));
         treeOps.createFile(root, rel);
         if (args.content) collab.editText(root, rel, () => String(args.content));
         return `${rel} angelegt.`;
@@ -372,6 +384,7 @@ function createMcp(ctx) {
         if (!fs.existsSync(absFrom)) throw new Error('Nicht gefunden.');
         if (fs.existsSync(absTo)) throw new Error('Am Ziel existiert bereits eine Datei/ein Ordner.');
         if (absTo.startsWith(absFrom + path.sep)) throw new Error('Ein Ordner kann nicht in sich selbst verschoben werden.');
+        assertNewNames(root, absTo, path.basename(absFrom));
         collab.flushRoot(root);
         fs.mkdirSync(path.dirname(absTo), { recursive: true });
         fs.renameSync(absFrom, absTo);
@@ -388,11 +401,11 @@ function createMcp(ctx) {
     if (t.perm && !anyPerms(a).has(t.perm)) return denied(' - dieser Token hat das Recht nicht');
     try {
       const args = (params && params.arguments) || {};
-      // Per project: the token's rights there, reviewers at most read+comment.
+      // Per project: the token's rights there, capped by the user's role.
       if (t.perm && !permsAt(a, resolveRoot(a, args)).includes(t.perm)) return denied(' in diesem Projekt');
       return { content: [{ type: 'text', text: await t.run(a, args) }] };
     } catch (e) {
-      return { isError: true, content: [{ type: 'text', text: e.message }] };
+      return { isError: true, content: [{ type: 'text', text: errorText(e.message) }] };
     }
   }
 
@@ -422,7 +435,7 @@ function createMcp(ctx) {
       if (method === 'tools/call') return ok(await callTool(a, params));
       return { jsonrpc: '2.0', id, error: { code: -32601, message: `Methode nicht unterstützt: ${method}` } };
     } catch (e) {
-      return { jsonrpc: '2.0', id, error: { code: e.rpc || -32603, message: e.message } };
+      return { jsonrpc: '2.0', id, error: { code: e.rpc || -32603, message: errorText(e.message) } };
     }
   }
 
@@ -454,4 +467,4 @@ function createMcp(ctx) {
 
 const MAX_BATCH = 20;
 
-module.exports = { createMcp, textPath };
+module.exports = { createMcp, textPath, capPerms };

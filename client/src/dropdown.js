@@ -12,7 +12,7 @@ let current = null; // { menu, anchor, onClose }
 function buildItem(item, close) {
   if (item.type === 'divider') {
     const el = document.createElement('div');
-    el.className = 'ui-dropdown-divider';
+    el.className = 'ui-dropdown-divider' + (item.write ? ' write-action' : '');
     return el;
   }
   if (item.type === 'header') {
@@ -24,7 +24,7 @@ function buildItem(item, close) {
 
   const row = document.createElement('button');
   row.type = 'button';
-  row.className = 'ui-dropdown-item' + (item.checked ? ' is-selected' : '');
+  row.className = 'ui-dropdown-item' + (item.checked ? ' is-selected' : '') + (item.write ? ' write-action' : '');
 
   const icon = document.createElement('span');
   icon.className = 'item-icon';
@@ -114,6 +114,18 @@ function onKey(e) {
   if (e.key === 'Escape') {
     e.stopPropagation();
     closeDropdown();
+  }
+  if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && current.menu.contains(document.activeElement)) {
+    e.preventDefault();
+    const items = [...document.activeElement.closest('.ui-dropdown').querySelectorAll(':scope > .ui-dropdown-item, :scope > .ui-dropend > .ui-dropdown-item')];
+    const step = e.key === 'ArrowDown' ? 1 : -1;
+    const from = items.indexOf(document.activeElement);
+    // ausgeblendete und deaktivierte Einträge nehmen keinen Fokus an → weiter
+    for (let n = 1; n < items.length; n++) {
+      const item = items[(from + step * n + items.length) % items.length];
+      item.focus();
+      if (document.activeElement === item) break;
+    }
   }
 }
 

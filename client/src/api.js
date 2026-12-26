@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
+import { t, tServer } from './i18n.js';
+
 function getCookie(name) {
   const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
   return match ? decodeURIComponent(match[1]) : null;
@@ -22,8 +24,9 @@ export function withPid(url) {
 const pidHeader = () => (projectId ? { 'X-Project-Id': projectId } : {});
 const goneCheck = (data) => data && data.projectGone && window.dispatchEvent(new CustomEvent('lide-project-gone'));
 
-async function req(method, url, body) {
-  const headers = { ...(body ? { 'Content-Type': 'application/json' } : {}), ...pidHeader() };
+// pid: fester Projektbezug für lange Läufe, unabhängig davon, was das Fenster inzwischen zeigt
+async function req(method, url, body, pid) {
+  const headers = { ...(body ? { 'Content-Type': 'application/json' } : {}), ...pidHeader(), ...(pid ? { 'X-Project-Id': pid } : {}) };
   if (MUTATING.has(method)) {
     const csrf = getCookie('csrfToken');
     if (csrf) headers['X-CSRF-Token'] = csrf;
@@ -36,13 +39,14 @@ async function req(method, url, body) {
   const data = await res.json().catch(() => ({}));
   // Desktop app: answers from cache/local copy (or none at all) mean the server is unreachable.
   window.dispatchEvent(new CustomEvent('lide-offline', { detail: res.headers.get('X-Offline') === '1' || !!data.offline }));
-  goneCheck(data);
-  if (!res.ok) throw Object.assign(new Error(data.error || `${res.status} ${res.statusText}`), { status: res.status, data });
+  if (!pid || pid === projectId) goneCheck(data);
+  if (!res.ok) throw Object.assign(new Error(tServer(data.error) || `${res.status} ${res.statusText}`), { status: res.status, data });
   return data;
 }
 
 export const authApi = {
   me: () => req('GET', '/api/auth/me'),
+  checkInvite: (token) => req('POST', '/api/auth/invite-check', { token }),
   register: (token, username, email, password) => req('POST', '/api/auth/register', { token, username, email, password }),
   login: (login, password, rememberMe) => req('POST', '/api/auth/login', { login, password, rememberMe }),
   logout: () => req('POST', '/api/auth/logout'),
@@ -90,7 +94,7 @@ export const adminApi = {
 };
 
 export const api = {
-  aiPost: (url, body) => req('POST', url, body), // KI-Chat: /api/ai/tools|tool|snapshot
+  aiPost: (url, body, pid) => req('POST', url, body, pid), // KI-Chat: /api/ai/tools|tool|snapshot
   listProjects: () => req('GET', '/api/projects/list'),
   openProject: (ref) => req('POST', '/api/projects/open', typeof ref === 'string' ? { root: ref } : ref), // { projectId } or typed folder path
   createProject: (name) => req('POST', '/api/projects/create', { name }),
@@ -113,12 +117,12 @@ export const api = {
     xhr.setRequestHeader('Content-Type', 'application/zip');
     if (csrf) xhr.setRequestHeader('X-CSRF-Token', csrf);
     if (onProgress) xhr.upload.onprogress = (e) => e.lengthComputable && onProgress(Math.round((e.loaded / e.total) * 100));
-    xhr.onerror = () => reject(new Error('Netzwerkfehler'));
+    xhr.onerror = () => reject(new Error(t('Netzwerkfehler')));
     xhr.onload = () => {
       let data = {};
       try { data = JSON.parse(xhr.responseText); } catch { /* keine JSON-Antwort */ }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-      else reject(new Error(data.error || `${xhr.status} ${xhr.statusText}`));
+      else reject(new Error(tServer(data.error) || `${xhr.status} ${xhr.statusText}`));
     };
     xhr.send(file);
   }),
@@ -133,6 +137,7 @@ export const api = {
   createFolder: (relPath) => req('POST', '/api/tree/folder', { path: relPath }),
   createFile: (relPath) => req('POST', '/api/tree/file', { path: relPath }),
   renamePath: (relPath, newName) => req('POST', '/api/tree/rename', { path: relPath, newName }),
+  copyPath: (relPath, targetDir) => req('POST', '/api/tree/copy', { path: relPath, targetDir }),
   // Distinct from the generic req() helper: a 409 means "name conflict at the
   // destination" (not a real error) - the caller decides whether to ask the
   // user to overwrite, so it's returned as data instead of being thrown.
@@ -145,20 +150,24 @@ export const api = {
     });
     const data = await res.json().catch(() => ({}));
     goneCheck(data);
-    if (res.status === 409 && data.conflict) return { conflict: true };
-    if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
+    if (res.status === 409 && data.conflict) return { conflict: true, isDir: data.isDir };
+    if (!res.ok) throw new Error(tServer(data.error) || `${res.status} ${res.statusText}`);
     return data;
   },
   deletePath: (relPath) => req('DELETE', `/api/tree?path=${encodeURIComponent(relPath)}`),
   uploadFile: (dir, name, contentBase64, overwrite = false) =>
     req('POST', '/api/tree/upload', { dir, name, content: contentBase64, overwrite }),
   collabEpoch: (relPath) => req('GET', `/api/collab/epoch?path=${encodeURIComponent(relPath)}`),
+  // Ohne req(): die Desktop-App antwortet lokal, das sagt nichts über die Verbindung (#293).
+  pdfStatus: () => fetch(withPid('/api/pdf/status')).then((r) => (r.ok ? r.json() : null)).catch(() => null),
   compile: (overrides) => req('POST', '/api/compile', overrides ? { overrides } : undefined),
   clearCache: () => req('POST', '/api/compile/clear-cache'),
   getComments: () => req('GET', '/api/comments'),
   addComment: (relPath, from, to, anchorText, text) =>
     req('POST', '/api/comments', { path: relPath, from, to, anchorText, text }),
   deleteComment: (relPath, id) => req('DELETE', `/api/comments/${encodeURIComponent(id)}?path=${encodeURIComponent(relPath)}`),
+  resolveComment: (relPath, id, resolved) => req('POST', `/api/comments/${encodeURIComponent(id)}/resolve`, { path: relPath, resolved }),
+  claimComment: (relPath, id, release) => req('POST', `/api/comments/${encodeURIComponent(id)}/claim`, { path: relPath, release }),
   editComment: (relPath, id, text) => req('PATCH', `/api/comments/${encodeURIComponent(id)}`, { path: relPath, text }),
   addReply: (relPath, id, text) => req('POST', `/api/comments/${encodeURIComponent(id)}/replies`, { path: relPath, text }),
   editReply: (relPath, id, rid, text) =>
@@ -168,10 +177,14 @@ export const api = {
   restoreHistoryFile: (id, file) => req('POST', '/api/history/restore', { id, file }),
   forwardSync: (relPath, line) => req('GET', `/api/synctex/forward?file=${encodeURIComponent(relPath)}&line=${line}`),
   inverseSync: (page, x, y) => req('GET', `/api/synctex/inverse?page=${page}&x=${x}&y=${y}`),
-  getWordCount: () => req('GET', '/api/wordcount'),
+  // texts: only offline in the desktop app, where open edits have not reached any file yet
+  getWordCount: (texts) => (texts ? req('POST', '/api/wordcount', { texts }) : req('GET', '/api/wordcount')),
   getSettings: () => req('GET', '/api/settings'),
   saveSettings: (patch) => req('POST', '/api/settings', patch),
   getHistory: () => req('GET', '/api/history'),
+  getTrash: () => req('GET', '/api/history/trash'),
+  restoreTrash: (id) => req('POST', '/api/history/trash/restore', { id }),
+  emptyTrash: () => req('DELETE', '/api/history/trash'),
   addHistoryLabel: (id, name) => req('POST', '/api/history/label', { id, name }),
   getHistoryDiff: (id, to, file) =>
     req('GET', `/api/history/diff?id=${encodeURIComponent(id)}&to=${encodeURIComponent(to)}&file=${encodeURIComponent(file)}`),

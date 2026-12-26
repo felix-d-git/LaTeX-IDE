@@ -5,6 +5,12 @@ export const ZOOM_MIN = 0.25;
 export const ZOOM_MAX = 3;
 const STEP = 1.1;
 
+// Seitenfeld: ganze Zahl von 1 bis total, sonst null.
+export const parsePage = (text, total) => {
+  const n = /^\s*\d+\s*$/.test(text) ? Number(text) : 0;
+  return n >= 1 && n <= total ? n : null;
+};
+
 export function wheelScale(scale, deltaY) {
   if (!deltaY) return scale;
   const next = deltaY < 0 ? scale * STEP : scale / STEP;

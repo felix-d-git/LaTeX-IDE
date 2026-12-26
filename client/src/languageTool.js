@@ -3,7 +3,9 @@
 // Grammatik/Rechtschreibung über einen selbst betriebenen LanguageTool-Server
 // (LANGUAGETOOL_URL in der Server-.env; ohne Eintrag liefert /api/languagetool 501).
 import { api } from './api.js';
+import { verbatimRanges } from './latexLint.js';
 import { buildDiagnostics, trackResult, LT_TIMEOUT_MS } from './ltLogic.js';
+import { t } from './i18n.js';
 
 // LaTeX-Markup als "markup" annotieren: LanguageTool prüft nur den Text,
 // Offsets der Treffer beziehen sich trotzdem auf das Original.
@@ -30,13 +32,24 @@ function interpretAs(m) {
 
 export function annotate(text) {
   const out = [];
-  let last = 0;
-  for (const m of text.matchAll(MARKUP_RE)) {
-    if (m.index > last) out.push({ text: text.slice(last, m.index) });
-    out.push({ markup: m[0], interpretAs: interpretAs(m[0]) });
-    last = m.index + m[0].length;
+  const prose = (from, to) => {
+    const part = text.slice(from, to);
+    let last = 0;
+    for (const m of part.matchAll(MARKUP_RE)) {
+      if (m.index > last) out.push({ text: part.slice(last, m.index) });
+      out.push({ markup: m[0], interpretAs: interpretAs(m[0]) });
+      last = m.index + m[0].length;
+    }
+    if (last < part.length) out.push({ text: part.slice(last) });
+  };
+  // Verbatim-Blöcke ganz als Markup: nicht geprüft, Offsets bleiben (#276).
+  let done = 0;
+  for (const [from, to] of verbatimRanges(text)) {
+    prose(done, from);
+    out.push({ markup: text.slice(from, to), interpretAs: '\n\n' });
+    done = to;
   }
-  if (last < text.length) out.push({ text: text.slice(last) });
+  prose(done, text.length);
   return out;
 }
 
@@ -81,10 +94,10 @@ async function checkLocal(url, data, language) {
   try {
     r = await fetch(u, { ...opts, signal: AbortSignal.timeout(LT_TIMEOUT_MS) });
   } catch (e) {
-    if (e && e.name === 'TimeoutError') throw new Error('keine Antwort innerhalb von 60 s');
+    if (e && e.name === 'TimeoutError') throw new Error(t('keine Antwort innerhalb von 60 s'));
     throw new Error(await diagnoseFetchError(url));
   }
-  if (!r.ok) throw new Error(`LanguageTool antwortet mit ${r.status}.`);
+  if (!r.ok) throw new Error(t`LanguageTool antwortet mit ${r.status}.`);
   return r.json();
 }
 
@@ -93,9 +106,9 @@ async function checkLocal(url, data, language) {
 export async function diagnoseFetchError(url, doFetch = fetch) {
   try {
     await doFetch(normalizeLtUrl(url) + '/v2/languages', { mode: 'no-cors', signal: AbortSignal.timeout(5000) });
-    return 'Server läuft, aber der Browser darf seine Antwort nicht lesen. LanguageTool beenden und neu starten mit --allow-origin ohne Wert (unter Windows wird ein * zu einem Dateinamen)';
+    return t('Server läuft, aber der Browser darf seine Antwort nicht lesen. LanguageTool beenden und neu starten mit --allow-origin ohne Wert (unter Windows wird ein * zu einem Dateinamen)');
   } catch {
-    return 'keine Verbindung (Server gestoppt oder vom Browser blockiert, z. B. Zugriff auf lokale Geräte nicht erlaubt oder HTTPS→http)';
+    return t('keine Verbindung (Server gestoppt oder vom Browser blockiert, z. B. Zugriff auf lokale Geräte nicht erlaubt oder HTTPS→http)');
   }
 }
 
@@ -160,7 +173,7 @@ async function fetchDiagnostics(text, { lang, dictionary = [], ltUrl = '' }, onA
       retryAt = Date.now() + 30000; // nicht bei jedem Tastendruck neu versuchen
       const r = trackResult(fails, false);
       fails = r.fails;
-      if (r.justShown) errorToast = showToast(ltUrl ? `LanguageTool nicht erreichbar (${ltUrl}): ${e.message}. Siehe Einstellungen → Rechtschreibung.` : `LanguageTool des Servers nicht erreichbar: ${e.message}.`);
+      if (r.justShown) errorToast = showToast(ltUrl ? t`LanguageTool nicht erreichbar (${ltUrl}): ${e.message}. Siehe Einstellungen → Rechtschreibung.` : t`LanguageTool des Servers nicht erreichbar: ${e.message}.`);
     }
     return null;
   }

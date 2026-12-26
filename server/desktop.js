@@ -16,11 +16,12 @@ const crypto = require('crypto');
 const httpProxy = require('http-proxy');
 // Shared projects bring other people's files: latexmkrc stays off here, whatever the environment says (#111).
 delete process.env.LATEXMK_ALLOW_RC;
-const { compile, findMainCandidate, OUT_DIR, pdfNameFor } = require('./lib/compile');
+const { compile, findMainCandidate, OUT_DIR, pdfNameFor, pdfStatus } = require('./lib/compile');
 const synctex = require('./lib/synctex');
 const wordcount = require('./lib/wordcount');
+const { safeErrors } = require('./lib/errors');
 const { buildTree, pickStartFile, isTextFile } = require('./lib/fsTree');
-const { syncFolder, moveDir, conflictName, sha1, syncTargets, flushAll, staleNotice } = require('./lib/localSync');
+const { syncFolder, moveDir, conflictName, sha1, syncTargets, flushAll, staleNotice, writeAtomic } = require('./lib/localSync');
 const legal = require('./lib/legal');
 const { resolveOpenPath } = require('./lib/openPath');
 const { checkUrl, verifyDownload, updateSource } = require('./lib/desktopAssets');
@@ -193,6 +194,7 @@ const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch
 // Same security headers as the server (#115), on every answer: own pages, local routes and the
 // /api proxy (it only forwards content-type/-disposition/cache-control, never the server's headers).
 app.use(securityHeaders());
+app.use(safeErrors); // #256: keine lokalen Pfade in Fehlermeldungen
 
 // DNS rebinding / other local sites: only our own origin may talk to us.
 app.use((req, res, next) => {
@@ -336,6 +338,21 @@ function newer(a, b) {
 
 const UPDATE_OS = { win32: 'windows', darwin: 'macos' }[process.platform];
 
+// Erst wenn der neue Prozess wirklich läuft, darf sich die App beenden (#282).
+async function launch(cmd, args) {
+  try {
+    await new Promise((resolve, reject) => {
+      const child = spawn(cmd, args, { detached: true, stdio: 'ignore' });
+      child.once('error', reject).once('spawn', () => {
+        child.unref();
+        resolve();
+      });
+    });
+  } catch (e) {
+    throw new Error(`Das Update konnte nicht gestartet werden (${e.code || 'unbekannter Fehler'}). Die App läuft weiter.`);
+  }
+}
+
 let latest = null; // version offered by the server
 let installing = false;
 app.get('/api/desktop/update', ah(async (req, res) => {
@@ -367,6 +384,9 @@ app.post('/api/desktop/update/install', ah(async (req, res) => {
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
     const buf = Buffer.from(await r.arrayBuffer());
     verifyDownload(buf, r.headers.get('x-content-sha256')); // corrupt/truncated/swapped → abort before writing (#147)
+    // Wie beim Schließen des Fensters: erst alle lokalen Änderungen zum Server (#282). Was dabei nicht
+    // durchgeht, bleibt in der lokalen Kopie und wird beim nächsten Start abgeglichen.
+    await flushForQuit();
     if (process.platform === 'darwin') {
       const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'latexide-update-'));
       const zip = path.join(tmp, 'update.zip');
@@ -380,13 +400,13 @@ app.post('/api/desktop/update/install', ah(async (req, res) => {
       }
       fs.rmSync(tmp, { recursive: true, force: true });
       const starter = path.join(appDir, '..', 'LatexIDE.command');
-      spawn('/bin/bash', ['-c', 'sleep 2; exec /bin/bash "$0"', starter], { detached: true, stdio: 'ignore' }).unref();
+      await launch('/bin/bash', ['-c', 'sleep 2; exec /bin/bash "$0"', starter]);
       res.json({ ok: true });
       return setTimeout(() => process.exit(0), 500);
     }
     const exe = path.join(os.tmpdir(), `LatexIDE-Setup-${latest}.exe`);
     fs.writeFileSync(exe, buf);
-    spawn(exe, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], { detached: true, stdio: 'ignore' }).unref();
+    await launch(exe, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART']);
     res.json({ ok: true });
     setTimeout(() => process.exit(0), 500);
   } catch (e) {
@@ -461,7 +481,6 @@ let current = readJson(path.join(MIRROR_DIR, 'current.json'), null); // { projec
 // (local copy, mirror, cache) must belong to the project the window shows, not to `current`.
 let activeProjectId = current && current.projectId;
 const wantedProject = (req) => req.get('x-project-id') || req.query.pid || activeProjectId;
-const wordCounts = new Map();
 
 // --- offline copy of owned projects ---
 
@@ -654,7 +673,7 @@ async function syncMirror(want) {
         if (!res.ok) throw new Error(`Download fehlgeschlagen: ${f.path} (HTTP ${res.status})`);
         const abs = inside(dir, f.path);
         fs.mkdirSync(path.dirname(abs), { recursive: true });
-        fs.writeFileSync(abs, Buffer.from(await res.arrayBuffer()));
+        writeAtomic(abs, Buffer.from(await res.arrayBuffer()));
         index[f.path] = f.sha1;
       })
     );
@@ -699,11 +718,6 @@ app.post('/api/compile', express.json({ limit: '50mb' }), (req, res) => {
     }
     writeJson(indexPath, index);
     const result = await compile(proj.dir, proj.mainFile, proj.settings);
-    if (result.pdfPath) {
-      try {
-        wordCounts.set(proj.dir, wordcount.countWords(proj.dir, proj.mainFile));
-      } catch {}
-    }
     return { status: 200, body: result };
   });
   compileChain = run.catch(() => {});
@@ -744,10 +758,30 @@ app.get('/api/pdf', (req, res) => {
   }
 });
 
-app.get('/api/wordcount', (req, res) => {
-  const stats = current && wordCounts.get(current.dir);
-  if (!stats) return res.status(404).json({ error: 'File not found or not readable.' });
-  res.json(stats);
+// #293: lokal gibt es nur das PDF des zuletzt kompilierten Projekts, sonst keines.
+app.get('/api/pdf/status', (req, res) => {
+  const mine = current && current.projectId === wantedProject(req) && current.mainFile;
+  res.json(mine ? pdfStatus(current.dir, mainPdf(current), current.mainFile) : { path: null, stale: false });
+});
+
+// Online zählt der Server (Live-Stand), offline die lokale Kopie samt der offenen Editortexte.
+app.post('/api/wordcount', express.json({ limit: '50mb' }), (req, res) => {
+  const proj = offlineProject(wantedProject(req));
+  if (!proj) return res.status(404).json({ error: 'Datei nicht gefunden oder nicht lesbar.' });
+  try {
+    res.json(wordcount.countWords(proj.dir, proj.mainFile, (req.body && req.body.texts) || {}));
+  } catch {
+    res.status(404).json({ error: 'Datei nicht gefunden oder nicht lesbar.' });
+  }
+});
+app.get('/api/wordcount', (req, res, next) => {
+  const proj = !online && offlineProject(wantedProject(req));
+  if (!proj) return next();
+  try {
+    res.json(wordcount.countWords(proj.dir, proj.mainFile));
+  } catch {
+    res.status(404).json({ error: 'Datei nicht gefunden oder nicht lesbar.' });
+  }
 });
 
 function mainPdf(proj) {
@@ -1014,6 +1048,7 @@ module.exports = { flushForQuit, PORT, DATA, REMOTE, LAUNCH_KEY: () => LAUNCH_KE
 // Zweiter Start bei belegtem Port: nur den Browser mit dem Schlüssel des laufenden Prozesses öffnen.
 server.on('error', (e) => {
   if (e.code !== 'EADDRINUSE') throw e;
+  if (process.env.LIDE_ELECTRON) return process.emit('lide-listen-error', e); // main.js zeigt den Dialog (#278)
   if (!process.env.LOCAL_NO_BROWSER) launchKey.openRunning(DATA, PORT);
   process.exit(0);
 });

@@ -27,7 +27,7 @@ sudo usermod -aG docker "$USER"   # danach ab- und wieder anmelden
 ```bash
 git clone https://github.com/felix-d-git/LaTeX-IDE.git
 cd LaTeX-IDE
-git checkout "$(git describe --tags --abbrev=0)"   # neuestes Release statt Entwicklungsstand
+git checkout "$(git tag --sort=-v:refname | head -n 1)"  # neuestes Release statt Entwicklungsstand
 cp .env.example .env
 nano .env                                          # PUBLIC_URL, ADMIN_EMAIL, ADMIN_PASSWORD
 mkdir -p data && sudo chown 1000:1000 data         # vorher anlegen; der Container läuft als uid 1000, sonst Neustartschleife
@@ -208,6 +208,8 @@ Lizenzen, u. a. unter GPL, LGPL und AGPL:
   weiteren Lizenzen; alle Texte unter `/usr/local/LICENSE`) und npm
   (Artistic-2.0, `/usr/local/lib/node_modules/npm/LICENSE`); Yarn enthält das
   Node-26-Basisimage nicht
+- bei `TEXLIVE=host`: `libfontconfig1` (MIT-artig) und `libncurses6` (MIT/X11), die
+  das eingehängte TeX Live für XeLaTeX und xindy braucht
 - beim Standard-Build (`TEXLIVE=apt`): `texlive-full` und `latexmk` (u. a. GPL,
   LPPL) mit ihren Abhängigkeiten, darunter Ghostscript/libgs (AGPL-3.0+),
   ImageMagick 6 (ImageMagick-Lizenz), poppler (GPL), Qt 5 und MPFR (LGPL),

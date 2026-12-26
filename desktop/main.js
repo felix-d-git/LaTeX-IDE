@@ -12,6 +12,9 @@ const path = require('path');
 const { spawn } = require('child_process');
 const { fileArg } = require('./lib/args');
 const mcpStdio = require('./lib/mcpStdio');
+const { createSaver, guardQuit, guardSessionEnd } = require('./lib/quit');
+const { isOwnServer } = require('./lib/running');
+const { installUpdate } = require('./lib/update');
 const { WEB_PREFERENCES, isOwnOrigin, externalTarget } = require('./lib/security');
 
 const ROOT = path.join(__dirname, '..');
@@ -28,8 +31,14 @@ function readServerJson() {
 }
 const REMOTE = String(process.env.REMOTE_URL || readServerJson().remoteUrl || '').replace(/\/+$/, '');
 
+// Dialoge in der Sprache der Oberfläche: Einstellung in der Seite, vor dem ersten Laden die des Systems.
+let english = false;
+const tx = (de, en) => (english ? en : de);
+
 let win = null;
 let server = null; // exports of server/desktop.js (nur mit Server)
+let save = null; // nur ohne Server: offene Eingaben auf die Platte, false = Nutzer will nicht beenden
+let flushLocal = null; // nur ohne Server: collab.flushAll() läuft darin synchron
 let quitting = false;
 let pendingFile = fileArg(process.argv.slice(1), process.cwd());
 
@@ -68,7 +77,7 @@ function waitFor(fn, ms = 30000) {
     const tick = async () => {
       const v = await fn();
       if (v) return resolve(v);
-      if (Date.now() - t0 > ms) return reject(new Error('Der lokale Server ist nicht gestartet.'));
+      if (Date.now() - t0 > ms) return reject(new Error(tx('Der lokale Server ist nicht gestartet.', 'The local server did not start.')));
       setTimeout(tick, 150);
     };
     tick();
@@ -86,17 +95,48 @@ async function startServer() {
     process.env.PATH = `${path.join(process.env.LOCALAPPDATA, 'LatexIDE', 'texlive', '2025', 'bin', 'windows')};${process.env.PATH}`;
   }
   fs.mkdirSync(DATA, { recursive: true });
+  const oldKey = launchKey.read(DATA);
   fs.rmSync(path.join(DATA, '.launch-key'), { force: true }); // sonst Schlüssel eines früheren Starts
+  const listenFailed = new Promise((_, reject) => process.once('lide-listen-error', reject));
   if (REMOTE) {
     process.env.REMOTE_URL = REMOTE;
     server = require(path.join(ROOT, 'server', 'desktop.js'));
   } else {
     process.env.LOCAL_MODE = '1';
     process.env.DATA_DIR = DATA;
-    require(path.join(ROOT, 'server', 'index.js'));
+    const { flushAll } = require(path.join(ROOT, 'server', 'index.js'));
+    flushLocal = flushAll;
+    save = createSaver({ flush: flushAll, confirm: confirmUnsaved });
+    guardQuit(app, save, () => !quitting);
   }
-  await waitFor(portOpen);
-  return waitFor(() => launchKey.read(DATA));
+  try {
+    await Promise.race([listenFailed, waitFor(portOpen).then(() => waitFor(() => launchKey.read(DATA)))]);
+  } catch (e) {
+    if (e.code !== 'EADDRINUSE') throw e;
+    save = null;
+    quitting = true;
+    // Die eigene App läuft schon (z. B. Browser-Starter): deren Fenster öffnen statt Fehler (#278).
+    if (oldKey && (await isOwnServer(PORT, oldKey))) {
+      launchKey.save(DATA, oldKey);
+      launchKey.openRunning(DATA, PORT);
+      app.exit(0);
+      return null;
+    }
+    throw new Error(tx(
+      `Port ${PORT} ist belegt. Läuft LaTeX-IDE schon (auch bei einem anderen angemeldeten Benutzer) oder nutzt ein anderes Programm den Port?`,
+      `Port ${PORT} is in use. Is LaTeX-IDE already running (perhaps for another signed-in user), or does another program use the port?`,
+    ));
+  }
+  return launchKey.read(DATA);
+}
+
+async function confirmUnsaved(failed) {
+  const { response } = await dialog.showMessageBox(win, {
+    type: 'warning', buttons: [tx('Nicht beenden', 'Keep open'), tx('Trotzdem beenden', 'Quit anyway')], defaultId: 0, cancelId: 0, noLink: true,
+    message: tx('Nicht alle Änderungen konnten gespeichert werden.', 'Not all changes could be saved.'),
+    detail: `${failed.join('\n')}\n\n${tx('Beim Beenden gehen diese Änderungen verloren.', 'These changes will be lost if you quit.')}`,
+  });
+  return response === 1;
 }
 
 // Lokale MCP-Server (stdio, #126): Konfiguration nur in DATA, Zugriff nur über feste Operationen aus dem eigenen Fenster.
@@ -105,9 +145,16 @@ const stdio = mcpStdio.create({
   crypt: { available: () => safeStorage.isEncryptionAvailable(), encrypt: (t) => safeStorage.encryptString(t), decrypt: (b) => safeStorage.decryptString(b) },
   confirm: async (c) => {
     const { response } = await dialog.showMessageBox(win, {
-      type: 'warning', buttons: ['Abbrechen', 'Programm erlauben'], defaultId: 0, cancelId: 0, noLink: true,
-      message: `Lokales Programm als MCP-Server starten?\n${c.name}`,
-      detail: `Befehl: ${c.command}\nArgumente: ${c.args.length ? JSON.stringify(c.args) : '(keine)'}\nUmgebungsvariablen: ${Object.keys(c.env).join(', ') || '(keine)'}\n\nDas Programm läuft mit deinen Benutzerrechten und kann auf deine Dateien zugreifen. Nur erlauben, wenn du es kennst.`,
+      type: 'warning', buttons: [tx('Abbrechen', 'Cancel'), tx('Programm erlauben', 'Allow program')], defaultId: 0, cancelId: 0, noLink: true,
+      message: `${tx('Lokales Programm als MCP-Server starten?', 'Start a local program as an MCP server?')}\n${c.name}`,
+      detail: [
+        `${tx('Befehl', 'Command')}: ${c.command}`,
+        `${tx('Argumente', 'Arguments')}: ${c.args.length ? JSON.stringify(c.args) : tx('(keine)', '(none)')}`,
+        `${tx('Umgebungsvariablen', 'Environment variables')}: ${Object.keys(c.env).join(', ') || tx('(keine)', '(none)')}`,
+        '',
+        tx('Das Programm läuft mit deinen Benutzerrechten und kann auf deine Dateien zugreifen. Nur erlauben, wenn du es kennst.',
+          'The program runs with your user rights and can access your files. Only allow it if you know it.'),
+      ].join('\n'),
     });
     return response === 1;
   },
@@ -140,12 +187,21 @@ function lockDown(wc) {
 }
 
 async function start() {
+  english = !/^de\b/i.test(app.getLocale());
   const key = await startServer();
+  if (!key) return;
   await session.defaultSession.cookies.set({ url: `http://localhost:${PORT}`, name: 'lideLocal', value: key, httpOnly: true, sameSite: 'strict' });
   session.defaultSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
   app.on('web-contents-created', (_e, wc) => lockDown(wc));
   win = new BrowserWindow({ width: 1400, height: 900, title: 'LaTeX-IDE', autoHideMenuBar: true, webPreferences: WEB_PREFERENCES });
   win.on('close', onClose);
+  // Umschalten der Sprache lädt die Seite neu (client/src/i18n.js).
+  win.webContents.on('did-finish-load', () => {
+    win.webContents.executeJavaScript('document.documentElement.lang').then((l) => (english = l === 'en'), () => {});
+  });
+  // Mit Server nicht nötig: Eingaben gehen per Yjs direkt dorthin, die lokale Kopie liegt schon auf der Platte
+  // und wird beim nächsten Start abgeglichen.
+  if (flushLocal) guardSessionEnd(win, flushLocal);
   win.on('closed', () => (win = null));
   // Anmeldung im Systembrowser abgeschlossen -> Fenster neu laden
   process.on('lide-login', () => win && win.loadURL(`http://localhost:${PORT}/`));
@@ -157,22 +213,32 @@ async function start() {
 // Fenster schließen: erst alle lokalen Änderungen zum Server, dann komplett beenden (kein Tray, kein Hintergrundprozess).
 // Offline/Fehler: Änderungen bleiben lokal und werden beim nächsten Start abgeglichen, nichts geht verloren.
 async function onClose(e) {
-  if (quitting || !server) return;
+  if (quitting) return;
+  if (!server) {
+    // Lokalmodus: über before-quit speichern, solange das Fenster noch da ist (#279).
+    if (save) {
+      e.preventDefault();
+      app.quit();
+    }
+    return;
+  }
   e.preventDefault();
   quitting = true;
   const prog = new BrowserWindow({ width: 420, height: 160, parent: win, modal: true, frame: false, resizable: false, show: false, webPreferences: { ...WEB_PREFERENCES, preload: undefined } });
-  const html = '<meta charset="utf-8"><body style="font:15px system-ui;padding:28px"><b>LaTeX-IDE wird beendet</b><p id="t">Änderungen werden mit dem Server abgeglichen …</p>';
+  const html = '<meta charset="utf-8"><body style="font:15px system-ui;padding:28px"><b>' + tx('LaTeX-IDE wird beendet', 'Quitting LaTeX-IDE') + '</b><p id="t">' + tx('Änderungen werden mit dem Server abgeglichen …', 'Syncing changes with the server …') + '</p>';
   await prog.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
   prog.show();
   const say = (t) => prog.isDestroyed() || prog.webContents.executeJavaScript(`document.getElementById('t').textContent=${JSON.stringify(t)}`).catch(() => {});
   try {
-    const r = await server.flushForQuit((p) => p.total && say(`Synchronisiere ${p.done + 1 > p.total ? p.total : p.done + 1} von ${p.total}: ${p.name}`));
+    const r = await server.flushForQuit((p) => p.total && say(`${tx('Synchronisiere', 'Syncing')} ${Math.min(p.done + 1, p.total)} ${tx('von', 'of')} ${p.total}: ${p.name}`));
     if (!r.ok) {
-      await say(r.offline ? 'Kein Server erreichbar - Änderungen bleiben lokal und werden beim nächsten Start abgeglichen.' : `Nicht abgeglichen (bleibt lokal bis zum nächsten Start): ${r.pending.join(', ')}`);
+      await say(r.offline
+        ? tx('Kein Server erreichbar - Änderungen bleiben lokal und werden beim nächsten Start abgeglichen.', 'Server not reachable - changes stay on this computer and are synced at the next start.')
+        : `${tx('Nicht abgeglichen (bleibt lokal bis zum nächsten Start)', 'Not synced (stays on this computer until the next start)')}: ${r.pending.join(', ')}`);
       await new Promise((res) => setTimeout(res, 2500));
     }
   } catch (err) {
-    await say('Abgleich fehlgeschlagen - Änderungen bleiben lokal.');
+    await say(tx('Abgleich fehlgeschlagen - Änderungen bleiben lokal.', 'Sync failed - changes stay on this computer.'));
     await new Promise((res) => setTimeout(res, 2500));
   }
   app.exit(0);
@@ -190,12 +256,24 @@ async function checkGithubUpdate() {
   const [a, b] = [num(rel.version), num(cur)];
   const newer = ((a[0] - b[0]) || (a[1] - b[1]) || (a[2] - b[2])) > 0;
   if (!newer || !rel.windows) return;
-  const { response } = await dialog.showMessageBox(win, { type: 'question', buttons: ['Jetzt aktualisieren', 'Später'], message: `Version ${rel.version} ist verfügbar.` });
+  const { response } = await dialog.showMessageBox(win, { type: 'question', buttons: [tx('Jetzt aktualisieren', 'Update now'), tx('Später', 'Later')], message: tx(`Version ${rel.version} ist verfügbar.`, `Version ${rel.version} is available.`) });
   if (response !== 0) return;
-  const buf = await githubDownload(rel, 'windows', fetch);
-  const exe = path.join(os.tmpdir(), `LatexIDE-Setup-${rel.version}.exe`);
-  fs.writeFileSync(exe, buf);
-  spawn(exe, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], { detached: true, stdio: 'ignore' }).unref();
+  const started = await installUpdate({
+    save,
+    showError: (t) => dialog.showErrorBox('LaTeX-IDE', tx(t, t.replace('Das Update ist fehlgeschlagen', 'The update failed'))),
+    download: async () => {
+      const buf = await githubDownload(rel, 'windows', fetch);
+      const exe = path.join(os.tmpdir(), `LatexIDE-Setup-${rel.version}.exe`);
+      fs.writeFileSync(exe, buf);
+      return exe;
+    },
+    launch: async (exe) => {
+      const child = spawn(exe, ['/SILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], { detached: true, stdio: 'ignore' });
+      await new Promise((res, rej) => child.once('spawn', res).once('error', rej));
+      child.unref();
+    },
+  });
+  if (!started) return;
   quitting = true;
   app.exit(0);
 }

@@ -84,7 +84,7 @@ export function setupResizers() {
     b: document.getElementById('editor-and-pdf'),
     key: 'sidebar',
     axis: 'x',
-    min: 120,
+    min: 200 /* wie #sidebar min-width */,
   });
   setupPair({
     handle: document.getElementById('resizer-pdf'),

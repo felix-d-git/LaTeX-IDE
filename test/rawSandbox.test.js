@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 // ADMIN_PASSWORD: the throwaway servers' admin login once #116 is merged, until then the old fallback.
-const { startServer, client, adminAndUser, ADMIN_PASSWORD = 'bitte-sofort-aendern' } = require('./_server');
+const { startServer, client, adminAndUser, ADMIN_PASSWORD = 'bitte-sofort-aendern', rootOf } = require('./_server');
 
 const EVIL_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><script>
 fetch('/api/admin/invites',{method:'POST',headers:{'X-CSRF-Token':document.cookie.match(/csrfToken=([^;]+)/)[1],'Content-Type':'application/json'},body:'{}'})
@@ -37,7 +37,7 @@ test.after(() => srv && srv.stop());
 
 test('#113: SVG eines Mitwirkenden kommt über /api/raw nur in der Sandbox, Bilder und PDF bleiben abrufbar', async () => {
   const { admin, user } = await adminAndUser(srv, 'mitwirkender');
-  const { root } = (await admin.call('POST', '/api/projects/create', { name: 'Abbildungen' })).body;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Abbildungen' })).body);
   const projectId = (await admin.call('POST', '/api/projects/open', { root })).body.projectId;
   assert.strictEqual((await admin.call('POST', '/api/share', { login: 'mitwirkender', role: 'editor' }, { 'X-Project-Id': projectId })).status, 200);
 
@@ -92,7 +92,7 @@ test('#113: SVG eines Mitwirkenden kommt über /api/raw nur in der Sandbox, Bild
 
 test('#113: Downloads (Zip, Projekt-PDF) tragen nosniff und Sandbox', async () => {
   const { admin, userId } = await adminAndUser(srv, 'downloader');
-  const { root } = (await admin.call('POST', '/api/projects/create', { name: 'Downloads' })).body;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Downloads' })).body);
   const projectId = (await admin.call('POST', '/api/projects/open', { root })).body.projectId;
   const me = (await admin.call('GET', '/api/auth/me')).body.user;
   assert.ok(me && me.id && me.id !== userId);
@@ -132,7 +132,7 @@ process.stdin.on('end', () => process.stdout.write(a[a.indexOf('-t') + 1] === 'j
   try {
     const admin = client(own.base);
     await admin.login('admin', ADMIN_PASSWORD);
-    const { root } = (await admin.call('POST', '/api/projects/create', { name: 'Export' })).body;
+    const root = rootOf(own, (await admin.call('POST', '/api/projects/create', { name: 'Export' })).body);
     const projectId = (await admin.call('POST', '/api/projects/open', { root })).body.projectId;
     const r = await get(own, admin, `/api/export?format=html&pid=${encodeURIComponent(projectId)}`);
     assert.strictEqual(r.status, 200, r.body.toString());

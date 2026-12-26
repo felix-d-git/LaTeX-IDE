@@ -275,15 +275,22 @@ test('Client: Admin-Banner zeigt die Quellcode-Warnung des Servers, über dem Up
   assert.match(main, /showSourceWarning\(u\.sourceWarning\)/);
   assert.match(main, /function showSourceWarning\(text\)/);
   assert.match(main, /id: 'source-warning', role: 'alert'/);
-  // Beide Hinweise in einer Spalte unten (#admin-notices), nicht übereinander gelegt
-  const update = main.slice(main.indexOf('async function checkServerUpdate()'), main.indexOf('function adminNotices()'));
-  assert.match(update, /\n {2}adminNotices\(\)\.appendChild\(bar\);\n\}/);
+  // Alle Banner im Seitenfluss oben (#banners), nichts überdeckt den Editor (#263)
+  const update = main.slice(main.indexOf('async function checkServerUpdate()'), main.indexOf('function bannerArea()'));
+  assert.match(update, /\n {2}bannerArea\(\)\.appendChild\(bar\);\n\}/);
   assert.doesNotMatch(update, /document\.body\.appendChild/);
-  assert.match(main, /\n {2}adminNotices\(\)\.prepend\(bar\);/);
+  assert.match(main, /\n {2}bannerArea\(\)\.prepend\(bar\);/);
+  assert.doesNotMatch(main, /document\.body\.appendChild\(bar\)/);
   const css = fs.readFileSync(path.join(__dirname, '..', 'client', 'style.css'), 'utf8');
-  assert.match(css, /\n#admin-notices\{ position: fixed; bottom: 12px; [^}]*flex-direction: column;[^}]*pointer-events: none; \}/);
-  assert.match(css, /\n#admin-notices > #update-banner\{ position: relative; bottom: auto; left: auto; transform: none; \}/);
-  assert.match(css, /\n#source-warning\{ position: relative;/);
+  for (const id of ['offline-banner', 'update-banner, #project-switched', 'sync-warning', 'source-warning', 'security-warning']) {
+    const rule = css.match(new RegExp(`\\n#${id}\\{([^}]*)\\}`))[1];
+    assert.match(rule, /position: relative;/, id);
+    assert.doesNotMatch(rule, /position: (fixed|absolute)/, id);
+  }
+  assert.match(css, /\nbody \{ display: flex; flex-direction: column; \}/);
+  assert.match(css, /\n#app \{ position: relative; flex: 1 1 0;/);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'client', 'index.html'), 'utf8');
+  assert.ok(html.indexOf('id="banners"') < html.indexOf('id="app"'), 'Banner stehen vor der App');
 });
 
 const ROOT = path.join(__dirname, '..');

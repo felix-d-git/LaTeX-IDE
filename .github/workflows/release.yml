@@ -30,7 +30,16 @@ on:
 permissions: {}
 
 jobs:
+  # Pflicht vor dem Bauen (#282), auch fuer Tags aus auto-release.yml. Rot = kein Release.
+  extra:
+    uses: ./.github/workflows/ci-extra.yml
+    with:
+      ref: refs/tags/${{ inputs.tag || github.ref_name }}
+    permissions:
+      contents: read
+
   build:
+    needs: extra
     runs-on: windows-latest
     permissions:
       contents: read

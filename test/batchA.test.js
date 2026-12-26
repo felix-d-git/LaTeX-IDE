@@ -7,7 +7,7 @@ const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 const { texCommand } = require('../server/lib/compile');
-const { startServer, adminAndUser } = require('./_server');
+const { startServer, adminAndUser, rootOf } = require('./_server');
 
 const hasTex = spawnSync('latexmk', ['-v'], { windowsHide: true }).status === 0;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -22,7 +22,7 @@ test('#186 /api/settings: nur bekannte Compiler; #183 500 ohne Interna', async (
   const srv = await startServer();
   test.after(() => srv.stop());
   const { admin } = await adminAndUser(srv);
-  const root = (await admin.call('POST', '/api/projects/create', { name: 'Eins' })).body.root;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Eins' })).body);
   await admin.call('POST', '/api/projects/open', { root });
   for (const compiler of ['constructor', {}, 'x'.repeat(100000), 5]) {
     assert.strictEqual((await admin.call('POST', '/api/settings', { compiler })).status, 400);
@@ -43,7 +43,7 @@ test('#188 wartender Compile: Freigabe-Entzug vor dem Start -> 403 ohne Log', { 
   const srv = await startServer({ COMPILE_TIMEOUT_MS: '5000' });
   test.after(() => srv.stop());
   const { admin, user, userId } = await adminAndUser(srv);
-  const root = (await admin.call('POST', '/api/projects/create', { name: 'Queue' })).body.root;
+  const root = rootOf(srv, (await admin.call('POST', '/api/projects/create', { name: 'Queue' })).body);
   fs.writeFileSync(path.join(root, 'main.tex'), String.raw`\documentclass{article}
 \def\foo{\foo}
 \begin{document}

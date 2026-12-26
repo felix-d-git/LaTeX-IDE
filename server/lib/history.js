@@ -27,6 +27,7 @@ const DAY = 24 * HOUR;
 const MAX_ENTRIES = 500;
 const PRUNE_EVERY_MS = HOUR;
 const lastPruneAt = new Map(); // root -> timestamp
+const pruneBlocked = new Set(); // roots already reported
 
 function historyRoot(root) {
   return path.join(root, HISTORY_DIR);
@@ -45,9 +46,11 @@ function loadIndex(root) {
     return idx;
   } catch (e) {
     // Keep the broken file (like comments.js) and rebuild from what is still on disk, never silently "empty".
-    try { fs.copyFileSync(p, `${p}.corrupt-${Date.now()}`); } catch (_) {}
+    let copied = false;
+    try { fs.copyFileSync(p, `${p}.corrupt-${Date.now()}`); copied = true; } catch (_) {}
     const entries = rebuildIndex(root);
-    try { saveIndex(root, entries); } catch (_) {}
+    // Without the copy (marker for prune, #284) the broken file stays as it is.
+    if (copied) try { saveIndex(root, entries); } catch (_) {}
     console.warn(`[history] Verlaufsindex defekt, aus snapshots/ neu aufgebaut (${entries.length} Versionen): ${root}`);
     return entries;
   }
@@ -194,6 +197,13 @@ function retained(entries, now = Date.now()) {
 // that no remaining entry references.
 function prune(root, now = Date.now()) {
   const entries = loadIndex(root);
+  // #284: after a broken index the rebuilt one no longer knows the old blobs - delete nothing while the copy is there.
+  // ponytail: history of this project grows until someone removes index.json.corrupt-* by hand.
+  if (fs.readdirSync(historyRoot(root)).some((n) => n.startsWith(`${INDEX_FILE}.corrupt-`))) {
+    if (!pruneBlocked.has(root)) console.warn(`[history] Ausduennen ausgesetzt, solange ${INDEX_FILE}.corrupt-* existiert: ${historyRoot(root)}`);
+    pruneBlocked.add(root);
+    return;
+  }
   const kept = retained(entries, now);
   if (kept.length !== entries.length) saveIndex(root, kept);
 

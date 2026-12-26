@@ -143,8 +143,8 @@ async function createUser({ email, password, isAdmin, username, emailVerified = 
     ...(mustChangePassword ? { mustChangePassword: true } : {}),
     createdAt: new Date().toISOString(),
   };
+  save({ ...data, users: [...data.users, user] }); // persist first (#161)
   data.users.push(user);
-  save(data);
   return user;
 }
 
@@ -176,11 +176,13 @@ async function setPassword(user, newPassword) {
   delete next.mustChangePassword;
   const apiTokens = data.apiTokens.filter((t) => t.userId !== user.id);
   const mcpTokens = data.mcpTokens.filter((t) => t.userId !== user.id);
-  save({ ...data, users: data.users.map((u) => (u === user ? next : u)), apiTokens, mcpTokens });
+  const resetTokens = data.resetTokens.filter((t) => t.userId !== user.id); // #286: offene Reset-Links verfallen
+  save({ ...data, users: data.users.map((u) => (u === user ? next : u)), apiTokens, mcpTokens, resetTokens });
   Object.assign(user, next);
   delete user.mustChangePassword;
   data.apiTokens = apiTokens;
   data.mcpTokens = mcpTokens;
+  data.resetTokens = resetTokens;
 }
 
 // New one-time password for an admin that still has to change it (its file went missing, or a public
@@ -188,15 +190,15 @@ async function setPassword(user, newPassword) {
 // whoever knew the old password could have created some. Returns the number of revoked tokens.
 async function resetInitialPassword(user, password) {
   validatePassword(password);
-  user.passwordHash = await bcrypt.hash(password, 12);
-  user.passwordChangedAt = new Date().toISOString();
-  user.mustChangePassword = true;
-  return commit((d) => {
-    const before = d.apiTokens.length + d.mcpTokens.length;
-    d.apiTokens = d.apiTokens.filter((t) => t.userId !== user.id);
-    d.mcpTokens = d.mcpTokens.filter((t) => t.userId !== user.id);
-    return before - d.apiTokens.length - d.mcpTokens.length;
-  });
+  const next = { ...user, passwordHash: await bcrypt.hash(password, 12), passwordChangedAt: new Date().toISOString(), mustChangePassword: true };
+  const apiTokens = data.apiTokens.filter((t) => t.userId !== user.id);
+  const mcpTokens = data.mcpTokens.filter((t) => t.userId !== user.id);
+  const resetTokens = data.resetTokens.filter((t) => t.userId !== user.id); // #286
+  const revoked = data.apiTokens.length + data.mcpTokens.length - apiTokens.length - mcpTokens.length;
+  save({ ...data, users: data.users.map((u) => (u === user ? next : u)), apiTokens, mcpTokens, resetTokens });
+  Object.assign(user, next);
+  Object.assign(data, { apiTokens, mcpTokens, resetTokens });
+  return revoked;
 }
 
 // --- Invites: admin generates a link, the recipient uses it once to self-register ---
@@ -464,8 +466,8 @@ function setMcpServers(userId, list) {
 function setDictionary(userId, words) {
   const user = findUserById(userId);
   if (!user) return;
+  save({ ...data, users: data.users.map((u) => (u === user ? { ...u, dictionary: words } : u)) });
   user.dictionary = words;
-  save(data);
 }
 
 // Admin settings (SMTP, verification mode) live in auth-data.json -> covered by the vault like the accounts.
@@ -474,8 +476,8 @@ function getSettings() {
 }
 
 function setSettings(patch) {
+  save({ ...data, settings: { ...data.settings, ...patch } });
   Object.assign(data.settings, patch);
-  save(data);
 }
 
 function markVerified(id) {

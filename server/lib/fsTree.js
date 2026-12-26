@@ -15,6 +15,7 @@ const IGNORED_FILES = new Set(['.latex-ide-comments.json', '.latex-ide-project.j
 
 function isIgnored(name) {
   if (IGNORED_DIRS.has(name)) return true;
+  if (name.startsWith('.latex-ide-part-')) return true; // unfertiger Download (#282)
   if (IGNORED_FILES.has(name) || name.startsWith('.latex-ide-comments.json.')) return true; // inkl. .tmp/.corrupt
   const lower = name.toLowerCase();
   return IGNORED_EXT.has(path.extname(lower)) || IGNORED_SUFFIX.some((s) => lower.endsWith(s));
@@ -86,7 +87,7 @@ function safeResolve(root, relPath) {
   const abs = path.resolve(root, relPath);
   const rootResolved = path.resolve(root);
   if (abs !== rootResolved && !abs.startsWith(rootResolved + path.sep)) {
-    throw new Error('Path escapes project root');
+    throw new Error('Pfad liegt außerhalb des Projekts.');
   }
   return abs;
 }
@@ -139,6 +140,21 @@ function sameEntry(a, b) {
   }
 }
 
+// Namen für NEUE Einträge (Windows verträgt sie nicht, #270). Bestehende Segmente bleiben unberührt,
+// damit solche Dateien auf Linux-Servern les-, lösch- und umbenennbar bleiben. keep = beim
+// Verschieben mitgenommener Dateiname.
+function assertNewNames(root, abs, keep) {
+  let cur = path.resolve(root);
+  const segs = path.relative(cur, abs).split(path.sep).filter(Boolean);
+  segs.forEach((seg, i) => {
+    cur = path.join(cur, seg);
+    if ((i === segs.length - 1 && seg === keep) || fs.existsSync(cur)) return;
+    if (/[<>:"|?*\x00-\x1f]/.test(seg)) throw new Error('Name enthält ungültige Zeichen (< > : " | ? * oder Steuerzeichen).');
+    if (/^(con|prn|aux|nul|com[1-9]|lpt[1-9])\s*(\.|$)/i.test(seg)) throw new Error(`„${seg}“ ist ein unter Windows reservierter Name.`);
+    if (/[. ]$/.test(seg)) throw new Error('Namen dürfen nicht mit Punkt oder Leerzeichen enden.');
+  });
+}
+
 // One spelling per file ('./x.tex', 'a//b.tex', 'a/../b.tex' -> 'x.tex' ...): MCP, /yjs and collab share it,
 // otherwise the same file gets a second live doc and the two overwrite each other.
 const canonRel = (rel) => path.posix.normalize(String(rel)).replace(/^(\.\/)+/, '');
@@ -157,4 +173,4 @@ function dataDirError(dir) {
   }
 }
 
-module.exports = { canonRel, dataDirError, sameEntry, resolveEntry, assertUserPath, buildTree, findByName, pickStartFile, isIgnored, isTextFile, TEXT_EXTENSIONS, safeResolve, decodeText, readUtf8OrNull, toUtf8Text, NOT_UTF8_MSG };
+module.exports = { assertNewNames, canonRel, dataDirError, sameEntry, resolveEntry, assertUserPath, buildTree, findByName, pickStartFile, isIgnored, isTextFile, TEXT_EXTENSIONS, safeResolve, decodeText, readUtf8OrNull, toUtf8Text, NOT_UTF8_MSG };

@@ -21,7 +21,8 @@ const syncProtocol = require('y-protocols/sync');
 const awarenessProtocol = require('y-protocols/awareness');
 const encoding = require('lib0/encoding');
 const decoding = require('lib0/decoding');
-const { diffLines, diffChars } = require('diff');
+const { diffArrays, diffLines, diffChars } = require('diff');
+const { forgetSizes } = require('./limits');
 const { safeResolve, decodeText, canonRel, NOT_UTF8_MSG } = require('./fsTree');
 
 const STATE_DIR = '.latex-ide-yjs';
@@ -38,7 +39,14 @@ const docs = new Map(); // key -> entry
 let hooks = { onPersist: () => {}, onSaveState: () => {}, markSelfWrite: () => {} };
 
 const keyOf = (root, rel) => `${root}\0${canonRel(rel)}`;
-const statePath = (root, rel) => path.join(root, STATE_DIR, rel + '.ystate');
+// Names have 255 bytes at most (Linux): no room for ".ystate" -> hash instead of the name.
+const statePath = (root, rel) => {
+  const base = path.basename(rel);
+  const name = Buffer.byteLength(base) > 248 ? crypto.createHash('sha256').update(base).digest('hex') : base;
+  return path.join(root, STATE_DIR, path.dirname(rel), `${name}.ystate`);
+};
+// Written first, then renamed; next to the state file, so on the same file system. Short name for the same reason.
+const tmpPath = (root, rel) => path.join(path.dirname(statePath(root, rel)), '.neu.tmp');
 
 function setHooks(h) {
   hooks = { ...hooks, ...h };
@@ -158,8 +166,9 @@ function createFresh(root, rel, text) {
 function writeState(root, rel, ydoc) {
   const sp = statePath(root, rel);
   fs.mkdirSync(path.dirname(sp), { recursive: true });
-  fs.writeFileSync(sp + '.tmp', Buffer.from(Y.encodeStateAsUpdate(ydoc)));
-  fs.renameSync(sp + '.tmp', sp);
+  const tmp = tmpPath(root, rel);
+  fs.writeFileSync(tmp, Buffer.from(Y.encodeStateAsUpdate(ydoc)));
+  fs.renameSync(tmp, sp);
 }
 
 function getDoc(root, rel) {
@@ -170,7 +179,8 @@ function getDoc(root, rel) {
   const { ydoc, ytext, meta } = loadDoc(root, rel);
   const awareness = new awarenessProtocol.Awareness(ydoc);
   awareness.setLocalState(null); // the server itself has no cursor
-  entry = { key, root, rel, ydoc, ytext, meta, awareness, conns: new Map(), timer: null, dirty: false };
+  // disk = text last known to be on disk, the base for merging external changes
+  entry = { key, root, rel, ydoc, ytext, meta, awareness, conns: new Map(), timer: null, dirty: false, disk: ytext.toString() };
   docs.set(key, entry);
 
   ydoc.on('update', (update, origin) => {
@@ -182,13 +192,8 @@ function getDoc(root, rel) {
     schedulePersist(entry, origin);
   });
 
-  awareness.on('update', ({ added, updated, removed }, origin) => {
+  awareness.on('update', ({ added, updated, removed }) => {
     const changed = added.concat(updated, removed);
-    const ids = origin && entry.conns.get(origin);
-    if (ids) {
-      added.forEach((id) => ids.add(id));
-      removed.forEach((id) => ids.delete(id));
-    }
     const enc = encoding.createEncoder();
     encoding.writeVarUint(enc, MSG_AWARENESS);
     encoding.writeVarUint8Array(enc, awarenessProtocol.encodeAwarenessUpdate(awareness, changed));
@@ -211,23 +216,33 @@ function persist(entry) {
   if (!entry.dirty) return;
   // Project folder gone (renamed/trashed/deleted under a live doc): never recreate it.
   if (!fs.existsSync(entry.root)) return dropDoc(entry, 4410, 'project moved');
-  entry.dirty = false;
-  const text = entry.ytext.toString();
   try {
     const abs = safeResolve(entry.root, entry.rel);
-    // Changes that came *from* disk don't need writing back (a CRLF file stays as it is).
-    const onDisk = () => {
+    let disk; // undefined = no file, null = not UTF-8
+    if (fs.existsSync(abs)) {
       const t = decodeText(fs.readFileSync(abs));
-      return t === null ? null : normEol(t);
-    };
-    if (entry.lastOrigin !== 'disk' || !fs.existsSync(abs) || onDisk() !== text) {
+      disk = t === null ? null : normEol(t);
+    }
+    // Changed on disk and the watcher hasn't reported it yet: fold it in instead of overwriting it (#259).
+    if (disk !== undefined && disk !== entry.disk && disk !== entry.ytext.toString()) {
+      if (disk === null) return dropNotUtf8(entry);
+      foldDisk(entry, disk);
+      clearTimeout(entry.timer); // saved right here
+      entry.timer = null;
+    }
+    entry.dirty = false;
+    const text = entry.ytext.toString();
+    // Changes that came *from* disk don't need writing back (a CRLF file stays as it is).
+    if (entry.lastOrigin !== 'disk' || disk !== text) {
       hooks.markSelfWrite(entry.root, entry.rel, text);
       fs.mkdirSync(path.dirname(abs), { recursive: true });
-      const tmp = statePath(entry.root, entry.rel) + '.tex.tmp'; // same FS, outside the tree
+      const tmp = tmpPath(entry.root, entry.rel); // same FS, outside the tree
       fs.mkdirSync(path.dirname(tmp), { recursive: true });
       fs.writeFileSync(tmp, text, 'utf8');
       fs.renameSync(tmp, abs);
+      forgetSizes(); // typed text grew the folder (quota cache)
     }
+    entry.disk = text;
     writeState(entry.root, entry.rel, entry.ydoc);
     if (entry.failures) hooks.onSaveState(entry.root, entry.rel, false);
     entry.failures = 0;
@@ -251,8 +266,15 @@ function maybeUnload(entry) {
 }
 
 // Before compiling / zipping: get every pending edit of this project onto disk.
+// false = at least one doc could not be saved.
 function flushRoot(root) {
-  for (const entry of docs.values()) if (entry.root === root && entry.timer) persist(entry);
+  let saved = true;
+  for (const entry of docs.values()) {
+    if (entry.root !== root) continue;
+    if (entry.timer) persist(entry);
+    if (entry.dirty) saved = false;
+  }
+  return saved;
 }
 
 function send(entry, ws, msg) {
@@ -312,8 +334,35 @@ function readSyncReadOnly(dec, enc, ydoc, ws, ownsAnchor) {
   if (reviewerMayApply(ydoc, update, ownsAnchor)) return Y.applyUpdate(ydoc, update, ws);
   // Not silently: the client would keep the phantom text, and its later updates
   // (comment anchors) would hang here as pending structs. 4403 = drop the cache.
-  console.warn('[collab] Änderung eines Kommentierenden abgewiesen.');
+  console.warn('[collab] Änderung ohne Schreibrecht abgewiesen.');
   ws.close(4403, 'read only');
+}
+
+// Presence: a connection speaks for one Yjs client id only (its first; y-websocket sends its own state
+// on open) and under its session's name. Everything else (echoes of others, forgeries) is dropped.
+// The same user may take the id over from a socket that is not closed yet (reconnect).
+function ownAwareness(entry, ws, update) {
+  const dec = decoding.createDecoder(update);
+  for (let n = decoding.readVarUint(dec); n > 0; n--) {
+    const id = decoding.readVarUint(dec);
+    const clock = decoding.readVarUint(dec);
+    const state = JSON.parse(decoding.readVarString(dec));
+    if (ws.awarenessId === undefined) {
+      const owner = [...entry.conns].find(([other, ids]) => other !== ws && ids.has(id));
+      if (owner && owner[0].userId !== ws.userId) continue;
+      if (owner) owner[1].delete(id);
+      ws.awarenessId = id;
+    }
+    if (id !== ws.awarenessId) continue;
+    if (state && state.user) state.user = { ...state.user, id: ws.userId, name: ws.userName };
+    entry.conns.get(ws)?.add(id);
+    const enc = encoding.createEncoder();
+    encoding.writeVarUint(enc, 1);
+    encoding.writeVarUint(enc, id);
+    encoding.writeVarUint(enc, clock);
+    encoding.writeVarString(enc, JSON.stringify(state));
+    awarenessProtocol.applyAwarenessUpdate(entry.awareness, encoding.toUint8Array(enc), ws);
+  }
 }
 
 // readOnly: boolean, or a function re-checked on every message (rights can change while
@@ -358,7 +407,7 @@ function handleConnection(ws, root, rel, epoch, readOnly = false, ownsAnchor) {
         else syncProtocol.readSyncMessage(dec, enc, entry.ydoc, ws);
         if (encoding.length(enc) > 1) send(entry, ws, encoding.toUint8Array(enc));
       } else if (type === MSG_AWARENESS) {
-        awarenessProtocol.applyAwarenessUpdate(entry.awareness, decoding.readVarUint8Array(dec), ws);
+        ownAwareness(entry, ws, decoding.readVarUint8Array(dec));
       }
     } catch (e) {
       console.warn('[collab] Ungültige Nachricht verworfen:', e.message);
@@ -383,11 +432,89 @@ function handleConnection(ws, root, rel, epoch, readOnly = false, ownsAnchor) {
 // editor, upload over an existing file): fold into the live doc if one exists,
 // otherwise the next load reconciles from disk anyway.
 // text === null: the new content is not UTF-8 (decodeText) -> the live doc can't hold it.
+// Typing not yet saved is merged with the change; where both can't be kept in one text, a second file
+// appears next to it (#259) - neither side is lost silently.
 function applyExternalText(root, rel, text) {
   const entry = docs.get(keyOf(root, rel));
   if (!entry) return;
-  if (text === null) return dropDoc(entry, 4415, 'not utf-8');
-  applyText(entry.ytext, normEol(text), 'disk');
+  try {
+    if (text === null) return dropNotUtf8(entry);
+    foldDisk(entry, normEol(text));
+  } catch (e) {
+    // The pending save sees the difference again and retries.
+    console.error(`[collab] Externe Änderung nicht übernommen: ${rel}`, e.message);
+  }
+}
+
+// Line-based three-way merge; null = both sides changed the same lines.
+function merge3(base, ours, theirs) {
+  if (ours === base || ours === theirs) return theirs;
+  if (theirs === base) return ours;
+  const lines = (s) => s.split(/(?<=\n)/);
+  const old = lines(base);
+  const hunks = (other) => {
+    const out = [];
+    let pos = 0;
+    let cur = null;
+    for (const p of diffArrays(old, lines(other))) {
+      if (!p.added && !p.removed) {
+        pos += p.value.length;
+        cur = null;
+        continue;
+      }
+      if (!cur) out.push((cur = { from: pos, to: pos, ins: [] }));
+      if (p.removed) cur.to = pos += p.value.length;
+      else cur.ins = cur.ins.concat(p.value);
+    }
+    return out;
+  };
+  let merged = [];
+  let prev = null;
+  for (const h of [...hunks(ours), ...hunks(theirs)].sort((a, b) => a.from - b.from || a.to - b.to)) {
+    if (prev && (h.from < prev.to || h.from === prev.from)) {
+      if (h.from === prev.from && h.to === prev.to && h.ins.join('') === prev.ins.join('')) continue;
+      return null;
+    }
+    merged = merged.concat(old.slice(prev ? prev.to : 0, h.from), h.ins);
+    prev = h;
+  }
+  return merged.concat(old.slice(prev ? prev.to : 0)).join('');
+}
+
+// File systems allow 255 bytes per name; a failing copy would block saving forever.
+function shorten(name, bytes) {
+  let out = '';
+  for (const ch of name) {
+    if (Buffer.byteLength(out + ch) > bytes) break;
+    out += ch;
+  }
+  return out;
+}
+
+// The version that doesn't fit into the file goes next to it (visible in the tree).
+function saveCopy(entry, text, label) {
+  const { dir, name, ext } = path.parse(safeResolve(entry.root, entry.rel));
+  const stamp = new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '-');
+  const tail = ` (${label} ${stamp} ${crypto.randomBytes(2).toString('hex')})${shorten(ext, 100)}`;
+  const file = path.join(dir, shorten(name, 255 - Buffer.byteLength(tail)) + tail);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(file, text, { encoding: 'utf8', flag: 'wx' });
+  console.warn(`[collab] Konflikt in ${entry.rel}: zweite Fassung gespeichert als ${path.basename(file)}`);
+}
+
+// theirs = new text on disk. Conflict: the editor's text stays in the file, theirs is kept as a copy.
+function foldDisk(entry, theirs) {
+  const merged = merge3(entry.disk, entry.ytext.toString(), theirs);
+  if (merged === null) saveCopy(entry, theirs, 'extern geändert');
+  entry.disk = theirs;
+  if (merged === null) schedulePersist(entry, 'merge');
+  else applyText(entry.ytext, merged, 'disk');
+}
+
+// The file on disk became non-UTF-8: it stays; unsaved typing is kept as a copy.
+function dropNotUtf8(entry) {
+  if (entry.ytext.toString() !== entry.disk) saveCopy(entry, entry.ytext.toString(), 'Editor-Stand');
+  dropDoc(entry, 4415, 'not utf-8');
 }
 
 // Unload a live doc WITHOUT saving: the file on disk was replaced by something the doc
@@ -440,16 +567,16 @@ function onPathMoved(root, oldRel, newRel) {
     entry.awareness.destroy();
     entry.ydoc.destroy();
   }
-  const from = path.join(root, STATE_DIR, oldRel);
-  for (const suffix of ['', '.ystate']) {
-    if (!fs.existsSync(from + suffix)) continue;
+  for (const where of [(r, rel) => path.join(r, STATE_DIR, rel), statePath]) { // folder, file
+    const from = where(root, oldRel);
+    if (!fs.existsSync(from)) continue;
     if (newRel) {
-      const to = path.join(root, STATE_DIR, newRel) + suffix;
+      const to = where(root, newRel);
       fs.mkdirSync(path.dirname(to), { recursive: true });
       fs.rmSync(to, { recursive: true, force: true });
-      fs.renameSync(from + suffix, to);
+      fs.renameSync(from, to);
     } else {
-      fs.rmSync(from + suffix, { recursive: true, force: true });
+      fs.rmSync(from, { recursive: true, force: true });
     }
   }
 }
@@ -494,7 +621,7 @@ function editTracked(root, rel, pick, user) {
       if (ins) ytext.insert(i, ins);
       const review = ydoc.getMap('review');
       const at = Date.now();
-      if (old) review.set(id(), { type: 'delete', f: relOf(i), text: old, user, at });
+      if (old) review.set(id(), { type: 'delete', f: relOf(i, -1), text: old, user, at });
       if (ins) review.set(id(), { type: 'insert', f: relOf(i), t: relOf(i + ins.length, -1), user, at });
     }, 'ai');
     if (entry.timer) persist(entry);

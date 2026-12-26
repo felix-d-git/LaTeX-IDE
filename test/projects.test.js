@@ -36,7 +36,7 @@ test('trashArchivedProject: unbekannt oder Pfad statt Name -> Fehler', () => {
   assert.ok(fs.existsSync(path.join(dir, 'C', 'marker.txt')));
 });
 
-test('Quellnamen mit Path-Traversal werden abgelehnt (#144)', () => {
+test('Quellnamen mit Path-Traversal werden abgelehnt (#144)', async () => {
   const dir = path.join(tmp, 'users', 'u144');
   mk(dir, 'eigen');
   mk(path.join(tmp, 'users', 'fremd'), 'fremd');
@@ -53,7 +53,7 @@ test('Quellnamen mit Path-Traversal werden abgelehnt (#144)', () => {
     (n) => projects.trashArchivedProject(dir, n),
     (n) => projects.deleteProjectPermanently(dir, n),
   ];
-  for (const call of calls) for (const n of bad) assert.throws(() => call(n), /Ungültiger Projektname/, `${call} mit ${n}`);
+  for (const call of calls) for (const n of bad) await assert.rejects(async () => call(n), /Ungültiger Projektname/, `${call} mit ${n}`);
   assert.strictEqual(fs.readFileSync(path.join(tmp, 'users', 'fremd', 'marker.txt'), 'utf8'), 'fremd');
   assert.ok(fs.existsSync(path.join(dir, '.trash', 'x')));
   assert.ok(!fs.existsSync(path.join(dir, 'neu')) && !fs.existsSync(path.join(dir, 'kopie')));

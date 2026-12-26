@@ -75,6 +75,10 @@ html, body, #app {
 
 .hidden { display: none !important; }
 
+/* Banner oben im Seitenfluss, der Rest bekommt die verbleibende Höhe (#263) */
+body { display: flex; flex-direction: column; }
+#banners { flex: 0 0 auto; max-height: 40vh; overflow-y: auto; }
+
 #icon-sprite { display: none; }
 /* Die Symbole sind in einem 24x24-Raster gezeichnet; das viewBox sitzt am
    <symbol> im Sprite, damit <use> sie auf die jeweilige Icon-Größe skaliert
@@ -95,7 +99,8 @@ html, body, #app {
 .ui-icon * { vector-effect: non-scaling-stroke; }
 .ui-icon.icon-16 { width: 16px; height: 16px; }
 
-#app { display: flex; flex-direction: column; min-height: 0; }
+/* relative: Projektübersicht und Verlauf (absolute) bleiben unter den Bannern */
+#app { position: relative; flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; }
 
 /* ---------------------------------------------------------------
    R1/R2/R3 — Toolbar (eine Zeile, 40px, drei Gruppen)
@@ -291,7 +296,7 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
    --------------------------------------------------------------- */
 
 #sidebar{
-  flex: 11.87 1 0; min-width: 0;
+  flex: 11.87 1 0; min-width: 200px;
   display: flex; flex-direction: column;
   background: var(--ui-surface); border-right: 0; overflow: hidden;
 }
@@ -318,6 +323,7 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
 
 /* Kopfzeile des Dateibaums (28px, 4px Innenabstand — R4) */
 #file-tree-header{
+  container-type: inline-size;
   flex: 0 0 auto;
   display: flex; align-items: center;
   height: var(--ui-h-row); margin: 4px; padding: 0;
@@ -332,6 +338,8 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
 }
 .file-tree-expand-collapse .title{ margin: 0; font: inherit; overflow: hidden; white-space: nowrap; }
 #file-tree-actions{ display: flex; flex: 0 0 auto; }
+/* Neben den vier Knöpfen bliebe vom Titel nur ein Buchstabe. */
+@container (max-width: 227px){ .file-tree-expand-collapse .title{ display: none; } }
 #file-tree-actions button{
   width: 29.78px; height: var(--ui-h-row);
   display: grid; place-items: center;
@@ -379,6 +387,9 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
 .tree-row.active .tree-menu-btn,
 .tree-row:hover .tree-menu-btn{ display: flex; }
 .tree-menu-btn:hover{ background: var(--ui-pressed); }
+/* Fokusring innen: außen würde er am Rand des Baums abgeschnitten (nach .selected, das auch box-shadow setzt) */
+.tree-row:focus-visible{ box-shadow: inset 0 0 0 2px #366cbf; }
+.tree-row:focus-visible .tree-menu-btn{ display: flex; }
 
 /* Gliederung (R4) */
 #file-outline{
@@ -649,7 +660,7 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
   border: 0; border-radius: var(--ui-r-sm);
   background: var(--ui-surface); font-size: var(--ui-fs-sm); text-align: center; color: var(--ui-text);
 }
-#pdf-page-label{ font-size: var(--ui-fs-sm); color: var(--ui-text-muted); }
+#pdf-page-label{ white-space: nowrap; font-size: var(--ui-fs-sm); color: var(--ui-text-muted); }
 #pdf-toolbar .zoom-select{
   min-width: 60px; height: var(--ui-h-btn); padding: 0 2px;
   border: 0; border-radius: var(--ui-r-sm);
@@ -665,9 +676,16 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
   display: flex; flex-direction: column;
   padding: 12px 0; gap: 12px;
 }
+#pdf-stale{ position: absolute; top: calc(var(--ui-pdf-toolbar-h) + 8px); left: 50%; transform: translateX(-50%); z-index: 4; width: max-content; max-width: calc(100% - 16px); padding: 4px 12px; background: #fff4d6; color: #7a5600; border: 1px solid #e0a800; border-radius: var(--ui-r-sm); font-size: var(--ui-fs-sm); font-weight: 600; pointer-events: none; }
+:root[data-theme="dark"] #pdf-stale{ background: #3a2e1c; color: #f2d48a; }
 #pdf-empty{ align-self: center; color: var(--ui-text-muted); margin-top: 40px; font-size: var(--ui-fs-sm); }
 .pdf-page{ position: relative; flex: none; margin: 0 auto; background: #fff; box-shadow: var(--ui-page-shadow); }
 .pdf-page canvas{ display: block; }
+#pdf-search{ position: absolute; top: calc(var(--ui-pdf-toolbar-h) + 6px); right: 16px; z-index: 5; display: flex; align-items: center; gap: 4px; padding: 4px 6px; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-r-sm); box-shadow: var(--ui-shadow); font-size: var(--ui-fs-sm); }
+#pdf-search-input{ width: 160px; padding: 3px 6px; border: 1px solid var(--ui-border); border-radius: var(--ui-r-sm); background: var(--ui-surface); color: var(--ui-text); font-size: var(--ui-fs-sm); }
+#pdf-search-count{ min-width: 52px; text-align: center; color: var(--ui-text-muted); }
+.pdf-search-hit{ position: absolute; background: rgba(255, 200, 0, .4); pointer-events: none; }
+.pdf-search-hit.current{ background: rgba(255, 110, 0, .5); outline: 1px solid #c65a00; }
 .pdf-sync-marker{
   position: absolute;
   background: rgba(255, 230, 0, .4);
@@ -819,10 +837,10 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
 .review-item.type-delete .review-item-type{ color: var(--ui-danger-text); }
 .review-item-text{ font-size: var(--ui-fs-xs); margin: 4px 0 6px; word-break: break-word; }
 .review-item.type-delete .review-item-text{ text-decoration: line-through; color: var(--ui-text-muted); }
-.review-item-actions{ display: flex; gap: 6px; }
+.review-item-actions{ display: flex; flex-wrap: wrap; gap: 6px; }
 .review-item-actions button{ font-size: 11px; padding: 2px 8px; }
 
-#btn-add-comment{ width: 100%; margin-bottom: 10px; }
+#btn-add-comment{ width: 100%; height: auto; min-height: var(--ui-h-btn); white-space: normal; margin-bottom: 10px; }
 .comment-quote{
   font-size: 11.5px; color: var(--ui-text-muted);
   border-left: 2px solid #f2b84b; padding-left: 6px; margin-bottom: 4px; font-style: italic;
@@ -879,7 +897,7 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 #settings-dialog, #share-dialog, #new-file-dialog, #new-folder-dialog, #shortcuts-dialog,
 #copy-project-dialog, #word-count-dialog, #open-project-dialog,
 #hotkey-settings, #comment-compose, #profile-dialog, #help-dialog,
-#admin-dialog, #upload-conflict{
+#admin-dialog, #upload-conflict, #app-dialog, #rescue-dialog{
   position: fixed; inset: 0;
   z-index: var(--z-modal);
   overflow-x: hidden; overflow-y: auto;
@@ -965,12 +983,16 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 #new-file-drop-zone.drop-target{ border-color: var(--ui-primary); background: var(--ui-accent-bg); }
 
 #new-folder-name-input, #copy-project-name-input, #open-project-path,
-#comment-compose-text, #share-login-input{
+#comment-compose-text, #share-login-input, #app-dialog-input{
   width: 100%; padding: 6px 8px; margin-top: 6px;
   border: 1px solid var(--ui-border); border-radius: var(--ui-r-sm);
   font-size: var(--ui-fs-sm);
 }
 #comment-compose-text{ resize: vertical; font-family: inherit; }
+#app-dialog, #rescue-dialog{ z-index: calc(var(--z-modal) + 1); } /* liegt über offenen Dialogen */
+#hotkey-settings{ z-index: calc(var(--z-modal) + 1); } /* wird aus den Einstellungen geöffnet (#292) */
+#app-dialog-text{ white-space: pre-line; overflow-wrap: anywhere; }
+#app-dialog-error, .field-error{ color: var(--ui-danger-text); margin: 6px 0 0; }
 #comment-compose-snippet{
   font-size: var(--ui-fs-xs); font-style: italic; color: var(--ui-text-muted);
   background: var(--ui-surface-alt); border-left: 3px solid #f2b84b;
@@ -1010,9 +1032,12 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 .share-hint{ font-size: var(--ui-fs-xs); color: var(--ui-text-muted); margin: 0 0 10px; }
 #share-links{ margin-bottom: 10px; }
 .share-link{ display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: var(--ui-fs-sm); }
-.share-link > span{ min-width: 130px; }
-.share-link input{ flex: 1; margin: 0; font-family: var(--ui-font-mono, monospace); font-size: var(--ui-fs-xs); }
+.share-link > span{ flex: 0 0 170px; }
+.share-link button{ flex: none; white-space: nowrap; }
+.share-link input{ flex: 1; min-width: 0; margin: 0; font-family: var(--ui-font-mono, monospace); font-size: var(--ui-fs-xs); }
+/* role-reviewer = kein Schreibrecht (auch „Nur lesen“), role-viewer zusätzlich = auch nicht kommentieren */
 .role-reviewer #active-project-label .project-name::after{ content: " · Nur kommentieren"; color: var(--ui-text-muted); }
+.role-viewer #active-project-label .project-name::after{ content: " · Nur lesen"; }
 #share-error{ background: #fbe4e2; color: #932a22; border-radius: var(--ui-r-sm); padding: 6px 10px; font-size: var(--ui-fs-sm); margin: 0 0 10px; }
 .share-member{ align-items: center; }
 .share-member button{ padding: 2px 8px; font-size: var(--ui-fs-xs); }
@@ -1097,6 +1122,7 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 }
 #projects-table th.sortable{ cursor: pointer; user-select: none; }
 #projects-table th.sortable:hover{ color: var(--ui-primary-text); }
+#projects-table th.sortable button{ padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .sort-arrow{ font-size: 10px; }
 #projects-table tbody tr{ height: 42.38px; }
 #projects-table tbody tr:hover{ background: var(--ui-hover); }
@@ -1120,6 +1146,7 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
   width: auto; padding: 0 12px; background: var(--ui-primary); color: #fff; font-weight: 600;
 }
 #projects-empty{ padding: 24px; text-align: center; color: var(--ui-text-muted); }
+#projects-empty p{ margin: 0 0 16px; }
 
 /* ---------------------------------------------------------------
    Verlaufsansicht
@@ -1186,7 +1213,7 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
    --------------------------------------------------------------- */
 
 #auth-view{
-  height: 100%;
+  flex: 1 1 0; min-height: 0;
   display: flex; align-items: center; justify-content: center;
   background: var(--ui-surface-alt);
 }
@@ -1333,24 +1360,20 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 /* Live-Kollaboration: Offline-Konflikte + Verbindungsstatus */
 .cm-collab-conflict{ background: #fff4d6; box-shadow: inset 3px 0 0 #e0a800; }
 .review-item.type-conflict .review-item-type{ color: #8a6100; font-weight: 600; }
-#offline-banner{ position: fixed; top: 0; left: 0; right: 0; z-index: var(--z-modal); display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 40px; background: #fff4d6; color: #7a5600; border-bottom: 1px solid #f0d58a; font-size: var(--ui-fs-sm); box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+#offline-banner{ position: relative; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 40px; background: #fff4d6; color: #7a5600; border-bottom: 1px solid #f0d58a; font-size: var(--ui-fs-sm); }
 #offline-banner.hidden{ display: none; }
 #offline-banner .offline-banner-close{ position: absolute; right: 10px; border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; border-radius: var(--ui-r-sm); }
 #offline-banner .offline-banner-close:hover{ background: rgba(0,0,0,.06); }
 #offline-banner.minimized{ height: 4px; padding: 0; border: 0; background: #f2c14e; cursor: pointer; box-shadow: none; }
 #offline-banner.minimized > *{ display: none; }
 .settings-pw-input{ display: block; width: 100%; max-width: 320px; margin-bottom: 6px; padding: 6px 8px; border: 1px solid var(--ui-border); border-radius: var(--ui-r-sm); font-size: var(--ui-fs-sm); }
-#update-banner, #project-switched{ position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: var(--z-modal); display: flex; align-items: center; gap: 12px; padding: 8px 40px 8px 14px; background: #e8f3ec; color: #09556c; border: 1px solid #b0d3de; border-radius: var(--ui-r-sm); font-size: var(--ui-fs-sm); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+#update-banner, #project-switched{ position: relative; justify-content: center; flex-wrap: wrap; display: flex; align-items: center; gap: 12px; padding: 8px 40px 8px 14px; background: #e8f3ec; color: #09556c; border-bottom: 1px solid #b0d3de; font-size: var(--ui-fs-sm); }
 #update-banner a{ color: inherit; }
-#sync-warning{ position: fixed; bottom: 12px; right: 12px; z-index: var(--z-modal); max-width: min(520px, calc(100vw - 24px)); display: flex; flex-direction: column; gap: 6px; padding: 8px 40px 8px 14px; background: #fff4d6; color: #7a5600; border: 1px solid #f0d58a; border-radius: var(--ui-r-sm); font-size: var(--ui-fs-sm); box-shadow: 0 2px 8px rgba(0,0,0,.12); }
+#sync-warning{ position: relative; display: flex; flex-direction: column; gap: 6px; padding: 8px 40px 8px 14px; background: #fff4d6; color: #7a5600; border-bottom: 1px solid #f0d58a; font-size: var(--ui-fs-sm); }
 #sync-warning .update-banner-close, #source-warning .update-banner-close, #security-warning .update-banner-close{ position: absolute; top: 6px; right: 8px; border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; }
-/* Admin notices (main.js adminNotices): one column at the bottom centre, source warning above the update banner */
-#admin-notices{ position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: var(--z-modal); display: flex; flex-direction: column; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 24px); pointer-events: none; }
-#admin-notices > *{ pointer-events: auto; max-width: 100%; }
-#admin-notices > #update-banner{ position: relative; bottom: auto; left: auto; transform: none; }
 /* Admins: running code differs from the /source link (AGPL §13) */
-#source-warning{ position: relative; width: 640px; padding: 8px 40px 8px 14px; background: #fff4d6; color: #7a5600; border: 1px solid #f0d58a; border-radius: var(--ui-r-sm); font-size: var(--ui-fs-sm); box-shadow: 0 2px 8px rgba(0,0,0,.12); overflow-wrap: anywhere; }
-#security-warning{ position: relative; width: 640px; padding: 8px 40px 8px 14px; background: #fff4d6; color: #7a5600; border: 1px solid #f0d58a; border-radius: var(--ui-r-sm); font-size: var(--ui-fs-sm); box-shadow: 0 2px 8px rgba(0,0,0,.12); overflow-wrap: anywhere; }
+#source-warning{ position: relative; padding: 8px 40px 8px 14px; background: #fff4d6; color: #7a5600; border-bottom: 1px solid #f0d58a; font-size: var(--ui-fs-sm); overflow-wrap: anywhere; }
+#security-warning{ position: relative; padding: 8px 40px 8px 14px; background: #fff4d6; color: #7a5600; border-bottom: 1px solid #f0d58a; font-size: var(--ui-fs-sm); overflow-wrap: anywhere; }
 #update-banner details{ max-width: 50vw; }
 #update-banner details pre{ max-height: 40vh; overflow: auto; margin: 6px 0 0; font-size: 11px; white-space: pre-wrap; }
 #update-banner .update-banner-close{ position: absolute; right: 8px; border: 0; background: none; color: inherit; font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; }
@@ -1360,7 +1383,8 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 body.pdf-native #pdf-container{ overflow: hidden; padding: 0; }
 body.pdf-native #pdf-toolbar .ui-pdf-nav,
 body.pdf-native #pdf-zoom-out, body.pdf-native #pdf-zoom-in, body.pdf-native #pdf-zoom-level,
-body.pdf-native #pdf-prev, body.pdf-native #pdf-next, body.pdf-native #pdf-page-input, body.pdf-native #pdf-page-label{ display: none; }
+body.pdf-native #pdf-prev, body.pdf-native #pdf-next, body.pdf-native #pdf-page-input, body.pdf-native #pdf-page-label,
+body.pdf-native #pdf-search-btn, body.pdf-native #pdf-search{ display: none; }
 
 /* Breadcrumbs über dem Editor */
 #editor-breadcrumbs{
@@ -1369,7 +1393,7 @@ body.pdf-native #pdf-prev, body.pdf-native #pdf-next, body.pdf-native #pdf-page-
   border-bottom: 1px solid var(--ui-border);
 }
 #editor-breadcrumbs .crumb-sep{ opacity: .6; }
-.share-link input.share-link-max{ flex: 0 0 170px; font-family: inherit; }
+.share-link input.share-link-max{ flex: 1 1 0; font-family: inherit; }
 /* PDF only: Bearbeiten-Menüs haben keinen Editor */
 #app.layout-pdf-only #menu-edit,
 #app.layout-pdf-only #menu-insert,
@@ -1388,19 +1412,22 @@ body.pdf-native #pdf-prev, body.pdf-native #pdf-next, body.pdf-native #pdf-page-
 .new-project-wrap{ position: relative; }
 .dash-popup{ position: absolute; z-index: 20; min-width: 160px; display: flex; flex-direction: column; background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--ui-r-sm); box-shadow: 0 4px 12px rgba(0,0,0,.15); padding: 4px 0; }
 .dash-popup.hidden{ display: none; }
+#label-menu{ max-width: min(320px, calc(100% - 16px)); max-height: 50vh; overflow-y: auto; }
+#label-menu label{ flex: none; min-width: 0; }
+#label-menu .label-chip{ min-width: 0; }
 .dash-popup button, .dash-popup label{ display: flex; align-items: center; gap: 8px; padding: 6px 12px; border: 0; background: transparent; text-align: left; cursor: pointer; font-size: var(--ui-fs-sm); color: var(--ui-text); }
 .dash-popup button:hover, .dash-popup label:hover{ background: var(--ui-hover); }
 #projects-bulk{ display: flex; align-items: center; gap: 8px; margin-bottom: 12px; padding: 6px 8px; background: var(--ui-accent-bg); border-radius: var(--ui-r-sm); max-width: 960px; }
 #projects-bulk.hidden{ display: none; }
 #projects-bulk button{ height: 28px; padding: 0 12px; border: 1px solid var(--ui-input-border); border-radius: var(--ui-r-pill); background: var(--ui-surface); color: var(--ui-text); cursor: pointer; }
 #projects-bulk-count{ font-weight: 700; margin-right: 8px; }
-.label-chip{ display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: var(--ui-r-pill); color: #fff; font-size: var(--ui-fs-xs); font-weight: 600; line-height: 18px; vertical-align: middle; }
+.label-chip{ display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: var(--ui-r-pill); color: #fff; font-size: var(--ui-fs-xs); font-weight: 600; line-height: 18px; vertical-align: middle; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .label-add{ float: right; border: 0; background: transparent; cursor: pointer; font-size: 16px; line-height: 1; color: var(--ui-text-muted); }
 .label-row{ display: flex; align-items: center; }
-.label-row .dash-link{ flex: 1 1 auto; display: flex; align-items: center; padding-left: 12px; }
+.label-row .dash-link{ flex: 1 1 auto; min-width: 0; overflow: hidden; display: flex; align-items: center; padding-left: 12px; }
 .label-row .dash-link .label-chip{ margin-left: 0; }
 .label-row.active .dash-link{ background: var(--ui-accent-bg); }
-.label-row > button:not(.dash-link){ border: 0; background: transparent; cursor: pointer; color: var(--ui-text-muted); padding: 0 4px; }
+.label-row > button:not(.dash-link){ border: 0; background: transparent; cursor: pointer; color: var(--ui-text-muted); padding: 0 4px; flex: none; }
 #label-form{ display: flex; flex-direction: column; gap: 6px; padding: 6px 16px; }
 #label-form.hidden{ display: none; }
 #label-form-colors{ display: flex; flex-wrap: wrap; gap: 4px; }
@@ -1424,13 +1451,15 @@ body.pdf-native #pdf-prev, body.pdf-native #pdf-next, body.pdf-native #pdf-page-
    KI-Assistent (#125)
    --------------------------------------------------------------- */
 .log-card-ai{ display: block; margin: 0 12px 8px auto; height: 26px; padding: 0 10px; border: 1px solid var(--ui-border); border-radius: var(--ui-r-pill); font-size: var(--ui-fs-xs); cursor: pointer; }
+#ai-panel{ container-type: inline-size; }
+@container (max-width: 270px){ #ai-panel .rail-panel-header strong{ display: none; } }
 #ai-panel .rail-panel-header{ gap: 6px; }
 #ai-panel .rail-panel-header strong{ flex: 1 1 auto; }
 #ai-mode{ height: 26px; font-size: var(--ui-fs-xs); border: 1px solid var(--ui-border); border-radius: var(--ui-r-sm); background: var(--ui-surface); color: var(--ui-text); }
 #ai-new{ font-size: 18px; line-height: 1; }
 #ai-log{ flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px; font-size: var(--ui-fs-sm); display: flex; flex-direction: column; gap: 8px; }
 .ai-empty{ color: var(--ui-text-muted); }
-.ai-empty button{ margin-top: 8px; }
+.ai-empty button{ margin-top: 8px; max-width: 100%; height: auto; white-space: normal; }
 .ai-msg{ padding: 6px 10px; border-radius: var(--ui-r-sm); overflow-wrap: anywhere; line-height: 1.45; }
 .ai-user{ align-self: flex-end; max-width: 90%; background: var(--ui-surface-alt); white-space: pre-wrap; }
 .ai-assistant{ border: 1px solid var(--ui-border); }
@@ -1462,3 +1491,119 @@ body.pdf-native #pdf-prev, body.pdf-native #pdf-next, body.pdf-native #pdf-page-
 .cm-editor .cm-lintRange.cm-lt-spell, .cm-editor .cm-lintRange.cm-lt-sentence { background-image: none; padding-bottom: 0; text-decoration: none; }
 .cm-editor .cm-lintRange.cm-lt-sentence { border-bottom: 3px solid #e5b800; }
 .cm-editor .cm-lintRange.cm-lt-spell { border-bottom: 3px solid #d32f2f; }
+
+/* Verlauf: gelöschte Dateien (#266) und Projekt-Papierkorb */
+#history-file-tree .tree-menu-btn{ display: none; } /* ohne Aktionen in dieser Ansicht */
+.tree-row.tree-deleted .tree-label{ font-style: italic; color: var(--ui-danger-text); }
+.history-trash-item{ cursor: default; }
+.history-trash-name{ font-size: var(--ui-fs-xs); word-break: break-all; }
+.role-reviewer .trash-action{ display: none; }
+
+/* Schreibende Dateiaktionen (Baum, Menü): für Rollen ohne Schreibrecht ausblenden. */
+.role-reviewer .write-action{ display: none !important; }
+#comments-resolved-toggle{ display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: var(--ui-fs-xs); }
+#comments-resolved-toggle.hidden{ display: none; }
+.comment-item.resolved{ opacity: .65; }
+.comment-deleted{ font-size: 11px; font-style: italic; color: var(--ui-danger-text); margin-bottom: 4px; }
+.comment-resolve-btn{ margin-left: 6px; }
+/* Panel-Titel: Dateiname unter dem Titel statt abgeschnitten */
+#review-panel .rail-panel-header strong, #comments-panel .rail-panel-header strong{ display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+#review-file-label, #comments-file-label{ font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------------------------------------------------------------
+   #269 — Schmale Fenster: immer nur eine Ansicht (Dateien | Code | PDF).
+   Die verdeckten Ansichten liegen deckungsgleich darunter (visibility, nicht display):
+   so behalten CodeMirror und pdf.js Maße und Scrollposition. Ab 800 px wirkt hier nichts;
+   die inline gesetzten Spaltenanteile (resizers.js) bleiben dafür erhalten.
+   --------------------------------------------------------------- */
+
+#view-switch, #btn-dash-menu, .project-actions .row-more{ display: none; }
+
+@media (max-width: 799.98px){
+  #view-switch{ display: flex; flex: 0 0 auto; gap: 4px; padding: 4px; background: var(--ui-surface); border-bottom: 1px solid var(--ui-border); }
+  #view-switch button{ flex: 1 1 0; min-height: 44px; border: 1px solid var(--ui-border); border-radius: var(--ui-r-sm); background: var(--ui-surface); color: var(--ui-text); font-size: var(--ui-fs-base); cursor: pointer; }
+  #view-switch button[aria-pressed="true"]{ background: var(--ui-accent-bg); color: var(--ui-accent-fg); font-weight: 700; }
+
+  #main{ position: relative; overflow: hidden; }
+  #main .horizontal-resize-handle{ display: none; }
+  #app[data-view] #rail{ display: none; flex-basis: 52px; width: 52px; }
+  #app[data-view="files"] #rail{ display: flex; }
+  #rail .rail-tab{ width: 44px; height: 44px; }
+  #app[data-view] #sidebar:not(.is-collapsed){ display: flex; position: absolute; inset: 0 0 0 52px; visibility: hidden; }
+  #editor-and-pdf{ position: absolute; inset: 0; }
+  /* überstimmt auch die Layout-Modi (editor-only, pdf-only, Fokus) */
+  #app[data-view] #editor-pane{ display: flex; position: absolute; inset: 0; visibility: hidden; }
+  #app[data-view] #pdf-pane{ display: block; position: absolute; inset: 0; visibility: hidden; }
+  #app[data-view="files"] #sidebar:not(.is-collapsed),
+  #app[data-view="code"] #editor-pane,
+  #app[data-view="pdf"] #pdf-pane{ visibility: visible; }
+  #app.layout-focus #topbar{ display: flex; }
+
+  /* SyncTeX: in Code- und PDF-Ansicht je der Knopf, der hinüberführt */
+  #sync-bar{ left: auto; top: auto; right: 8px; bottom: 8px; }
+  #app[data-view="code"] #sync-bar{ visibility: visible; }
+  #app[data-view="code"] #btn-sync-to-code, #app[data-view="pdf"] #btn-sync-to-pdf{ display: none; }
+  #btn-sync-to-pdf, #btn-sync-to-code{ width: 44px; height: 44px; }
+
+  /* Leisten umbrechen oder scrollen in sich */
+  #topbar{ flex-wrap: wrap; height: auto; }
+  #menubar, #menubar-menus{ flex-wrap: wrap; min-width: 0; }
+  #menubar{ flex: 0 1 auto; }
+  #menubar, #menubar-menus{ gap: 4px; }
+  #project-selector{ flex: 1 1 120px; }
+  #topbar-actions{ margin-left: auto; }
+  #btn-layout{ display: none; }
+  #pdf-toolbar{ overflow-x: auto; overflow-y: hidden; }
+  .ui-dropdown{ max-width: calc(100vw - 8px); max-height: calc(100vh - 8px); overflow-y: auto; }
+  .ui-dropend > .ui-dropdown{ position: static; box-shadow: none; padding-left: 16px; }
+
+  /* Eingaben: unter 16 px zoomt iOS beim Fokussieren */
+  input, select, textarea{ font-size: 16px !important; }
+  .cm-editor .cm-scroller{ font-size: max(16px, 1em); }
+
+  /* Dialoge */
+  .dialog-box{ width: calc(100% - 16px); margin: 8px auto; }
+  #settings-dialog .dialog-body, #help-dialog .dialog-body, #admin-dialog .dialog-body{ flex-direction: column; height: calc(100vh - 100px); }
+  #settings-tabs, #help-tabs, #admin-tabs{ flex: 0 0 auto; flex-direction: row; min-width: 0; overflow-x: auto; }
+  #settings-tabs .tab-btn, #help-tabs .tab-btn, #admin-tabs .tab-btn{ flex: 0 0 auto; width: auto; }
+  #settings-tab-body, #help-body, #admin-body{ min-height: 0; overflow: auto; padding: 12px; }
+  #new-file-tabs{ overflow-x: auto; }
+  #new-file-tab-body{ min-width: 0; overflow-x: auto; }
+  #share-invite-row, .share-link{ flex-wrap: wrap; }
+  #share-invite-row input, .share-link > span, .share-link input{ flex: 1 1 100%; }
+  #share-invite-row select{ flex: 1; }
+  .share-link input.share-link-max{ flex-basis: 40%; }
+  .hotkey-label{ flex-basis: 100%; }
+
+  /* Verlauf: Spalten untereinander */
+  #history-view-header{ flex-wrap: wrap; height: auto; gap: 8px; padding: 8px; }
+  #history-body{ flex-direction: column; }
+  #history-file-tree{ width: auto; max-height: 25%; border-right: 0; border-bottom: 1px solid var(--ui-border); }
+  #history-diff-pane{ min-height: 0; }
+  #history-snapshot-list{ width: auto; max-height: 30%; border-left: 0; border-top: 1px solid var(--ui-border); }
+
+  /* Dashboard */
+  #projects-view #btn-dash-menu{ display: block; width: 44px; height: 44px; border: 0; background: transparent; color: var(--ui-text); font-size: 20px; cursor: pointer; }
+  #projects-view .dash-body{ flex-direction: column; }
+  #projects-view .dash-sidebar{ display: none; }
+  #projects-view.dash-open .dash-sidebar{ display: flex; flex: 0 0 auto; max-height: 55%; padding: 8px 0; border-bottom: 1px solid var(--ui-border); }
+  .dash-sidebar .dash-link{ height: auto; min-height: 44px; }
+  #projects-view .dash-content{ min-height: 0; padding: 12px 8px 24px; }
+  .dash-toolbar, #projects-bulk{ flex-wrap: wrap; gap: 8px; }
+  .dash-search-wrap{ flex: 1 1 200px; }
+  #projects-table col.c-owner{ width: 20%; }
+  #projects-table col.c-modified{ width: 28%; }
+  #projects-table col.c-actions{ width: 60px; }
+  #projects-table td, #projects-table th{ padding: 6px 4px; overflow-wrap: anywhere; }
+  #projects-table th:last-child{ font-size: 0; } /* „Aktionen“ passt nicht über das ⋮, bleibt vorlesbar */
+  .project-actions button:not(.row-more){ display: none; }
+  .project-actions .row-more{ display: grid; width: 44px; height: 44px; font-size: 20px; }
+}
+
+@media (max-width: 559.98px){
+  #projects-table{ table-layout: fixed; }
+  #projects-table col.c-select{ width: 32px; }
+  #projects-table col.c-owner, #projects-table col.c-modified{ display: none; } /* sonst rutscht „Aktionen“ in die Breite von „Eigentümer“ */
+  #projects-table th:nth-child(3), #projects-table td:nth-child(3),
+  #projects-table th:nth-child(4), #projects-table td:nth-child(4){ display: none; }
+}

@@ -6,7 +6,7 @@ const assert = require('node:assert');
 const path = require('path');
 const fs = require('fs');
 
-const src = fs.readFileSync(path.join(__dirname, '../client/src/keybindings.js'), 'utf8');
+const src = require('esbuild').buildSync({ entryPoints: [path.join(__dirname, '../client/src/keybindings.js')], bundle: true, format: 'esm', write: false }).outputFiles[0].text;
 const load = (tag, platform) => {
   Object.defineProperty(globalThis, 'navigator', { value: { platform }, configurable: true, writable: true });
   return import('data:text/javascript,' + encodeURIComponent(src + '\n//' + tag));

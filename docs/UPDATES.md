@@ -38,8 +38,11 @@ nach `.update-status` im Datenordner; daraus liest das Banner. Schlägt etwas fe
 zeigt das Banner die letzten Zeilen des Protokolls und „Erneut versuchen“; das
 vollständige Protokoll steht in `latex-update.log`.
 
-Die Daten sind dabei nicht in Gefahr: der laufende Container bleibt bis zum
-erfolgreichen Neubau aktiv, und das Backup liegt vorher bereit.
+Während des Neubaus läuft der alte Container weiter; schlägt der Bau fehl, bleibt
+er aktiv. Startet dagegen der neue Container nach dem Bau nicht gesund, ist der alte
+schon ersetzt, und es gibt kein automatisches Zurück. Dann von Hand auf den alten
+Stand und das vorher angelegte Backup zurückgehen
+([Zurück auf ein Backup](#zurück-auf-ein-backup)).
 
 ### Signierte Releases (Pflicht)
 
