@@ -10,7 +10,7 @@ import {
 import { askConfirm, showMessage } from './dialogs.js';
 import { t } from './i18n.js';
 
-const KEY_LABELS = { ctrl: t('Strg'), shift: t('Umschalt') };
+const KEY_LABELS = { ctrl: t('Strg'), shift: t('Umschalt'), space: t('Leertaste'), pageup: t('Bild auf'), pagedown: t('Bild ab') };
 
 function comboLabel(combo) {
   return combo

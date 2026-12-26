@@ -272,7 +272,7 @@ test('Offline-Balken: offline sofort, online erst wenn der Server antwortet', as
 test('Rolle „Kommentieren“: schreibende Dateiaktionen tragen write-action', () => {
   const html = read('index.html');
   for (const id of ['btn-tree-new-file', 'btn-tree-new-folder', 'btn-tree-upload']) assert.match(html, new RegExp(`id="${id}"[^>]*class="write-action"`));
-  assert.match(read('style.css'), /\.role-reviewer \.write-action\{ display: none; \}/);
+  assert.match(read('style.css'), /\.role-reviewer \.write-action\{ display: none !important; \}/);
   const menu = read('src/menuBar.js');
   for (const label of ['Neue Datei…', 'Neuer Ordner…', 'Datei hochladen…']) assert.ok(menu.includes(`{ write: true, label: t('${label}')`), label);
   const tree = read('src/fileTree.js');

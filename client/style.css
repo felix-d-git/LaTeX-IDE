@@ -1032,7 +1032,7 @@ input, select, textarea{ font-family: var(--ui-font); color: var(--ui-text); }
 .share-hint{ font-size: var(--ui-fs-xs); color: var(--ui-text-muted); margin: 0 0 10px; }
 #share-links{ margin-bottom: 10px; }
 .share-link{ display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: var(--ui-fs-sm); }
-.share-link > span{ min-width: 130px; }
+.share-link > span{ flex: 0 0 170px; }
 .share-link button{ flex: none; white-space: nowrap; }
 .share-link input{ flex: 1; min-width: 0; margin: 0; font-family: var(--ui-font-mono, monospace); font-size: var(--ui-fs-xs); }
 /* role-reviewer = kein Schreibrecht (auch „Nur lesen“), role-viewer zusätzlich = auch nicht kommentieren */
@@ -1393,7 +1393,7 @@ body.pdf-native #pdf-search-btn, body.pdf-native #pdf-search{ display: none; }
   border-bottom: 1px solid var(--ui-border);
 }
 #editor-breadcrumbs .crumb-sep{ opacity: .6; }
-.share-link input.share-link-max{ flex: 0 0 170px; font-family: inherit; }
+.share-link input.share-link-max{ flex: 1 1 0; font-family: inherit; }
 /* PDF only: Bearbeiten-Menüs haben keinen Editor */
 #app.layout-pdf-only #menu-edit,
 #app.layout-pdf-only #menu-insert,
@@ -1451,13 +1451,16 @@ body.pdf-native #pdf-search-btn, body.pdf-native #pdf-search{ display: none; }
    KI-Assistent (#125)
    --------------------------------------------------------------- */
 .log-card-ai{ display: block; margin: 0 12px 8px auto; height: 26px; padding: 0 10px; border: 1px solid var(--ui-border); border-radius: var(--ui-r-pill); font-size: var(--ui-fs-xs); cursor: pointer; }
+#share-dialog .dialog-box{ max-width: 680px; }
+#ai-panel{ container-type: inline-size; }
+@container (max-width: 270px){ #ai-panel .rail-panel-header strong{ display: none; } }
 #ai-panel .rail-panel-header{ gap: 6px; }
 #ai-panel .rail-panel-header strong{ flex: 1 1 auto; }
 #ai-mode{ height: 26px; font-size: var(--ui-fs-xs); border: 1px solid var(--ui-border); border-radius: var(--ui-r-sm); background: var(--ui-surface); color: var(--ui-text); }
 #ai-new{ font-size: 18px; line-height: 1; }
 #ai-log{ flex: 1 1 auto; min-height: 0; overflow: auto; padding: 8px; font-size: var(--ui-fs-sm); display: flex; flex-direction: column; gap: 8px; }
 .ai-empty{ color: var(--ui-text-muted); }
-.ai-empty button{ margin-top: 8px; }
+.ai-empty button{ margin-top: 8px; max-width: 100%; height: auto; white-space: normal; }
 .ai-msg{ padding: 6px 10px; border-radius: var(--ui-r-sm); overflow-wrap: anywhere; line-height: 1.45; }
 .ai-user{ align-self: flex-end; max-width: 90%; background: var(--ui-surface-alt); white-space: pre-wrap; }
 .ai-assistant{ border: 1px solid var(--ui-border); }
@@ -1598,7 +1601,7 @@ body.pdf-native #pdf-search-btn, body.pdf-native #pdf-search{ display: none; }
 @media (max-width: 559.98px){
   #projects-table{ table-layout: fixed; }
   #projects-table col.c-select{ width: 32px; }
-  #projects-table col.c-owner, #projects-table col.c-modified{ width: 0; }
+  #projects-table col.c-owner, #projects-table col.c-modified{ display: none; } /* sonst rutscht „Aktionen“ in die Breite von „Eigentümer“ */
   #projects-table th:nth-child(3), #projects-table td:nth-child(3),
   #projects-table th:nth-child(4), #projects-table td:nth-child(4){ display: none; }
 }

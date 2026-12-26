@@ -97,13 +97,16 @@ export function insertAtCursor(view, text, { selectInner } = {}) {
   view.focus();
 }
 
+// Sonderzeichen im Anzeigetext maskieren; wer selbst LaTeX tippt (Backslash), bekommt es unverändert.
+export const linkText = (s) => (s.includes('\\') ? s : s.replace(/[&%$#_]/g, '\\$&').replace(/~/g, '\\textasciitilde{}').replace(/\^/g, '\\textasciicircum{}'));
+
 export async function insertLink(view) {
   if (!view || view.state.readOnly) return;
   const url = await askText({ title: t('Link einfügen'), label: 'URL:', value: 'https://', okText: t('Weiter') });
   if (url === null) return;
   const label = await askText({ title: t('Link einfügen'), label: t('Anzeigetext:'), value: url, validate: () => '', okText: t('Einfügen') });
   if (label === null) return;
-  insertAtCursor(view, `\\href{${url}}{${label || url}}`); // Position erst jetzt lesen
+  insertAtCursor(view, `\\href{${url}}{${linkText(label || url)}}`); // Position erst jetzt lesen
 }
 
 export function wrapSelection(view, before, after) {

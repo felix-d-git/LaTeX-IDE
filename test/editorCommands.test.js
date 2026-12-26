@@ -110,3 +110,10 @@ test('Emacs: M-y ersetzt nur das Eingefügte, Änderungen anderer bleiben', asyn
   press('y', { altKey: true });
   assert.strictEqual(view.state.doc.toString(), 'fremd  eins');
 });
+
+test('Link: Sonderzeichen im Anzeigetext maskiert, eigenes LaTeX bleibt', async () => {
+  const { linkText } = await load();
+  assert.strictEqual(linkText('Bei_spiel & Co 50% #1 $'), 'Bei\\_spiel \\& Co 50\\% \\#1 \\$');
+  assert.strictEqual(linkText('a~b^c'), 'a\\textasciitilde{}b\\textasciicircum{}c');
+  assert.strictEqual(linkText('\\textbf{A_1}'), '\\textbf{A_1}');
+});
