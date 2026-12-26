@@ -8,10 +8,7 @@
 - ⬜ README-Animationen (#232): README auf GitHub öffnen → hero.gif + 3 Feature-GIFs laufen, architecture.svg animiert, im Dark Mode lesbar
 - ⬜ MCP stdio Desktop (#126 Phase 3): Desktop-App → Einstellungen → MCP-Client → lokalen Server hinzufügen (z. B. `npx -y @modelcontextprotocol/server-everything`) → Bestätigungsdialog zeigt Befehl; nach „Erlauben" erscheinen Werkzeuge im KI-Chat; App schließen → kein verwaister node-Prozess (Windows: Enkelprozesse von npx prüfen)
 - ⬜ MCP OAuth (#126 Phase 4b, Web mit `PUBLIC_URL`): Remote-MCP-Server mit OAuth hinzufügen → „Anmelden" öffnet Anbieter-Login → Rückkehrseite „Anmeldung abgeschlossen" → Status „verbunden", Werkzeuge nutzbar
-- ⬜ Compiler-Wahl (#120): Einstellungen → Compiler XeLaTeX, Seite neu laden → bleibt XeLaTeX
 - ⬜ Engine-Erkennung (#120): Projekt auf pdfLaTeX, `\usepackage{fontspec}` einfügen, kompilieren → Log zeigt `[LaTeX-IDE] Compiler automatisch: xelatex`; beurteilen, ob ein UI-Hinweis fehlt
-- ⬜ Umlaut-Pfade (#120): `Kapitel Ü/über eins.tex` per `\input` einbinden, Strg+Klick im PDF → springt in diese Datei (nicht in `.latex-ide-out/…`)
-- ⬜ Erster Fehler (#120): `\undefinedA` + `\undefinedB`, „Bei erstem Fehler stoppen" an → genau eine Fehlerkarte
 - ⬜ Docker (#120/#121, auf FELIXHP kein Docker): `docker compose build --pull` mit `TEXLIVE=apt`, im Container `node scripts/bench/test-matrix.js` und `node scripts/bench/compile-bench.js --quick` → Exit 0, Zeiten mit #121-Kommentar vergleichen
 - ⬜ #288 Visual-Modus: Datei mit `itemize` (darin verschachteltes `enumerate`) und `figure` in „Visual“ öffnen, direkt vor `\end{itemize}`, vor dem verschachtelten `\begin` und in der letzten Zeile von `figure` tippen → Text steht in „Code“, keine Konsolenfehler; ausgeblendete Zeilen sehen ordentlich aus.
 - ⬜ #260 Fehlermarken: `\begin{itemize}` ohne Ende tippen, kurz warten → Unterstreichung und Marke am Rand erscheinen.
@@ -31,7 +28,6 @@
 - ⬜ #273 KI-Agentenlauf starten und Projekt wechseln → Hinweis im Panel, keine Änderung im neuen Projekt.
 - ⬜ #265 Bild öffnen → Toolbar weg, Pfadzeile zeigt das Bild, Menüs Insert/Format ändern nichts; zurück zur `.tex` → Toolbar wieder da.
 - ⬜ #251 Ordner im Dateibaum auf gleichnamigen Ordner ziehen → Dialog nennt „vollständig ersetzt“ und den Papierkorb; Abbrechen ändert nichts, Bestätigen ersetzt.
-- ⬜ #255 Projekt öffnen, tippen, zur Übersicht, umbenennen (ebenso archivieren und löschen) → keine Fehlermeldung, Text erhalten; ein zweites Fenster im selben Projekt bekommt einen Hinweis.
 - ⬜ #253 Konto über dem Kontingent, in offener Datei tippen → roter Hinweis, Text ist nach Neuladen noch da.
 - ⬜ #262 Neues Projekt, Umbenennen und Kopieren mit 101 Zeichen, `a/b` oder `..` → Begründung direkt am Feld, Eingabe bleibt stehen.
 - ⬜ #266 Verlauf: Datei mit Text anlegen, kompilieren, löschen, Verlauf öffnen und die Version wählen → Datei steht mit „(gelöscht)“ im Baum, Inhalt ist sichtbar, „Gelöschte Datei aus dieser Version wiederherstellen“ bringt sie in den Dateibaum zurück.
@@ -50,7 +46,6 @@
 - ⬜ #282 Windows-App im Lokalmodus: tippen und sofort bei Windows abmelden → nach Anmeldung und Neustart der App ist der Text da.
 - ⬜ #270 Registrierung ohne SMTP: Überschrift „Konto angelegt“, Text „Konto angelegt, du kannst dich jetzt anmelden.“; mit SMTP: Hinweis auf die Bestätigungsmail und den Klick auf den Link.
 - ⬜ #270 Freigabe-Dialog, auch in schmalem Fenster: „Link erstellen“ bleibt einzeilig im Knopf, die Zeile läuft nicht über.
-- ⬜ #270 Einstellungen → Darstellung: Zahlenfeld Schriftgröße; 16 wirkt sofort, 200 springt auf 40.
 - ⬜ #270 Neue Datei `notiz`: deutscher Hinweis am Feld; `x?.tex` und `CON`: Fehlertext am Feld ohne Serverpfad. Neuer Ordner `a?b`: Fehlerdialog im App-Stil.
 - ⬜ #270 Label mit 40 Zeichen: Seitenleiste zeigt Auslassungspunkte, ✎ und × sind klickbar; „Labels ▾“ und Zeilenmenü bleiben im Fenster.
 - ⬜ #270 Verlauf ohne Auswahl: „Links eine Datei und rechts eine Version auswählen, um einen Diff zu sehen.“
@@ -62,8 +57,6 @@
 - ⬜ #271 Projekt in den Papierkorb (einzeln und mehrere), Label löschen, Token widerrufen: Rückfrage erscheint im App-Dialog über dem offenen Fenster, Abbrechen ändert nichts.
 - ⬜ #271 Tastenkürzel ohne Zusatztaste und mit Konflikt belegen: Meldung bzw. Rückfrage erscheint, danach lässt sich weiter belegen.
 - ⬜ #294 Angemeldet einen widerrufenen Beitrittslink öffnen: Meldung erscheint.
-- ⬜ #259 Im Editor tippen und sofort extern dieselbe Zeile ändern: Editor-Text bleibt, daneben erscheint „… (extern geändert …)“ im Dateibaum.
-- ⬜ #259 Mit zwei Browsern anmelden, in einem abmelden: Der andere bleibt verbunden und speichert weiter.
 - ⬜ #259 Projekt als ZIP herunterladen (einzeln und Mehrfachauswahl): Archiv lässt sich öffnen.
 - ⬜ #259 Neuinstallation ohne Docker mit gesetztem `ADMIN_PASSWORD`: Nach dem ersten Start ist der Wert in der `.env` leer, die Anmeldung geht.
 - ⬜ #271 Kommentar auf „Erledigt“ setzen: Markierung und Eintrag verschwinden, auch beim zweiten Benutzer; „Erledigte anzeigen“ einschalten und „Wieder öffnen“.
@@ -81,7 +74,6 @@
 - ⬜ #294 `\label{neu}` tippen und sofort `\ref{`: „neu“ wird vorgeschlagen.
 - ⬜ #294 PDF-Suche (Lupe bzw. Strg+F im PDF): Treffer liegen auf den Wörtern, auch bei Zoom; Enter/Umschalt+Enter springt, Esc schließt; in der nativen Ansicht ausgeblendet.
 - ⬜ #294 Dateibaum: Duplizieren, Kopieren/Ausschneiden/Einfügen für Datei und Ordner; Rechtsklick ins Leere fügt in die Wurzel ein.
-- ⬜ #294 PDF-Seitenfeld: leer, 0, zu große Zahl und Text springen auf die aktuelle Seite zurück.
 - ⬜ #294 Wortzählung ohne vorheriges Kompilieren, im Browser und in der Desktop-App (online und offline).
 - ⬜ #268 Tastatur, Dateibaum: Mit Tab in den Baum (genau ein Halt, sichtbarer Ring, auch hell/dunkel und auf markierter Zeile); Pfeil hoch/runter, rechts/links (Ordner auf/zu, erstes Kind, Elternordner), Pos1/Ende, Enter/Leertaste; nächstes Tab verlässt den Baum.
 - ⬜ #268 Tastatur, Menü: Umschalt+F10 und Kontextmenü-Taste öffnen das Menü an der Zeile (kein zusätzliches Browser-Menü), Pfeiltasten wählen, Esc bringt den Fokus auf die Zeile zurück; auch in der Verlaufsansicht und als „Nur lesen“.

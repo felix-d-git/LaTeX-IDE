@@ -8,7 +8,7 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { startServer, client, adminAndUser, rootOf } = require('./_server');
-const { compile, pdfStatus } = require('../server/lib/compile');
+const { compile, pdfStatus, ensureFormat } = require('../server/lib/compile');
 
 const age = (file, secondsAgo) => fs.utimesSync(file, new Date(Date.now() - secondsAgo * 1000), new Date(Date.now() - secondsAgo * 1000));
 const hasTex = spawnSync('latexmk', ['-v'], { windowsHide: true }).status === 0;
@@ -57,6 +57,7 @@ test('Kompilieren: PDF trägt die Zeit des Starts, der Hinweis verschwindet', { 
   t.after(() => fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 }));
   const main = path.join(root, 'main.tex');
   fs.writeFileSync(main, '\\documentclass{article}\\begin{document}x\\end{document}\n');
+  await ensureFormat('pdflatex'); // asked once per process, not part of the run
   const t0 = Date.now();
   const r = await compile(root, 'main.tex', {});
   assert.strictEqual(r.success, true, r.log);
