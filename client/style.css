@@ -1451,7 +1451,6 @@ body.pdf-native #pdf-search-btn, body.pdf-native #pdf-search{ display: none; }
    KI-Assistent (#125)
    --------------------------------------------------------------- */
 .log-card-ai{ display: block; margin: 0 12px 8px auto; height: 26px; padding: 0 10px; border: 1px solid var(--ui-border); border-radius: var(--ui-r-pill); font-size: var(--ui-fs-xs); cursor: pointer; }
-#share-dialog .dialog-box{ max-width: 680px; }
 #ai-panel{ container-type: inline-size; }
 @container (max-width: 270px){ #ai-panel .rail-panel-header strong{ display: none; } }
 #ai-panel .rail-panel-header{ gap: 6px; }
@@ -1571,6 +1570,9 @@ body.pdf-native #pdf-search-btn, body.pdf-native #pdf-search{ display: none; }
   #new-file-tabs{ overflow-x: auto; }
   #new-file-tab-body{ min-width: 0; overflow-x: auto; }
   #share-invite-row, .share-link{ flex-wrap: wrap; }
+  #share-invite-row input, .share-link > span, .share-link input{ flex: 1 1 100%; }
+  #share-invite-row select{ flex: 1; }
+  .share-link input.share-link-max{ flex-basis: 40%; }
   .hotkey-label{ flex-basis: 100%; }
 
   /* Verlauf: Spalten untereinander */

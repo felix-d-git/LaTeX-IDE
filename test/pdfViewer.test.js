@@ -91,6 +91,7 @@ function makeContainer() {
   c.querySelectorAll = (sel) => c.children.filter((x) => '.' + x.className === sel);
   return c;
 }
+globalThis.window = { innerWidth: 1400 };
 globalThis.document = {
   getElementById: () => null,
   createElement: (t) => new El(t),

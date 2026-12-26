@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { compile, parseLog, pdfNameFor } = require('../server/lib/compile');
+const { compile, failureReason, parseLog, pdfNameFor } = require('../server/lib/compile');
 
 const hasTex = spawnSync('latexmk', ['-v'], { windowsHide: true }).status === 0;
 const hasLua = hasTex && spawnSync('lualatex', ['--version'], { windowsHide: true }).status === 0;
@@ -23,6 +23,14 @@ test('pdfNameFor: Jobname = Basisname, auch im Unterordner (#36)', () => {
   assert.strictEqual(pdfNameFor('main.tex'), 'main.pdf');
   assert.strictEqual(pdfNameFor('thesis/main.tex'), 'main.pdf');
   assert.strictEqual(pdfNameFor('a/b/Arbeit.TEX'), 'Arbeit.pdf');
+});
+
+test('failureReason: Lauf ohne TeX-Fehlerzeile nennt den Grund', () => {
+  const lib = 'xelatex: error while loading shared libraries: libfontconfig.so.1: cannot open shared object file';
+  const sum = 'Collected error summary (may duplicate other messages):\r\n  bibtex: Bibtex errors: See file main.blg\r\n';
+  assert.strictEqual(failureReason(`Running\n${lib}\n${sum}`), lib);
+  assert.strictEqual(failureReason(sum), 'bibtex: Bibtex errors: See file main.blg');
+  assert.strictEqual(failureReason('nichts'), 'siehe Log');
 });
 
 test('parseLog: Hauptdatei im Unterordner liefert baumrelative Pfade (#36)', () => {

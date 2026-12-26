@@ -337,6 +337,10 @@ async function compile(root, mainRelPath, settings = {}, outRel = OUT_DIR, timeo
         } catch {}
       }
       const { errors, warnings, infos } = parseLog(log, root);
+      // Gescheitert ohne erkannte Fehlerzeile (z. B. xelatex startet nicht): nicht stumm bleiben.
+      if (code !== 0 && !errors.length) {
+        errors.push({ file: '', line: null, message: `Kompilieren fehlgeschlagen: ${failureReason(log)}`, hint: '', raw: '' });
+      }
       finish({
         warnings,
         infos,
@@ -435,4 +439,11 @@ function parseLog(log, root) {
   return { errors: real.length ? real : errors, warnings, infos };
 }
 
-module.exports = { pdfStatus, compile, findMainCandidate, mainPathError, OUT_DIR, parseLog, BACKEND, pdfNameFor, COMPILE_TIMEOUT_MS, texCommand, luaLatexCommand, luaEnv, seedFontNames, LUA_SANDBOX, FONT_CACHE_DIR };
+// Wichtigste Logzeile eines Laufs ohne TeX-Fehlerzeile: Ladefehler des Programms, sonst latexmks eigene Zusammenfassung.
+function failureReason(log) {
+  const m = log.match(/^(.*error while loading shared libraries: .*?)\r?$/m)
+    || log.match(/^Collected error summary.*\r?\n\s*(.+?)\r?$/m);
+  return m ? m[1] : 'siehe Log';
+}
+
+module.exports = { failureReason, pdfStatus, compile, findMainCandidate, mainPathError, OUT_DIR, parseLog, BACKEND, pdfNameFor, COMPILE_TIMEOUT_MS, texCommand, luaLatexCommand, luaEnv, seedFontNames, LUA_SANDBOX, FONT_CACHE_DIR };

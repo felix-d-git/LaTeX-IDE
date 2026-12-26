@@ -287,6 +287,7 @@
   "Passwort zu lang (max. 72 Byte).": "Password too long (max. 72 bytes).",
   "Der Pfad der Hauptdatei enthält ein nicht erlaubtes Zeichen (` $ % \\ ~ \" oder Steuerzeichen). Bitte umbenennen.": "The path of the main file contains a character that is not allowed (` $ % \\ ~ \" or control characters). Please rename it.",
   "Datei- und Ordnernamen im Pfad der Hauptdatei dürfen nicht mit - beginnen (die Datei nicht mit &). Bitte umbenennen.": "File and folder names in the path of the main file must not start with - (and the file not with &). Please rename them.",
+  "Kompilieren fehlgeschlagen: {0}": "Compilation failed: {0}",
   "Abgebrochen: Zeitlimit von {0} s überschritten (Endlosschleife im Dokument?)": "Cancelled: time limit of {0} s exceeded (endless loop in the document?)",
   "\"{0}\" konnte nicht gestartet werden ({1}). Ist {2} installiert und im PATH?": "\"{0}\" could not be started ({1}). Is {2} installed and in the PATH?",
   "Unbekanntes Betriebssystem.": "Unknown operating system.",

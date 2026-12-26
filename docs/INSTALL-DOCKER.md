@@ -208,6 +208,8 @@ Lizenzen, u. a. unter GPL, LGPL und AGPL:
   weiteren Lizenzen; alle Texte unter `/usr/local/LICENSE`) und npm
   (Artistic-2.0, `/usr/local/lib/node_modules/npm/LICENSE`); Yarn enthält das
   Node-26-Basisimage nicht
+- bei `TEXLIVE=host`: `libfontconfig1` (MIT-artig) und `libncurses6` (MIT/X11), die
+  das eingehängte TeX Live für XeLaTeX und xindy braucht
 - beim Standard-Build (`TEXLIVE=apt`): `texlive-full` und `latexmk` (u. a. GPL,
   LPPL) mit ihren Abhängigkeiten, darunter Ghostscript/libgs (AGPL-3.0+),
   ImageMagick 6 (ImageMagick-Lizenz), poppler (GPL), Qt 5 und MPFR (LGPL),
