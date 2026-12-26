@@ -518,6 +518,7 @@ export function createEditorManager(container, { onCommentClick, getInitialComme
     getSelection,
     ltActionsAt,
     openSearch,
+    hasModalKeys: () => prefs.keybindings !== 'none',
     jumpToRange,
     jumpToLine,
     refreshCommentsForPath,

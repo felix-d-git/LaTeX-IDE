@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 felix-d-git and LaTeX-IDE contributors
-import { StateField, StateEffect } from '@codemirror/state';
-import { EditorView, Decoration, WidgetType } from '@codemirror/view';
+import { StateField, StateEffect, Prec } from '@codemirror/state';
+import { EditorView, Decoration, WidgetType, keymap } from '@codemirror/view';
 import katex from 'katex';
 import { withPid } from './api.js';
 import { t } from './i18n.js';
@@ -626,6 +626,27 @@ function reusable(v, tr) {
   return ok && n === 1;
 }
 
+// Enter in einer Liste wie in Textprogrammen: nächster Eintrag; auf dem leeren letzten Eintrag endet die Liste.
+export function listEnter({ state, dispatch }) {
+  const { main, ranges } = state.selection;
+  if (state.readOnly || ranges.length > 1 || !main.empty) return false;
+  const line = state.doc.lineAt(main.head);
+  const m = /^(\s*)\\item(?:\s*\[[^\]]*\])?(?:\s+|$)/.exec(line.text);
+  if (!m || main.head < line.from + m[0].length) return false;
+  if (line.text.length > m[0].length) {
+    dispatch(state.update(state.replaceSelection(`\n${m[1]}\\item `), { scrollIntoView: true, userEvent: 'input' }));
+    return true;
+  }
+  const next = line.number < state.doc.lines && state.doc.line(line.number + 1);
+  if (!next || !/^\s*\\end\{(itemize|enumerate|description)\}\s*$/.test(next.text)) return false;
+  dispatch(state.update({
+    changes: [{ from: line.from, to: next.from }, { from: next.to, insert: '\n' }],
+    selection: { anchor: next.to - (next.from - line.from) + 1 },
+    scrollIntoView: true, userEvent: 'input',
+  }));
+  return true;
+}
+
 export function visualMode({ resolveImage, getPreamble = () => '' }) {
   const safeBuild = (state) => {
     try {
@@ -649,7 +670,7 @@ export function visualMode({ resolveImage, getPreamble = () => '' }) {
     },
     provide: (f) => EditorView.decorations.from(f, (v) => v.deco),
   });
-  return [field, EditorView.editorAttributes.of({ class: 'cm-visual' })];
+  return [field, Prec.high(keymap.of([{ key: 'Enter', run: listEnter }])), EditorView.editorAttributes.of({ class: 'cm-visual' })];
 }
 
 export const _forTests = { parseTabular, parseMacros, parseGraphicspath };

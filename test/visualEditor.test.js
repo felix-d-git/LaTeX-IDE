@@ -177,3 +177,22 @@ Ende
     assert.ok(hiddenLines.includes(line), `${line} bleibt ausgeblendet`);
   }
 });
+
+test('Enter in Listen: nächster Eintrag, leerer letzter Eintrag beendet die Liste', async () => {
+  const { listEnter, EditorState } = await load();
+  const run = (doc) => {
+    const anchor = doc.indexOf('|');
+    let state = EditorState.create({ doc: doc.replace('|', ''), selection: { anchor } });
+    if (!listEnter({ state, dispatch: (tr) => { state = tr.state; } })) return null;
+    const s = state.doc.toString();
+    const h = state.selection.main.head;
+    return s.slice(0, h) + '|' + s.slice(h);
+  };
+  assert.equal(run('  \\item Eins|\n\\end{itemize}'), '  \\item Eins\n  \\item |\n\\end{itemize}');
+  assert.equal(run('\\item[a] Ei|ns'), '\\item[a] Ei\n\\item |ns');
+  assert.equal(run('\\item A\n\\item |\n\\end{itemize}\nText'), '\\item A\n\\end{itemize}\n|\nText');
+  assert.equal(run('\\item |\n\\item B'), null);
+  assert.equal(run('|\\item B'), null);
+  assert.equal(run('\\itemsep x|'), null);
+  assert.equal(run('Text|'), null);
+});

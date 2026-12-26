@@ -70,3 +70,13 @@ test('Hotkey-Dialog liegt über den Einstellungen (#292)', () => {
   const css = fs.readFileSync(path.join(__dirname, '../client/style.css'), 'utf8');
   assert.match(css, /\n#hotkey-settings\{ z-index: calc\(var\(--z-modal\) \+ 1\); \}/);
 });
+
+test('Editor-Aktion darf die Taste durchreichen (Strg+B im Vim-/Emacs-Modus)', async () => {
+  globalThis.localStorage = { getItem: () => null, setItem: () => {} };
+  const kb = await load();
+  let modal = false;
+  kb.registerAction('bold', () => (modal ? false : undefined));
+  assert.equal(kb.tryHandleEditorKey(key('b', ['ctrl'])), true);
+  modal = true;
+  assert.equal(kb.tryHandleEditorKey(key('b', ['ctrl'])), false);
+});

@@ -18,7 +18,7 @@ export function setupModals() {
   const triggers = new Map();
   const openStack = [];
 
-  const observer = new MutationObserver(() => {
+  const scan = () => {
     for (const m of modals) {
       const idx = openStack.indexOf(m);
       if (isOpen(m) && idx === -1) {
@@ -38,8 +38,10 @@ export function setupModals() {
         if (t && t.isConnected && t !== document.body) t.focus();
       }
     }
-  });
+  };
+  const observer = new MutationObserver(scan);
   for (const m of modals) observer.observe(m, { attributes: true, attributeFilter: ['class'] });
+  scan(); // schon offene Dialoge (Einführung beim ersten Besuch) kennt der Beobachter sonst nicht
 
   document.addEventListener('keydown', (e) => {
     const top = openStack[openStack.length - 1];

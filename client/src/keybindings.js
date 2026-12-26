@@ -31,6 +31,8 @@ export const DEFAULT_BINDINGS = {
   // Nicht Strg+Umschalt+Pfeil: das markiert im Editor wortweise.
   nextTab: { label: t('Nächster Tab'), scope: 'global', combos: ['ctrl+alt+pagedown'] },
   prevTab: { label: t('Vorheriger Tab'), scope: 'global', combos: ['ctrl+alt+pageup'] },
+  bold: { label: t('Fett'), scope: 'editor', combos: ['ctrl+b'] },
+  italic: { label: t('Kursiv'), scope: 'editor', combos: ['ctrl+i'] },
   addComment: { label: t('Kommentar zur Auswahl hinzufügen'), scope: 'editor', combos: ['ctrl+shift+m'] },
   syncToPdf: { label: t('Cursor-Position im PDF anzeigen'), scope: 'editor', combos: ['ctrl+shift+j'] },
 };
@@ -132,8 +134,7 @@ export function tryHandleEditorKey(event, view) {
   if (!combo) return false;
   const actionId = findAction(combo, 'editor');
   if (!actionId || !handlers[actionId]) return false;
-  handlers[actionId](view);
-  return true;
+  return handlers[actionId](view) !== false; // false: Taste dem Editor überlassen (Vim/Emacs)
 }
 
 // Global gebundene Kombination im Editor: CodeMirrors eigene Bindung darf

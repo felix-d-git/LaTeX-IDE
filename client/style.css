@@ -296,7 +296,7 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
    --------------------------------------------------------------- */
 
 #sidebar{
-  flex: 11.87 1 0; min-width: 0;
+  flex: 11.87 1 0; min-width: 200px;
   display: flex; flex-direction: column;
   background: var(--ui-surface); border-right: 0; overflow: hidden;
 }
@@ -323,6 +323,7 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
 
 /* Kopfzeile des Dateibaums (28px, 4px Innenabstand — R4) */
 #file-tree-header{
+  container-type: inline-size;
   flex: 0 0 auto;
   display: flex; align-items: center;
   height: var(--ui-h-row); margin: 4px; padding: 0;
@@ -337,6 +338,8 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
 }
 .file-tree-expand-collapse .title{ margin: 0; font: inherit; overflow: hidden; white-space: nowrap; }
 #file-tree-actions{ display: flex; flex: 0 0 auto; }
+/* Neben den vier Knöpfen bliebe vom Titel nur ein Buchstabe. */
+@container (max-width: 227px){ .file-tree-expand-collapse .title{ display: none; } }
 #file-tree-actions button{
   width: 29.78px; height: var(--ui-h-row);
   display: grid; place-items: center;
@@ -657,7 +660,7 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
   border: 0; border-radius: var(--ui-r-sm);
   background: var(--ui-surface); font-size: var(--ui-fs-sm); text-align: center; color: var(--ui-text);
 }
-#pdf-page-label{ font-size: var(--ui-fs-sm); color: var(--ui-text-muted); }
+#pdf-page-label{ white-space: nowrap; font-size: var(--ui-fs-sm); color: var(--ui-text-muted); }
 #pdf-toolbar .zoom-select{
   min-width: 60px; height: var(--ui-h-btn); padding: 0 2px;
   border: 0; border-radius: var(--ui-r-sm);
@@ -834,10 +837,10 @@ body.is-resizing-v{ cursor: ns-resize; user-select: none; }
 .review-item.type-delete .review-item-type{ color: var(--ui-danger-text); }
 .review-item-text{ font-size: var(--ui-fs-xs); margin: 4px 0 6px; word-break: break-word; }
 .review-item.type-delete .review-item-text{ text-decoration: line-through; color: var(--ui-text-muted); }
-.review-item-actions{ display: flex; gap: 6px; }
+.review-item-actions{ display: flex; flex-wrap: wrap; gap: 6px; }
 .review-item-actions button{ font-size: 11px; padding: 2px 8px; }
 
-#btn-add-comment{ width: 100%; margin-bottom: 10px; }
+#btn-add-comment{ width: 100%; height: auto; min-height: var(--ui-h-btn); white-space: normal; margin-bottom: 10px; }
 .comment-quote{
   font-size: 11.5px; color: var(--ui-text-muted);
   border-left: 2px solid #f2b84b; padding-left: 6px; margin-bottom: 4px; font-style: italic;
@@ -1495,7 +1498,7 @@ body.pdf-native #pdf-search-btn, body.pdf-native #pdf-search{ display: none; }
 .role-reviewer .trash-action{ display: none; }
 
 /* Schreibende Dateiaktionen (Baum, Menü): für Rollen ohne Schreibrecht ausblenden. */
-.role-reviewer .write-action{ display: none; }
+.role-reviewer .write-action{ display: none !important; }
 #comments-resolved-toggle{ display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: var(--ui-fs-xs); }
 #comments-resolved-toggle.hidden{ display: none; }
 .comment-item.resolved{ opacity: .65; }
@@ -1543,6 +1546,8 @@ body.pdf-native #pdf-search-btn, body.pdf-native #pdf-search{ display: none; }
   /* Leisten umbrechen oder scrollen in sich */
   #topbar{ flex-wrap: wrap; height: auto; }
   #menubar, #menubar-menus{ flex-wrap: wrap; min-width: 0; }
+  #menubar{ flex: 0 1 auto; }
+  #menubar, #menubar-menus{ gap: 4px; }
   #project-selector{ flex: 1 1 120px; }
   #topbar-actions{ margin-left: auto; }
   #btn-layout{ display: none; }
@@ -1585,6 +1590,7 @@ body.pdf-native #pdf-search-btn, body.pdf-native #pdf-search{ display: none; }
   #projects-table col.c-modified{ width: 28%; }
   #projects-table col.c-actions{ width: 60px; }
   #projects-table td, #projects-table th{ padding: 6px 4px; overflow-wrap: anywhere; }
+  #projects-table th:last-child{ font-size: 0; } /* „Aktionen“ passt nicht über das ⋮, bleibt vorlesbar */
   .project-actions button:not(.row-more){ display: none; }
   .project-actions .row-more{ display: grid; width: 44px; height: 44px; font-size: 20px; }
 }

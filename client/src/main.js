@@ -38,7 +38,7 @@ import { showView, setupMobileView } from './mobileView.js';
 import { setupResizers } from './resizers.js';
 import { setupOutline } from './outline.js';
 import { setupEditorToolbar, visibleView } from './editorToolbar.js';
-import { isReadOnlyRole, storedReviewMode, storeReviewMode } from './editorCommands.js';
+import { isReadOnlyRole, storedReviewMode, storeReviewMode, wrapSelection } from './editorCommands.js';
 import { openDropdown, openDropdownAt, closeDropdown, isDropdownOpenFor } from './dropdown.js';
 import { setupModals } from './modals.js';
 import { askConfirm, askText, once, setMessageFilter, showMessage } from './dialogs.js';
@@ -1067,9 +1067,9 @@ editorMgr.view.dom.addEventListener('contextmenu', (e) => {
   const lt = pos == null ? [] : editorMgr.ltActionsAt(pos).map((a) => ({ label: a.name, onClick: () => { a.apply(v); v.focus(); } }));
   openDropdownAt(e.clientX, e.clientY, [
     ...(lt.length ? [...lt, { type: 'divider' }] : []),
-    { label: t('Ausschneiden'), shortcut: 'Ctrl X', disabled: !text || ro, onClick: clip.cut },
-    { label: t('Kopieren'), shortcut: 'Ctrl C', disabled: !text, onClick: clip.copy },
-    { label: t('Hier einfügen'), shortcut: 'Ctrl V', disabled: ro, onClick: clip.paste },
+    { label: t('Ausschneiden'), shortcut: t('Strg+X'), disabled: !text || ro, onClick: clip.cut },
+    { label: t('Kopieren'), shortcut: t('Strg+C'), disabled: !text, onClick: clip.copy },
+    { label: t('Hier einfügen'), shortcut: t('Strg+V'), disabled: ro, onClick: clip.paste },
     { type: 'divider' },
     { label: t('Kommentar hinzufügen'), icon: 'comment', disabled: !text || myRole === 'viewer', onClick: () => commentsPanel.triggerAddComment() },
     { label: t('Zur Stelle im PDF springen'), onClick: () => syncTex.syncToPdf() },
@@ -1122,6 +1122,10 @@ registerAction('toggleHistory', () => historyView.toggle());
 registerAction('closeTab', () => closeActiveTab());
 registerAction('nextTab', () => cycleTab(1));
 registerAction('prevTab', () => cycleTab(-1));
+// Strg+B/Strg+I gehören im Vim-/Emacs-Modus dem jeweiligen Modus.
+const formatKey = (cmd) => (v) => (editorMgr.hasModalKeys() ? false : wrapSelection(v, `\\${cmd}{`, '}'));
+registerAction('bold', formatKey('textbf'));
+registerAction('italic', formatKey('textit'));
 registerAction('addComment', addComment);
 registerAction('syncToPdf', () => syncTex.syncToPdf());
 initGlobalHotkeys();

@@ -86,16 +86,16 @@ export function setupMenuBar(ctx) {
       id: 'edit',
       label: t('Bearbeiten'),
       items: () => [
-        { label: t('Rückgängig'), icon: 'undo', shortcut: 'Ctrl Z', onClick: withView(undo) },
-        { label: t('Wiederholen'), icon: 'redo', shortcut: 'Ctrl Y', onClick: withView(redo) },
+        { label: t('Rückgängig'), icon: 'undo', shortcut: t('Strg+Z'), onClick: withView(undo) },
+        { label: t('Wiederholen'), icon: 'redo', shortcut: t('Strg+Y'), onClick: withView(redo) },
         { type: 'divider' },
-        { label: t('Suchen / Ersetzen'), icon: 'search', shortcut: 'Ctrl F', onClick: () => ctx.onFind() },
+        { label: t('Suchen / Ersetzen'), icon: 'search', shortcut: t('Strg+F'), onClick: () => ctx.onFind() },
         {
           label: t('Im Projekt suchen'),
-          shortcut: 'Ctrl ⇧ F',
+          shortcut: t('Strg+Umschalt+F'),
           onClick: () => ctx.onFindInProject && ctx.onFindInProject(),
         },
-        { label: t('Alles auswählen'), shortcut: 'Ctrl A', onClick: withView(selectAll) },
+        { label: t('Alles auswählen'), shortcut: t('Strg+A'), onClick: withView(selectAll) },
       ],
     },
     {
@@ -153,8 +153,8 @@ export function setupMenuBar(ctx) {
       id: 'format',
       label: t('Format'),
       items: () => [
-        { label: t('Fett'), icon: 'bold', onClick: withView((v) => wrapSelection(v, '\\textbf{', '}')) },
-        { label: t('Kursiv'), icon: 'italic', onClick: withView((v) => wrapSelection(v, '\\textit{', '}')) },
+        { label: t('Fett'), icon: 'bold', shortcut: t('Strg+B'), onClick: withView((v) => wrapSelection(v, '\\textbf{', '}')) },
+        { label: t('Kursiv'), icon: 'italic', shortcut: t('Strg+I'), onClick: withView((v) => wrapSelection(v, '\\textit{', '}')) },
         { type: 'divider' },
         { label: t('Aufzählung'), icon: 'list-bullet', onClick: withView((v) => insertAtCursor(v, SNIPPETS.itemize)) },
         { label: t('Nummerierte Liste'), icon: 'list-number', onClick: withView((v) => insertAtCursor(v, SNIPPETS.enumerate)) },

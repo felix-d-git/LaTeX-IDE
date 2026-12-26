@@ -10,14 +10,16 @@ import {
 import { askConfirm, showMessage } from './dialogs.js';
 import { t } from './i18n.js';
 
+const KEY_LABELS = { ctrl: t('Strg'), shift: t('Umschalt') };
+
 function comboLabel(combo) {
   return combo
     .split('+')
-    .map((p) => (p.length === 1 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1)))
+    .map((p) => KEY_LABELS[p] || (p.length === 1 ? p.toUpperCase() : p[0].toUpperCase() + p.slice(1)))
     .join(' + ');
 }
 
-const confirmClash = (combo, label) => askConfirm({ title: t('Tastenkürzel belegt'), text: t`„${combo}" ist schon „${label}" zugeordnet. Dort entfernen und hier verwenden?`, okText: t('Übernehmen') });
+const confirmClash = (combo, label) => askConfirm({ title: t('Tastenkürzel belegt'), text: t`„${combo}“ ist schon „${label}“ zugeordnet. Dort entfernen und hier verwenden?`, okText: t('Übernehmen') });
 
 // Feste CodeMirror-Kürzel (nicht über die Hotkey-Einstellungen änderbar).
 const EDITOR_DEFAULTS = {
