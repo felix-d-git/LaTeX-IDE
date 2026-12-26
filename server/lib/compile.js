@@ -149,6 +149,23 @@ function sharedFontCacheDirs() {
   return fontCacheDirs;
 }
 
+// A TeX tree can lack an engine's format (its installer could not run xetex, #120). TeX builds a
+// missing one itself, but inside a run with -output-directory that fails: mktexfmt inherits
+// TEXMF_OUTPUT_DIRECTORY and cannot write its log. So let kpsewhich find or build it beforehand.
+const FORMAT_ENGINE = { pdflatex: 'pdftex', xelatex: 'xetex', lualatex: 'luahbtex' };
+const formats = {};
+function ensureFormat(compiler) {
+  const name = Object.hasOwn(FORMAT_ENGINE, compiler) ? compiler : 'pdflatex';
+  formats[name] ??= new Promise((resolve) => {
+    execFile('kpsewhich', [`-engine=${FORMAT_ENGINE[name]}`, '-mktex=fmt', `${name}.fmt`], { env: childEnv(), cwd: os.tmpdir(), timeout: 180000, windowsHide: true }, (err, stdout) => {
+      const found = !err && !!String(stdout).trim();
+      if (!found) delete formats[name]; // try again next time, the run's own log names the problem
+      resolve(found);
+    });
+  });
+  return formats[name];
+}
+
 // The font name database (\setmainfont{Name}) lives only in luaotfload's writable cache.
 // Building it scans every TeX and system font (7 s with BasicTeX on a fast Mac, far longer
 // with texlive-full on a Pi), so an output folder starts with a copy of one built
@@ -261,6 +278,7 @@ async function compile(root, mainRelPath, settings = {}, outRel = OUT_DIR, timeo
       await seedFontNames(outDir);
     } catch {} // without a copy luaotfload builds the database itself
   }
+  if (BACKEND === 'latexmk') await ensureFormat(settings.compiler);
   return new Promise((resolve) => {
     const [cmd, args] = texCommand(mainRelPath, settings, outRel.split(path.sep).join('/'));
 
@@ -441,9 +459,9 @@ function parseLog(log, root) {
 
 // Wichtigste Logzeile eines Laufs ohne TeX-Fehlerzeile: Ladefehler des Programms, sonst latexmks eigene Zusammenfassung.
 function failureReason(log) {
-  const m = log.match(/^(.*error while loading shared libraries: .*?)\r?$/m)
+  const m = log.match(/^(.*error while loading shared libraries: .*?|I can't find the format file .*?)\r?$/m)
     || log.match(/^Collected error summary.*\r?\n\s*(.+?)\r?$/m);
   return m ? m[1] : 'siehe Log';
 }
 
-module.exports = { failureReason, pdfStatus, compile, findMainCandidate, mainPathError, OUT_DIR, parseLog, BACKEND, pdfNameFor, COMPILE_TIMEOUT_MS, texCommand, luaLatexCommand, luaEnv, seedFontNames, LUA_SANDBOX, FONT_CACHE_DIR };
+module.exports = { ensureFormat, failureReason, pdfStatus, compile, findMainCandidate, mainPathError, OUT_DIR, parseLog, BACKEND, pdfNameFor, COMPILE_TIMEOUT_MS, texCommand, luaLatexCommand, luaEnv, seedFontNames, LUA_SANDBOX, FONT_CACHE_DIR };

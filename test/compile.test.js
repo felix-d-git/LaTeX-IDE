@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { compile, failureReason, parseLog, pdfNameFor } = require('../server/lib/compile');
+const { compile, ensureFormat, failureReason, parseLog, pdfNameFor } = require('../server/lib/compile');
 
 const hasTex = spawnSync('latexmk', ['-v'], { windowsHide: true }).status === 0;
 const hasLua = hasTex && spawnSync('lualatex', ['--version'], { windowsHide: true }).status === 0;
@@ -30,7 +30,13 @@ test('failureReason: Lauf ohne TeX-Fehlerzeile nennt den Grund', () => {
   const sum = 'Collected error summary (may duplicate other messages):\r\n  bibtex: Bibtex errors: See file main.blg\r\n';
   assert.strictEqual(failureReason(`Running\n${lib}\n${sum}`), lib);
   assert.strictEqual(failureReason(sum), 'bibtex: Bibtex errors: See file main.blg');
+  assert.strictEqual(failureReason(`I can't find the format file \`xelatex.fmt'!\n${sum}`), "I can't find the format file `xelatex.fmt'!");
   assert.strictEqual(failureReason('nichts'), 'siehe Log');
+});
+
+test('ensureFormat: findet das Format, unbekannter Compiler = pdflatex', { skip: !hasTex }, async () => {
+  assert.strictEqual(await ensureFormat('pdflatex'), true);
+  assert.strictEqual(await ensureFormat(undefined), true);
 });
 
 test('parseLog: Hauptdatei im Unterordner liefert baumrelative Pfade (#36)', () => {
