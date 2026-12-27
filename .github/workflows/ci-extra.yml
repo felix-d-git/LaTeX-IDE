@@ -41,7 +41,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends latexmk biber lmodern \
             texlive-latex-recommended texlive-latex-extra texlive-fonts-recommended \
-            texlive-lang-german texlive-luatex texlive-xetex
+            texlive-lang-german texlive-luatex texlive-xetex texlive-plain-generic
           # Schriftdatenbank vorab bauen: der erste lualatex-Lauf braucht sonst laenger als der Compile-Timeout.
           luaotfload-tool -u
 
