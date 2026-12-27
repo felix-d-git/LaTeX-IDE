@@ -3,8 +3,16 @@
 # App-owned latexmk rc, loaded after -norc (project rc files stay untrusted, #111).
 # glossaries (#139): latexmk only knows makeglossaries through a custom dependency.
 # makeindex directly (list form, no shell, no makeglossaries script); $_[0] = base path in -outdir.
+# Run inside that folder with bare names: on Unix openout_any=p refuses paths with a dot folder (.latex-ide-out).
 add_cus_dep('glo', 'gls', 0, 'lide_glossary');
 add_cus_dep('acn', 'acr', 0, 'lide_acronyms');
-sub lide_glossary { return system('makeindex', '-s', "$_[0].ist", '-t', "$_[0].glg", '-o', "$_[0].gls", "$_[0].glo"); }
-sub lide_acronyms { return system('makeindex', '-s', "$_[0].ist", '-t', "$_[0].alg", '-o', "$_[0].acr", "$_[0].acn"); }
+sub lide_glossary { return lide_makeindex($_[0], 'glg', 'gls', 'glo'); }
+sub lide_acronyms { return lide_makeindex($_[0], 'alg', 'acr', 'acn'); }
+sub lide_makeindex {
+  my ($dir, $base) = $_[0] =~ m{^(.*)[/\\]([^/\\]+)$} ? ($1, $2) : ('.', $_[0]);
+  pushd($dir);
+  my $ret = system('makeindex', '-s', "$base.ist", '-t', "$base.$_[1]", '-o', "$base.$_[2]", "$base.$_[3]");
+  popd();
+  return $ret;
+}
 push @generated_exts, 'glo', 'gls', 'glg', 'acn', 'acr', 'alg', 'ist';
