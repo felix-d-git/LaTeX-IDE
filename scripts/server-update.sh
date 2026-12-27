@@ -82,12 +82,12 @@ tag=""
 status() {
   local log="" t
   # Never write through a symlink planted by the container (#171): temp file (mktemp = O_EXCL)
-  # in the same dir, then atomic mv -fT replaces the link itself, not its target.
+  # in the same dir, then atomic mv -fT replaces the link itself, not its target. (-h: the same on macOS.)
   t="$(mktemp "$(dirname "$STATUS")/.update-status.XXXXXX" 2>/dev/null)" || return 0
   [ "$1" = failed ] && log="$(tail -n 20 "$RUNLOG" | tr -d '\000-\010\013-\037' | tr '\t' ' ' | sed 's/\\/\\\\/g; s/"/\\"/g' | awk '{printf "%s\\n", $0}')"
   printf '{"state":"%s","from":"%s","to":"%s","at":"%s","log":"%s"}\n' "$1" "$installed" "$tag" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$log" > "$t" 2>/dev/null || { rm -f -- "$t"; return 0; }
   chmod 644 "$t" 2>/dev/null || true
-  mv -fT -- "$t" "$STATUS" 2>/dev/null || rm -f -- "$t"
+  mv -fT -- "$t" "$STATUS" 2>/dev/null || mv -fh -- "$t" "$STATUS" 2>/dev/null || rm -f -- "$t"
 }
 say() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) $*" | tee -a "$RUNLOG"; }
 trap 'status failed' ERR
